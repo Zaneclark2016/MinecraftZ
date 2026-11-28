@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.16.0</title>
+<title>MinecraftZ v5.17.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <style>
@@ -226,7 +226,12 @@
     <div class="hint" id="cVisHint">Private and Public worlds are saved on MinecraftZ cloud, so friends can join any time. Public worlds appear in the Join list and anyone can build in them. Solo is saved only on this device.</div>
     <div class="row"><span>Mobs (Survival)</span><input type="checkbox" id="cMobs" checked></div>
     <div class="row"><span>Day Length</span><input type="range" id="cDay" min="2" max="20" step="1" value="6"><span class="val" id="cvDay">6 min</span></div>
-    <div class="hint">World rules are fixed when the world is created, and everyone who joins uses them.</div>
+    <div class="hint" style="margin-top:10px"><b>Mods</b>: add new blocks and items to this world. Everyone who joins gets them too.</div>
+    <div id="cModList"></div>
+    <textarea id="cModPaste" rows="2" placeholder="Paste a mod here (JSON)" style="width:100%;background:#444;color:#fff;border:1px solid #888;border-radius:4px;padding:5px;font:12px monospace;resize:vertical"></textarea>
+    <div style="text-align:center;margin:6px 0 2px"><button class="btn" id="cModAdd" type="button">Add pasted mod</button></div>
+    <div class="hint" id="cModMsg"></div>
+    <div class="hint">World rules and mods are fixed when the world is created, and everyone who joins uses them.</div>
     <div style="text-align:center;margin-top:12px"><button class="btn primary" id="cPlay">Play</button><button class="btn" id="cCancel">Cancel</button></div>
   </div>
 </div>
@@ -356,7 +361,7 @@ const gl = canvas.getContext('webgl2', { antialias: false });
 if (!gl) alert('WebGL2 is required to run MinecraftZ.');
 
 // Texture Atlas (16x16 pixel tiles, painted procedurally)
-const T = 16, COLS = 8, ROWS = 20;
+const T = 16, COLS = 8, ROWS = 24;   // rows 20-23 (tiles 160-191) are kept for mod textures
 const TILE = {
   GRASS_TOP: 0, GRASS_SIDE: 1, DIRT: 2, GLASS: 3, LOG_SIDE: 4, LOG_TOP: 5, PLANKS: 6, STONE: 7,
   LEAVES: 8, LADDER_WOOD: 9, TIE: 10, RAIL: 11, CART_OUT: 12, CART_IN: 13, WHEEL: 14, BLACK: 15,
@@ -1074,7 +1079,7 @@ const isLever = (id) => id >= 152 && id <= 161;
 const isDust = (id) => id >= 170 && id <= 185;
 const isLamp = (id) => id === 186 || id === 187;
 const isRsConsumer = (id) => isDoor(id) || isTrap(id) || isLamp(id);
-const rsConn = (id) => isDust(id) || isLever(id) || isLamp(id) || isDoor(id) || isTrap(id);
+const rsConn = (id) => isDust(id) || isLever(id) || isLamp(id) || isDoor(id) || isTrap(id) || isModSrc(id);
 BLOCK_MAP[151] = { id: 151, name: 'Lever', top: TILE.LOG_SIDE, side: TILE.LOG_SIDE, bot: TILE.LOG_SIDE, icon: TILE.LEVER_ICON, solid: false, transparent: true, hidden: true };
 BLOCK_MAP[188] = { id: 188, name: 'Redstone Dust', top: TILE.DUST_ON, side: TILE.DUST_ON, bot: TILE.DUST_ON, icon: TILE.DUST_ICON, solid: false, transparent: true, hidden: true };
 for (let i = 152; i <= 161; i++) BLOCK_MAP[i] = Object.assign({}, BLOCK_MAP[151], { id: i });
@@ -1096,9 +1101,10 @@ function rsLinks(a, b, c, fn) {
   }
 }
 const rsSolid = (id) => id !== 0 && !!BLOCK_MAP[id] && !!BLOCK_MAP[id].solid;
-function rsRelevant(o, n) { return (!isDoor(o) && !isDoor(n) && !isTrap(o) && !isTrap(n) && rsSolid(o) !== rsSolid(n)) || isLever(o) || isLever(n) || isDust(o) || isDust(n) || (o === 0 && isRsConsumer(n)); }
+function rsRelevant(o, n) { return (!isDoor(o) && !isDoor(n) && !isTrap(o) && !isTrap(n) && rsSolid(o) !== rsSolid(n)) || isLever(o) || isLever(n) || isDust(o) || isDust(n) || isModSrc(o) || isModSrc(n) || (o === 0 && isRsConsumer(n)); }
 function rsPowered(a, b, c) {
   for (const d of RS_D6) if (isLever(getBlock(a + d[0], b + d[1], c + d[2])) && ((getBlock(a + d[0], b + d[1], c + d[2]) - 152) & 1)) return true;
+  for (const d of RS_D6) if (modSrcOn(getBlock(a + d[0], b + d[1], c + d[2]))) return true;
   for (const d of RS_D4) { const n = getBlock(a + d[0], b, c + d[1]); if (isDust(n) && n > 170) return true; }
   const up = getBlock(a, b + 1, c);
   return isDust(up) && up > 170;
@@ -1124,7 +1130,7 @@ function rsUpdate(x, y, z) {
     while (stack.length && comp.size < 20000) { const q = stack.pop(); rsLinks(q[0], q[1], q[2], seed); }
     const pw = new Map(), queue = [];
     for (const [k, q] of comp) {
-      for (const d of RS_D6) { const n = getBlock(q[0] + d[0], q[1] + d[1], q[2] + d[2]); if (isLever(n) && ((n - 152) & 1)) { pw.set(k, 15); queue.push(q); break; } }
+      for (const d of RS_D6) { const n = getBlock(q[0] + d[0], q[1] + d[1], q[2] + d[2]); if ((isLever(n) && ((n - 152) & 1)) || modSrcOn(n)) { pw.set(k, 15); queue.push(q); break; } }
     }
     for (let i = 0; i < queue.length; i++) {
       const q = queue[i], v = pw.get(key(q[0], q[1], q[2]));
@@ -1139,6 +1145,378 @@ function rsUpdate(x, y, z) {
     for (const t of touched) { rsEval(t[0], t[1], t[2]); for (const d of RS_D6) rsEval(t[0] + d[0], t[1] + d[1], t[2] + d[2]); }
   } finally { rsBusy = false; }
 }
+
+// ====================== MODS (data only) ======================
+// A mod is plain data (JSON): textures, blocks, items and recipes. It never runs code, so it cannot touch your account or saves.
+// A world stores the full data of the mods it was created with, so everyone who joins gets the same mods. Mod blocks and items use
+// the ids 191-255; a table saved with the world keeps each one on the same id, even if mods are added later.
+const MOD_ID_LO = 191, MOD_ID_HI = 255, MOD_TILE_LO = 160, MOD_TILE_N = 32;
+const MOD_MAX_MODS = 6, MOD_MAX_BYTES = 30000;
+const MOD_SPAN = { cube: 1, plate: 2, button: 11 };   // ids a block needs: the item itself plus its states
+const MOD_GAME_NAMES = { dirt: 2, glass: 3, log: 4, planks: 5, stone: 6, sand: 13, torch: 11, stick: 20, iron_ingot: 26, gold_ingot: 27, diamond: 28, obsidian: 53, copper_ingot: 62, leather: 63, charcoal: 87, apple: 88, lever: 151, lamp: 186, redstone: 188 };
+let MODB = {};                                         // id -> { mod, key, kind: cube|plate|button, rs, on, ori, secs, off, onId }
+const modState = { mods: [], ids: {}, reg: [], warn: [], painted: false };
+const modActive = new Map();                           // "x,y,z" -> { x, y, z, until, occ, local }: pressed plates and buttons waiting to release
+let modHasPlates = false;
+
+function modPlaceholders() {
+  // a mod id with no mod loaded (mod removed, or an old copy of the game) shows as a black block instead of breaking anything
+  for (let id = MOD_ID_LO; id <= MOD_ID_HI; id++) if (!BLOCK_MAP[id]) BLOCK_MAP[id] = { id, name: 'Missing mod block', top: TILE.BLACK, side: TILE.BLACK, bot: TILE.BLACK, icon: TILE.BLACK, solid: true, transparent: false, hidden: true, missing: true };
+}
+modPlaceholders();
+
+// ---- checking a mod ----
+function modValidate(raw) {
+  const errors = [];
+  let o = raw;
+  if (typeof raw === 'string') {
+    if (raw.length > MOD_MAX_BYTES) return { errors: ['That mod is too big (' + Math.round(MOD_MAX_BYTES / 1000) + ' KB at most).'] };
+    try { o = JSON.parse(raw); } catch (e) { return { errors: ['That is not valid JSON: ' + e.message] }; }
+  }
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return { errors: ['A mod must be a JSON object.'] };
+  const str = (v, max) => typeof v === 'string' ? v.replace(/[\u0000-\u001f<>&"]/g, '').trim().slice(0, max) : '';
+  const num = (v, lo, hi, d) => Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d;
+  const col = (c) => Array.isArray(c) && c.length === 3 && c.every((n) => Number.isInteger(n) && n >= 0 && n <= 255) ? c.slice() : null;
+  const keyOk = (k) => typeof k === 'string' && /^[a-z][a-z0-9_]{0,23}$/.test(k);
+  const m = { id: str(o.id, 24).toLowerCase(), name: str(o.name, 32), version: str(o.version || '1.0.0', 12) || '1.0.0', author: str(o.author || '', 24), description: str(o.description || '', 140), textures: {}, blocks: [], items: [], recipes: [] };
+  if (!/^[a-z][a-z0-9_]{1,23}$/.test(m.id)) errors.push('The mod id must be 2-24 lowercase letters, numbers or _ and start with a letter.');
+  if (!m.name) errors.push('The mod needs a name.');
+
+  const tx = o.textures && typeof o.textures === 'object' && !Array.isArray(o.textures) ? o.textures : {};
+  const tkeys = Object.keys(tx);
+  if (tkeys.length > 12) errors.push('A mod can have 12 textures at most.');
+  for (const tk of tkeys.slice(0, 12)) {
+    const s = tx[tk];
+    if (!keyOk(tk) || !s || typeof s !== 'object') { errors.push('Texture "' + tk + '" is not valid.'); continue; }
+    const t = { fill: col(s.fill), noise: Math.round(num(s.noise, 0, 40, 0)), border: col(s.border), rows: null, palette: {} };
+    if (s.rows !== undefined && s.rows !== null) {
+      if (!Array.isArray(s.rows) || s.rows.length > 16 || s.rows.some((r) => typeof r !== 'string' || r.length > 16)) { errors.push('Texture "' + tk + '" rows must be up to 16 lines of up to 16 characters.'); continue; }
+      t.rows = s.rows.slice();
+      const p = s.palette && typeof s.palette === 'object' ? s.palette : {};
+      for (const ch of Object.keys(p)) { const c = col(p[ch]); if (ch.length === 1 && c) t.palette[ch] = c; }
+    }
+    if (!t.fill && !t.rows) { errors.push('Texture "' + tk + '" needs a fill colour or rows.'); continue; }
+    m.textures[tk] = t;
+  }
+  const texRef = (ref) => {
+    if (typeof ref === 'string') return m.textures[ref] ? ref : null;
+    if (ref && typeof ref === 'object') {
+      const r = {};
+      for (const w of ['top', 'side', 'bottom', 'icon']) if (ref[w] !== undefined) { if (typeof ref[w] !== 'string' || !m.textures[ref[w]]) return null; r[w] = ref[w]; }
+      return r.top || r.side ? r : null;
+    }
+    return null;
+  };
+
+  const seen = new Set();
+  const bl = Array.isArray(o.blocks) ? o.blocks : [];
+  if (bl.length > 8) errors.push('A mod can have 8 blocks at most.');
+  for (const b of bl.slice(0, 8)) {
+    if (!b || !keyOk(b.key) || seen.has(b.key)) { errors.push('A block has a missing, repeated or invalid key.'); continue; }
+    seen.add(b.key);
+    const shape = b.shape === undefined ? 'cube' : b.shape;
+    if (!MOD_SPAN[shape]) { errors.push('Block "' + b.key + '" has an unknown shape (use cube, plate or button).'); continue; }
+    const texture = texRef(b.texture);
+    if (!texture) { errors.push('Block "' + b.key + '" needs a texture that is listed under textures.'); continue; }
+    const nb = { key: b.key, name: str(b.name, 32) || b.key, shape, texture, hardness: num(b.hardness, 0, 20, 1.5) };
+    if (b.redstone !== undefined) {
+      const mode = b.redstone && b.redstone.mode;
+      const okMode = (mode === 'always' && shape === 'cube') || (mode === 'pressure' && shape === 'plate') || (mode === 'button' && shape === 'button');
+      if (!okMode) { errors.push('Block "' + b.key + '": redstone mode must be always (cube), pressure (plate) or button (button).'); continue; }
+      nb.redstone = { mode, seconds: num(b.redstone.seconds, 0.2, 10, 1) };
+    }
+    m.blocks.push(nb);
+  }
+  const il = Array.isArray(o.items) ? o.items : [];
+  if (il.length > 8) errors.push('A mod can have 8 items at most.');
+  for (const it of il.slice(0, 8)) {
+    if (!it || !keyOk(it.key) || seen.has(it.key) || typeof it.icon !== 'string' || !m.textures[it.icon]) { errors.push('An item has a missing, repeated or invalid key or icon.'); continue; }
+    seen.add(it.key);
+    const ni = { key: it.key, name: str(it.name, 32) || it.key, icon: it.icon };
+    if (it.food !== undefined) ni.food = Math.round(num(it.food, 1, 20, 2));
+    m.items.push(ni);
+  }
+  const rl = Array.isArray(o.recipes) ? o.recipes : [];
+  if (rl.length > 16) errors.push('A mod can have 16 recipes at most.');
+  const ingOk = (n) => typeof n === 'string' && (MOD_GAME_NAMES[n] !== undefined || seen.has(n) || /^[a-z][a-z0-9_]{1,23}:[a-z][a-z0-9_]{0,23}$/.test(n));
+  for (const r of rl.slice(0, 16)) {
+    if (!r || !ingOk(r.out) || (MOD_GAME_NAMES[r.out] === undefined && !seen.has(r.out) && !/:/.test(r.out))) { errors.push('A recipe has an unknown result.'); continue; }
+    const nr = { out: r.out, n: Math.round(num(r.n, 1, 64, 1)) };
+    if (Array.isArray(r.shaped)) {
+      const pat = r.shaped;
+      if (!pat.length || pat.length > 3 || pat.some((x) => typeof x !== 'string' || !x.length || x.length > 3 || x.length !== pat[0].length)) { errors.push('A shaped recipe must be 1-3 rows of 1-3 characters, all the same length.'); continue; }
+      const key = {};
+      let bad = false;
+      for (const ch of new Set(pat.join('').split(''))) {
+        if (ch === '.') continue;
+        if (!r.key || !ingOk(r.key[ch])) { bad = true; break; }
+        key[ch] = r.key[ch];
+      }
+      if (bad) { errors.push('A shaped recipe uses an ingredient that is not defined or not known.'); continue; }
+      nr.shaped = pat.slice(); nr.key = key;
+    } else if (Array.isArray(r.shapeless)) {
+      if (!r.shapeless.length || r.shapeless.length > 9 || !r.shapeless.every(ingOk)) { errors.push('A shapeless recipe needs 1-9 known ingredients.'); continue; }
+      nr.shapeless = r.shapeless.slice();
+    } else { errors.push('A recipe needs "shaped" or "shapeless".'); continue; }
+    m.recipes.push(nr);
+  }
+  if (!m.blocks.length && !m.items.length) errors.push('The mod adds nothing (no blocks or items).');
+  return { mod: m, errors };
+}
+
+// ---- giving every mod block and item a stable id ----
+function modsBuildTable(mods, old) {
+  const ids = {}, taken = new Uint8Array(256), bad = new Set(), want = [];
+  for (const m of mods) {
+    for (const b of m.blocks) want.push({ m, k: m.id + ':' + b.key, n: MOD_SPAN[b.shape] });
+    for (const it of m.items) want.push({ m, k: m.id + ':' + it.key, n: 1 });
+  }
+  const free = (s, n) => { for (let i = 0; i < n; i++) if (taken[s + i]) return false; return true; };
+  if (old && typeof old === 'object') {
+    for (const w of want) {
+      const v = old[w.k];
+      if (Number.isInteger(v) && v >= MOD_ID_LO && v + w.n - 1 <= MOD_ID_HI && free(v, w.n)) { for (let i = 0; i < w.n; i++) taken[v + i] = 1; ids[w.k] = v; }
+    }
+  }
+  for (const w of want) {
+    if (ids[w.k] !== undefined) continue;
+    let at = -1;
+    for (let s = MOD_ID_LO; s + w.n - 1 <= MOD_ID_HI && at < 0; s++) if (free(s, w.n)) at = s;
+    if (at < 0) { bad.add(w.m.id); continue; }
+    for (let i = 0; i < w.n; i++) taken[at + i] = 1;
+    ids[w.k] = at;
+  }
+  return { ids, bad };
+}
+
+// ---- textures ----
+function modPaintTile(ctx, tile, spec, seedKey) {
+  let h = 2166136261;
+  for (let i = 0; i < seedKey.length; i++) h = Math.imul(h ^ seedKey.charCodeAt(i), 16777619);
+  let s = h >>> 0;
+  const rnd = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+  const img = ctx.createImageData(T, T), d = img.data;
+  for (let y = 0; y < T; y++) {
+    for (let x = 0; x < T; x++) {
+      let p = null;
+      const c = spec.rows && spec.rows[y] ? spec.rows[y][x] : undefined;
+      if (c !== undefined && spec.palette[c]) p = spec.palette[c];
+      else if (spec.fill) {
+        const n = (rnd() - 0.5) * 2 * spec.noise;
+        p = [spec.fill[0] + n, spec.fill[1] + n, spec.fill[2] + n];
+        if (spec.border && (x === 0 || y === 0 || x === T - 1 || y === T - 1)) p = spec.border;
+      }
+      const i = (y * T + x) * 4;
+      if (p) { d[i] = p[0]; d[i + 1] = p[1]; d[i + 2] = p[2]; d[i + 3] = 255; } else d[i + 3] = 0;
+    }
+  }
+  ctx.putImageData(img, (tile % COLS) * T, Math.floor(tile / COLS) * T);
+}
+function modUploadAtlas() {
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, atlasTex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, atlasCanvas);
+  for (let t = MOD_TILE_LO; t < MOD_TILE_LO + MOD_TILE_N; t++) delete iconCache[t];
+}
+
+// ---- loading mods into the game (always before the world's chunks are built) ----
+function modsReset() {
+  for (const id of modState.reg) { delete BLOCK_MAP[id]; delete ITEM_DEFS[id]; delete DROP_OF[id]; delete HARDNESS[id]; }
+  for (let i = ALL_ITEM_IDS.length - 1; i >= 0; i--) if (ALL_ITEM_IDS[i] >= MOD_ID_LO) ALL_ITEM_IDS.splice(i, 1);
+  for (let i = RECIPES.length - 1; i >= 0; i--) if (RECIPES[i].mod) RECIPES.splice(i, 1);
+  modState.reg = []; modState.mods = []; modState.ids = {}; modState.warn = [];
+  MODB = {}; modActive.clear(); modHasPlates = false;
+  if (modState.painted) {
+    atlasCanvas.getContext('2d').clearRect(0, Math.floor(MOD_TILE_LO / COLS) * T, COLS * T, ROWS * T);
+    modState.painted = false;
+    modUploadAtlas();
+  }
+  modPlaceholders();
+}
+function modsApply(list, table) {
+  modsReset();
+  const mods = [];
+  for (const raw of Array.isArray(list) ? list.slice(0, MOD_MAX_MODS) : []) {
+    const v = modValidate(raw);
+    if (v.mod && !v.errors.length && !mods.some((q) => q.id === v.mod.id)) mods.push(v.mod);
+    else modState.warn.push(((raw && raw.name) || 'A mod') + ' was skipped: ' + (v.errors[0] || 'it is listed twice.'));
+  }
+  const tb = modsBuildTable(mods, table);
+  const ctx = atlasCanvas.getContext('2d');
+  const tiles = {};
+  let nextTile = MOD_TILE_LO;
+  const loaded = [];
+  for (const m of mods) {
+    if (tb.bad.has(m.id)) { modState.warn.push(m.name + ' was skipped: not enough free block slots.'); continue; }
+    loaded.push(m);
+    for (const tk of Object.keys(m.textures)) {
+      if (nextTile >= MOD_TILE_LO + MOD_TILE_N) { modState.warn.push(m.name + ': out of texture space.'); break; }
+      tiles[m.id + ':' + tk] = nextTile;
+      modPaintTile(ctx, nextTile, m.textures[tk], m.id + ':' + tk);
+      modState.painted = true;
+      nextTile++;
+    }
+  }
+  const reg = (id, def) => { BLOCK_MAP[id] = def; modState.reg.push(id); };
+  const regItem = (id, hard) => { ALL_ITEM_IDS.push(id); DROP_OF[id] = id; if (hard !== undefined) HARDNESS[id] = hard; };
+  for (const m of loaded) {
+    const tile = (ref, w) => { const name = typeof ref === 'string' ? ref : (ref[w] || ref.side || ref.top); const t = tiles[m.id + ':' + name]; return t === undefined ? TILE.BLACK : t; };
+    for (const b of m.blocks) {
+      const base = tb.ids[m.id + ':' + b.key];
+      const top = tile(b.texture, 'top'), side = tile(b.texture, 'side'), bot = tile(b.texture, 'bottom');
+      const icon = typeof b.texture === 'object' && b.texture.icon ? tile(b.texture, 'icon') : top;
+      const rs = b.redstone ? b.redstone.mode : null, secs = b.redstone ? b.redstone.seconds : 1;
+      const def = { name: b.name, top, side, bot, icon, mod: m.id };
+      if (b.shape === 'cube') {
+        reg(base, Object.assign({ id: base, solid: true, transparent: false }, def));
+        MODB[base] = { mod: m.id, key: b.key, kind: 'cube', rs, on: false };
+        regItem(base, b.hardness);
+      } else if (b.shape === 'plate') {
+        reg(base, Object.assign({ id: base, solid: false, transparent: true }, def));
+        reg(base + 1, Object.assign({ id: base + 1, solid: false, transparent: true, hidden: true }, def));
+        MODB[base] = { mod: m.id, key: b.key, kind: 'plate', rs, on: false, off: base, onId: base + 1 };
+        MODB[base + 1] = { mod: m.id, key: b.key, kind: 'plate', rs, on: true, off: base, onId: base + 1 };
+        DROP_OF[base + 1] = base; HARDNESS[base + 1] = b.hardness;
+        regItem(base, b.hardness);
+        modHasPlates = true;
+      } else {
+        reg(base, Object.assign({ id: base, solid: false, transparent: true, hidden: true }, def));   // the item (like the lever); the placed states follow it
+        regItem(base, b.hardness);
+        for (let st = 0; st < 10; st++) {
+          const id = base + 1 + st;
+          reg(id, Object.assign({ id, solid: false, transparent: true, hidden: true }, def));
+          MODB[id] = { mod: m.id, key: b.key, kind: 'button', rs, on: !!(st & 1), ori: st >> 1, secs, item: base };
+          DROP_OF[id] = base; HARDNESS[id] = b.hardness;
+        }
+      }
+    }
+    for (const it of m.items) {
+      const id = tb.ids[m.id + ':' + it.key], t = tiles[m.id + ':' + it.icon];
+      ITEM_DEFS[id] = { id, name: it.name, icon: t === undefined ? TILE.BLACK : t, mod: m.id };
+      if (it.food) ITEM_DEFS[id].food = it.food;
+      delete BLOCK_MAP[id];          // an item is not placeable
+      modState.reg.push(id);
+      ALL_ITEM_IDS.push(id);
+    }
+    const finish = (r) => { if (r.less) { r.cells = r.less.slice(); r.w = Math.min(3, r.cells.length); r.rows = null; } else { r.rows = r.pat.map((row) => [...row].map((ch) => ch === '.' ? 0 : r.key[ch])); r.cells = r.rows.flat().filter(Boolean); } return r; };
+    const idOf = (n) => MOD_GAME_NAMES[n] !== undefined ? MOD_GAME_NAMES[n] : tb.ids[n.indexOf(':') < 0 ? m.id + ':' + n : n];
+    for (const r of m.recipes) {
+      const out = idOf(r.out);
+      if (out === undefined) { modState.warn.push(m.name + ': a recipe result is not available.'); continue; }
+      if (r.shaped) {
+        const key = {};
+        let ok = true;
+        for (const ch of Object.keys(r.key)) { key[ch] = idOf(r.key[ch]); if (key[ch] === undefined) ok = false; }
+        if (ok) RECIPES.push(finish({ out, n: r.n, pat: r.shaped.slice(), key, mod: true }));
+      } else {
+        const less = r.shapeless.map(idOf);
+        if (less.every((q) => q !== undefined)) RECIPES.push(finish({ out, n: r.n, less, mod: true }));
+      }
+    }
+  }
+  if (modState.painted) modUploadAtlas();
+  modState.mods = loaded;
+  modState.ids = tb.ids;
+  return { mods: loaded, ids: tb.ids, warn: modState.warn.slice() };
+}
+
+// ---- mod redstone: power block, pressure plate, button ----
+const isModSrc = (id) => id >= MOD_ID_LO && !!MODB[id] && !!MODB[id].rs;
+function modSrcOn(id) {
+  const m = id >= MOD_ID_LO ? MODB[id] : null;
+  return !!m && ((m.kind === 'cube' && m.rs === 'always') || (m.on && (m.kind === 'plate' || m.kind === 'button')));
+}
+// the box a button fills inside its cell: orientation 0 = on the floor, 1 = wall +z, 2 = wall -z, 3 = wall +x, 4 = wall -x (same as the lever)
+function modBtnBox(ori, on) {
+  const h1 = on ? 0.0625 : 0.125, a0 = 0.3, a1 = 0.7, b0 = 0.35, b1 = 0.65;
+  if (ori === 0) return [a0, 0, b0, a1, h1, b1];
+  if (ori === 1) return [a0, b0, 1 - h1, a1, b1, 1];
+  if (ori === 2) return [a0, b0, 0, a1, b1, h1];
+  if (ori === 3) return [1 - h1, b0, a0, 1, b1, a1];
+  return [0, b0, a0, h1, b1, a1];
+}
+function modOnSet(x, y, z, oldId, id) {
+  const k = x + ',' + y + ',' + z, m = id >= MOD_ID_LO ? MODB[id] : null;
+  if (m && m.on && (m.kind === 'plate' || m.kind === 'button')) {
+    if (!modActive.has(k)) { const t = performance.now() / 1000; modActive.set(k, { x, y, z, until: t + (m.secs || 1), occ: t, local: !mpApplying && !cloudApplying }); }
+  } else modActive.delete(k);
+}
+function modRescan() {
+  modActive.clear();
+  if (!modHasPlates && !Object.keys(MODB).length) return;
+  const t = performance.now() / 1000;
+  for (const [k, m] of edits) {
+    const parts = k.split(',').map(Number);
+    for (const [i, id] of m) {
+      const mb = id >= MOD_ID_LO ? MODB[id] : null;
+      if (!mb || !mb.on || (mb.kind !== 'plate' && mb.kind !== 'button')) continue;
+      const x = parts[0] * CHUNK_SIZE + (i % CHUNK_SIZE), z = parts[1] * CHUNK_SIZE + (Math.floor(i / CHUNK_SIZE) % CHUNK_SIZE), y = Math.floor(i / (CHUNK_SIZE * CHUNK_SIZE));
+      modActive.set(x + ',' + y + ',' + z, { x, y, z, until: t + 0.5, occ: t - 1, local: true });   // a plate or button left pressed in a save lets go
+    }
+  }
+}
+function modEntities(fn) {
+  if (!player.noclip && !ridingCart && deadTimer <= 0) fn(player.x, player.y, player.z);
+  for (const e of mobs) fn(e.x, e.y, e.z);
+  for (const e of villagers) fn(e.x, e.y, e.z);
+  for (const e of drops) fn(e.x, e.y, e.z);
+  for (const e of minecarts) fn(e.x, e.y, e.z);
+}
+let modAcc = 0;
+function modTick(dt) {
+  if (!inGame || !Object.keys(MODB).length) return;
+  modAcc += dt;
+  if (modAcc < 0.1) return;
+  modAcc = 0;
+  const t = performance.now() / 1000;
+  if (modHasPlates) {
+    modEntities((ex, ey, ez) => {
+      const bx = Math.floor(ex), by = Math.floor(ey + 0.001), bz = Math.floor(ez), id = getBlock(bx, by, bz);
+      const m = id >= MOD_ID_LO ? MODB[id] : null;
+      if (m && m.kind === 'plate' && !m.on && m.rs === 'pressure') setBlock(bx, by, bz, m.onId);
+    });
+  }
+  for (const [k, a] of Array.from(modActive)) {
+    if (!a.local) continue;
+    const id = getBlock(a.x, a.y, a.z), m = id >= MOD_ID_LO ? MODB[id] : null;
+    if (!m || !m.on) { modActive.delete(k); continue; }
+    if (m.kind === 'button') { if (t >= a.until) setBlock(a.x, a.y, a.z, id - 1); }
+    else {
+      let on = false;
+      modEntities((ex, ey, ez) => { if (Math.floor(ex) === a.x && Math.floor(ey + 0.001) === a.y && Math.floor(ez) === a.z) on = true; });
+      if (on) a.occ = t; else if (t - a.occ > 0.25) setBlock(a.x, a.y, a.z, m.off);
+    }
+  }
+}
+
+// ---- mods that come with the game ----
+function modGridRows(f) { const r = []; for (let y = 0; y < 16; y++) { let s = ''; for (let x = 0; x < 16; x++) s += f(x, y); r.push(s); } return r; }
+const BUNDLED_MODS = [
+  {
+    id: 'redstone_plus', name: 'Redstone+', version: '1.0.0', author: 'MinecraftZ',
+    description: 'Adds a Power Block that powers everything next to it, a Stone Pressure Plate and a Stone Button.',
+    textures: {
+      power_block: {
+        fill: [190, 24, 24], noise: 10, border: [112, 8, 8],
+        rows: modGridRows((x, y) => (x === 0 || y === 0 || x === 15 || y === 15) ? 'd' : ((x >= 6 && x <= 9 && y >= 3 && y <= 12) || (y >= 6 && y <= 9 && x >= 3 && x <= 12)) ? 'l' : '.'),
+        palette: { d: [112, 8, 8], l: [255, 92, 72] }
+      },
+      plate_top: { fill: [132, 132, 138], noise: 8, border: [98, 98, 104] },
+      plate_side: { fill: [112, 112, 118], noise: 8, border: [88, 88, 94] },
+      button: { fill: [140, 140, 146], noise: 8, border: [102, 102, 108] }
+    },
+    blocks: [
+      { key: 'power_block', name: 'Power Block', shape: 'cube', texture: 'power_block', redstone: { mode: 'always' }, hardness: 2 },
+      { key: 'stone_plate', name: 'Stone Pressure Plate', shape: 'plate', texture: { top: 'plate_top', side: 'plate_side' }, redstone: { mode: 'pressure' }, hardness: 0.6 },
+      { key: 'stone_button', name: 'Stone Button', shape: 'button', texture: 'button', redstone: { mode: 'button', seconds: 1 }, hardness: 0.5 }
+    ],
+    recipes: [
+      { out: 'power_block', n: 1, shaped: ['RRR', 'RRR', 'RRR'], key: { R: 'redstone' } },
+      { out: 'stone_plate', n: 1, shaped: ['SS'], key: { S: 'stone' } },
+      { out: 'stone_button', n: 1, shapeless: ['stone', 'redstone'] }
+    ]
+  }
+];
 
 // Non-placeable items (tools, armor, materials)
 const ITEM_DEFS = {
@@ -2181,6 +2559,7 @@ function setBlock(wx, wy, wz, id) {
   const fluidDerived = (isFluid(id) && !isFluidSource(id)) || (id === 0 && isFluid(oldId) && !isFluidSource(oldId));
   if (!mpApplying && MP.role !== 'none' && !fluidDerived) mpSendBlock(wx, wy, wz, id);
   if (!cloudApplying && isCloud() && !fluidDerived) { cloudQueueBlock(wx, wy, wz, id); if (oldId === 14 && id !== 14) cloudQueueSign(tkey, null); }
+  if (oldId >= MOD_ID_LO || id >= MOD_ID_LO) modOnSet(wx, wy, wz, oldId, id);
   if (!rsBusy && !mpApplying && !cloudApplying && rsRelevant(oldId, id)) rsUpdate(wx, wy, wz);
 }
 
@@ -2497,6 +2876,11 @@ function buildChunkMesh(ch) {
           continue;
         }
 
+        if (id >= MOD_ID_LO) {
+          const mb = MODB[id];
+          if (mb && mb.kind === 'plate') { pushBox(verts, x + 0.0625, y, z + 0.0625, x + 0.9375, y + (mb.on ? 0.03 : 0.0625), z + 0.9375, info.top, info.side, info.bot, lb); continue; }
+          if (mb && mb.kind === 'button') { const q = modBtnBox(mb.ori, mb.on); pushBox(verts, x + q[0], y + q[1], z + q[2], x + q[3], y + q[4], z + q[5], info.top, info.side, info.bot, lb); continue; }
+        }
         if (id === 8) {
           pushRail(verts, x, y, z, railInfo(wx, y, wz), lb);
           continue;
@@ -2687,6 +3071,8 @@ function hlFit(id) {
   else if (isTrap(id)) { const st = id - 138; if (st & 1) { const q = slabBox(st >> 1, 0); b = [q[0], 0, q[1], q[2], 1, q[3]]; } else b = [0, 0, 0, 1, 0.1875, 1]; }
   else if (isChest(id)) b = [0.0625, 0, 0.0625, 0.9375, 0.875, 0.9375];
   else if (isDust(id)) b = [0, 0, 0, 1, 0.06, 1];
+  else if (id >= MOD_ID_LO && MODB[id] && MODB[id].kind === 'plate') b = [0.0625, 0, 0.0625, 0.9375, MODB[id].on ? 0.03 : 0.0625, 0.9375];
+  else if (id >= MOD_ID_LO && MODB[id] && MODB[id].kind === 'button') b = modBtnBox(MODB[id].ori, MODB[id].on);
   const k = b.join(',');
   if (k === hlKey) return;
   hlKey = k;
@@ -2804,6 +3190,7 @@ function rebuildTorches() {
       torches.set(x + ',' + y + ',' + z, [x, y, z]);
     }
   }
+  modRescan();
 }
 
 // Reset after a final death. In a shared world only the player's own state resets.
@@ -2949,11 +3336,59 @@ $('quitBtn').onclick = (e) => { e.stopPropagation(); quitToMenu(); };
 $('settingsBack').onclick = () => closeScreen();
 $('invClose').onclick = () => closeScreen();
 $('mmSettings').onclick = () => openScreen('settings');
-$('mmNew').onclick = () => { $('cBrawlHint').style.display = $('cMode').value === 'brawl' ? 'block' : 'none'; $('cHideHint').style.display = $('cHsRow').style.display = $('cMode').value === 'hideandseek' ? 'block' : 'none'; $('cName').value = 'New World'; $('cSeed').value = ''; $('cMobs').checked = true; $('cCaves').checked = true; $('cVis').value = 'private'; $('cDay').value = 6; $('cvDay').textContent = '6 min'; openScreen('create'); };
+$('mmNew').onclick = () => { modsResetCreate(); $('cBrawlHint').style.display = $('cMode').value === 'brawl' ? 'block' : 'none'; $('cHideHint').style.display = $('cHsRow').style.display = $('cMode').value === 'hideandseek' ? 'block' : 'none'; $('cName').value = 'New World'; $('cSeed').value = ''; $('cMobs').checked = true; $('cCaves').checked = true; $('cVis').value = 'private'; $('cDay').value = 6; $('cvDay').textContent = '6 min'; openScreen('create'); };
 $('cCancel').onclick = () => closeScreen();
 $('cMode').onchange = () => { $('cBrawlHint').style.display = $('cMode').value === 'brawl' ? 'block' : 'none'; $('cHideHint').style.display = $('cHsRow').style.display = $('cMode').value === 'hideandseek' ? 'block' : 'none'; };
 $('cPlay').onclick = () => createAndPlay();
 $('cDay').oninput = (e) => { $('cvDay').textContent = e.target.value + ' min'; };
+// ---- Mods on the create-world screen ----
+let createMods = [];   // [{ mod, on, pasted }]
+function modsRenderList() {
+  const box = $('cModList');
+  box.textContent = '';
+  createMods.forEach((q, i) => {
+    const row = document.createElement('div');
+    row.className = 'row';
+    const lab = document.createElement('label');
+    lab.style.cssText = 'flex:1;display:flex;gap:8px;align-items:center;min-width:0;cursor:pointer';
+    const cb = document.createElement('input');
+    cb.type = 'checkbox'; cb.checked = q.on; cb.onchange = () => { q.on = cb.checked; };
+    const tx = document.createElement('span');
+    tx.textContent = q.mod.name + ' v' + q.mod.version + (q.pasted ? ' (pasted)' : '');
+    lab.append(cb, tx);
+    row.appendChild(lab);
+    if (q.pasted) {
+      const rm = document.createElement('button');
+      rm.className = 'btn'; rm.type = 'button'; rm.textContent = 'Remove';
+      rm.onclick = () => { createMods.splice(i, 1); modsRenderList(); };
+      row.appendChild(rm);
+    }
+    box.appendChild(row);
+    if (q.mod.description) {
+      const h = document.createElement('div');
+      h.className = 'hint'; h.style.marginTop = '-4px'; h.textContent = q.mod.description;
+      box.appendChild(h);
+    }
+  });
+}
+function modsResetCreate() {
+  createMods = BUNDLED_MODS.map((b) => ({ mod: modValidate(b).mod, on: false, pasted: false }));
+  $('cModPaste').value = ''; $('cModMsg').textContent = '';
+  modsRenderList();
+}
+$('cModAdd').onclick = () => {
+  const v = modValidate($('cModPaste').value.trim());
+  if (!v.mod || v.errors.length) { $('cModMsg').textContent = 'Could not add it: ' + v.errors.slice(0, 2).join(' '); return; }
+  if (createMods.length >= MOD_MAX_MODS) { $('cModMsg').textContent = 'You can use up to ' + MOD_MAX_MODS + ' mods in a world.'; return; }
+  const same = createMods.findIndex((q) => q.mod.id === v.mod.id);
+  if (same >= 0) createMods.splice(same, 1);
+  const test = createMods.filter((q) => q.on).map((q) => q.mod).concat([v.mod]);
+  if (modsBuildTable(test, null).bad.size) { $('cModMsg').textContent = 'Not enough free block slots for that mod next to the ones you picked.'; return; }
+  createMods.push({ mod: v.mod, on: true, pasted: true });
+  $('cModPaste').value = ''; $('cModMsg').textContent = 'Added ' + v.mod.name + '.';
+  modsRenderList();
+};
+modsResetCreate();
 
 // ---------- Crafting: 3x3 grid, shaped and shapeless recipes ----------
 // ids: 4 Wood, 5 Planks, 20 Stick, 6 Stone, 2 Dirt, 10 Leaves, 13 Sand, 3 Glass
@@ -3457,6 +3892,7 @@ function startWorld(entry, pre) {
   hsMap = entry.mode === 'hideandseek' ? (hsRandom ? hsPickMap(0) : ((entry.hsMap | 0) === 0 || HS_MAPS[entry.hsMap | 0] ? entry.hsMap | 0 : 0)) : 0;
   settings.dayLen = entry.dayLen || 6;
   netDayLen = null;
+  { const mr = modsApply(entry.mods, entry.modIds); if (entry.mods) entry.modIds = mr.ids; }
   worldSeed = entry.seed;
   $('seed').textContent = entry.seedText || entry.seed;
   // clean slate, then restore the save if there is one
@@ -3486,8 +3922,10 @@ function startWorld(entry, pre) {
   pregenAround(player.x, player.z);
   if (entry.cloud && !hadSave) player.y = surfaceY(Math.floor(player.x), Math.floor(player.z)) + 0.2;
   document.getElementById('mode').textContent = 'Walking';
+  modRescan();
   inGame = true;
   screen = null;
+  if (modState.warn.length) mpToast(modState.warn[0]);
   syncSettingsUI();
   applySettings();
   renderHotbar();
@@ -3521,6 +3959,7 @@ async function createAndPlay() {
   const isB = $('cMode').value === 'brawl';
   const entry = { id: newId(), name, seed: ps.seed, seedText: ps.text, mode: isB ? 'survival' : $('cMode').value, difficulty: isB ? 'normal' : $('cDiff').value, mobs: isB ? true : $('cMobs').checked, caves: isB ? false : $('cCaves').checked, dayLen: +$('cDay').value, rid: newRid(), created: Date.now(), played: Date.now() };
   if (isB) { entry.brawl = true; entry.best = 0; }
+  else { const chosen = createMods.filter((q) => q.on).map((q) => q.mod); if (chosen.length) { const tb = modsBuildTable(chosen, null); entry.mods = chosen.filter((q) => !tb.bad.has(q.id)); entry.modIds = tb.ids; } }
   entry.hsMap = entry.mode === 'hideandseek' ? (+$('cHsMap').value | 0) : 0;
   entry.vis = isB ? 'solo' : $('cVis').value;
   if (entry.vis === 'solo') entry.solo = true;
@@ -3563,7 +4002,7 @@ function renderWorldList() {
     const b = document.createElement('b');
     b.textContent = w.name;
     const sp = document.createElement('span');
-    sp.textContent = `${w.cloud ? 'Cloud world · ' : w.remote ? 'Shared world · ' : ''}Seed ${w.seedText || w.seed} · ${modeLabel(w.mode, w.brawl)} · ${w.brawl ? 'Best wave ' + (w.best || 0) : w.difficulty} · ${timeAgo(w.played)}`;
+    sp.textContent = `${w.cloud ? 'Cloud world · ' : w.remote ? 'Shared world · ' : ''}Seed ${w.seedText || w.seed} · ${modeLabel(w.mode, w.brawl)} · ${w.brawl ? 'Best wave ' + (w.best || 0) : w.difficulty}${Array.isArray(w.mods) && w.mods.length ? ' · Mods: ' + w.mods.map((q) => q.name).join(', ') : ''} · ${timeAgo(w.played)}`;
     info.append(b, sp);
     const mk = (label, fn, cls) => {
       const btn = document.createElement('button');
@@ -3657,7 +4096,7 @@ function cloudCode(w){if(!w||!w.inviteToken)return '';const j=JSON.stringify({u:
 function parseCloudCode(s){try{s=String(s||'').trim();const i=s.indexOf('MCZ2.');if(i<0)return null;s=s.slice(i+5).replace(/[^A-Za-z0-9_\-]/g,'').replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';const o=JSON.parse(atob(s));if(o.u!==CLOUD_API||!/^[a-f0-9]{24}$/.test(String(o.c))||typeof o.t!=='string'||o.t.length<32)return null;return{u:o.u,c:o.c,t:o.t};}catch(e){return null;}}
 function cloudLink(w){const c=cloudCode(w);return c?location.href.split('#')[0]+'#join='+c:'';}
 async function cloudReq(base,path,method='GET',body,token,keepalive){const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),15000),headers={'content-type':'application/json'};if(token)headers.authorization='Bearer '+token;try{const res=await fetch(base+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),signal:ctl.signal,keepalive:!!keepalive});let data=null;try{data=await res.json();}catch(e){}if(!res.ok){const er=new Error(data&&data.error||'HTTP '+res.status);er.status=res.status;throw er;}return data;}finally{clearTimeout(to);}}
-const cloudMeta=w=>({name:w.name,visibility:'private',settings:{seed:w.seed,seedText:w.seedText,mode:w.mode,difficulty:w.difficulty||'normal',mobs:w.mobs!==false,caves:w.caves===true,hsMap:w.hsMap|0,dayLen:w.dayLen||6,epoch:w.epoch||Date.now()}});
+const cloudMeta=w=>({name:w.name,visibility:'private',settings:{seed:w.seed,seedText:w.seedText,mode:w.mode,difficulty:w.difficulty||'normal',mobs:w.mobs!==false,caves:w.caves===true,hsMap:w.hsMap|0,dayLen:w.dayLen||6,epoch:w.epoch||Date.now(),mods:Array.isArray(w.mods)?w.mods:[],modIds:w.modIds||{}}});
 function cloudQueueBlock(wx,wy,wz,id){const cx=Math.floor(wx/CHUNK_SIZE),cz=Math.floor(wz/CHUNK_SIZE),lx=((wx%CHUNK_SIZE)+CHUNK_SIZE)%CHUNK_SIZE,lz=((wz%CHUNK_SIZE)+CHUNK_SIZE)%CHUNK_SIZE,ck=(netherMode?'n:':'o:')+cx+'_'+cz;cloudPending.set('edits/'+ck+'/'+((wy*CHUNK_SIZE+lz)*CHUNK_SIZE+lx),id);cloudDirty=true;}
 function cloudQueueSign(key,sign){if(isCloud()&&currentWorld.cloudRole==='visitor'){mpToast('You have visitor permission in this world.');return;}const p=key.split(',');cloudPending.set('signs/'+p[0]+'_'+p[1]+'_'+p[2],sign?{t:sign.text,f:sign.face}:null);cloudDirty=true;}
 const pendKey=w=>'minecraftz_cpend_'+w.cid;
@@ -3709,7 +4148,7 @@ function cloudPollLoop(w){ // polls every 2.5s with company, every 10s alone, ev
 }
 function cloudStop(){cloudPlayers.clear();clearInterval(cloudTimer);cloudTimer=null;clearTimeout(cloudPollTimer);cloudPollTimer=null;}
 window.addEventListener('pagehide',()=>{if(isCloud())cloudFlush(true);});
-async function startCloudWorld(entry){if(cloudLoading)return;chatJoinAt=Date.now();cloudLoading=true;mpToast('Loading cloud world...');try{const d=await cloudReq(CLOUD_API,'/api/worlds/'+entry.cid,'GET',undefined,entry.cloudToken);if(!d||!d.meta)throw Error('World data missing.');const c=d.meta.settings||{};Object.assign(entry,{name:String(d.meta.name||entry.name).slice(0,32),seed:Number(c.seed)||entry.seed,seedText:String(c.seedText||c.seed||entry.seed),mode:['survival','hideandseek'].includes(c.mode)?c.mode:'creative',difficulty:c.difficulty||'normal',mobs:c.mobs!==false,caves:c.caves===true,hsMap:Number(c.hsMap)|0,dayLen:c.dayLen||6,cloudRole:d.role||entry.cloudRole||'visitor'});cloudLoading=false;startWorld(entry,d);lockGame();}catch(e){cloudLoading=false;mpToast('Could not open cloud world: '+e.message);}}
+async function startCloudWorld(entry){if(cloudLoading)return;chatJoinAt=Date.now();cloudLoading=true;mpToast('Loading cloud world...');try{const d=await cloudReq(CLOUD_API,'/api/worlds/'+entry.cid,'GET',undefined,entry.cloudToken);if(!d||!d.meta)throw Error('World data missing.');const c=d.meta.settings||{};Object.assign(entry,{name:String(d.meta.name||entry.name).slice(0,32),seed:Number(c.seed)||entry.seed,seedText:String(c.seedText||c.seed||entry.seed),mode:['survival','hideandseek'].includes(c.mode)?c.mode:'creative',difficulty:c.difficulty||'normal',mobs:c.mobs!==false,caves:c.caves===true,hsMap:Number(c.hsMap)|0,dayLen:c.dayLen||6,mods:Array.isArray(c.mods)?c.mods:[],modIds:c.modIds&&typeof c.modIds==='object'?c.modIds:{},cloudRole:d.role||entry.cloudRole||'visitor'});cloudLoading=false;startWorld(entry,d);lockGame();}catch(e){cloudLoading=false;mpToast('Could not open cloud world: '+e.message);}}
 async function createCloudEntry(entry){try{const d=await cloudReq(CLOUD_API,'/api/worlds','POST',{name:entry.name,visibility:entry.vis==='public'?'public':'private',settings:cloudMeta(entry).settings});Object.assign(entry,{cloud:true,cid:d.id,curl:CLOUD_API,cloudToken:d.ownerToken,ownerToken:d.ownerToken,cloudRole:'owner',epoch:Date.now(),rid:d.id});return true;}catch(e){mpToast('Could not create cloud world: '+e.message);return false;}}
 async function createCloudInvite(w,role='builder'){const d=await cloudReq(CLOUD_API,'/api/worlds/'+w.cid+'/invites','POST',{role},w.ownerToken||w.cloudToken);w.inviteToken=d.token;saveWorldList();return cloudLink(w);}
 async function joinCloudCode(code,setStatus){const pc=parseCloudCode(code);if(!pc){setStatus('That is not a valid MinecraftZ cloud invite.');return;}setStatus('Checking invite...');try{const j=await cloudReq(CLOUD_API,'/api/worlds/'+pc.c+'/join','POST',{invite:pc.t});let w=worlds.find(x=>x.cid===pc.c);if(!w){w={id:newId(),name:String(j.meta.name||'Cloud world').slice(0,32),seed:0,seedText:'',mode:'creative',difficulty:'normal',mobs:true,caves:false,dayLen:6,cloud:true,cid:pc.c,curl:CLOUD_API,created:Date.now(),played:Date.now()};worlds.push(w);}Object.assign(w,{cloud:true,cid:pc.c,rid:pc.c,curl:CLOUD_API,cloudToken:pc.t,inviteToken:pc.t,cloudRole:j.role});saveWorldList();if(inGame)quitToMenu();screen=null;startCloudWorld(w);}catch(e){setStatus(e.message||'Could not join that world.');}}
@@ -3941,7 +4380,7 @@ function mpHostMsg(conn, m) {
     MP.conns.set(conn.peer, conn);
     MP.players.set(conn.peer, { id: conn.peer, name, x: player.x, y: player.y, z: player.z, yaw: 0, pitch: 0, dim: netherMode ? 1 : 0 });
     conn.send({ t: 'welcome', seed: worldSeed, seedText: currentWorld ? currentWorld.seedText : String(worldSeed),
-               mode: settings.mode, difficulty: settings.difficulty, mobs: settings.mobs, caves: cavesOn, hs: hsMap, hv: hsVar, wt: worldTime, day: dayCount, dl: settings.dayLen,
+               mode: settings.mode, difficulty: settings.difficulty, mobs: settings.mobs, caves: cavesOn, hs: hsMap, hv: hsVar, wt: worldTime, day: dayCount, dl: settings.dayLen, mods: modState.mods, modIds: modState.ids,
                host: { name: myName(), x: player.x, y: player.y, z: player.z, dim: netherMode ? 1 : 0 }, netherMode: !!netherMode });
     if (!isCloud()) {
       for (const [k, mm] of overworldEdits) {
@@ -4217,6 +4656,7 @@ function mpFinishJoin() {
   settings.difficulty = ['peaceful', 'normal', 'hard'].includes(wl.difficulty) ? wl.difficulty : 'normal';
   settings.mobs = wl.mobs !== false;
   cavesOn = wl.caves === true;
+  if (!isCloud()) modsApply(wl.mods, wl.modIds);
   hsVar = Number.isFinite(wl.hv) ? wl.hv | 0 : 0; hsRandom = false;
   hsMap = settings.mode === 'hideandseek' && HS_MAPS[Number(wl.hs) | 0] ? Number(wl.hs) | 0 : 0;
   if (Number.isFinite(wl.seed)) worldSeed = wl.seed;
@@ -5310,6 +5750,7 @@ function handleUseOrPlace(viaKey, targetOverride) {
     if (isTrap(tid)) { setBlock(target.bx, target.by, target.bz, 138 + ((tid - 138) ^ 1)); return; }
     if (isChest(tid)) { openChest(target.bx, target.by, target.bz); return; }
     if (isLever(tid)) { setBlock(target.bx, target.by, target.bz, 152 + ((tid - 152) ^ 1)); return; }
+    if (tid >= MOD_ID_LO && MODB[tid] && MODB[tid].kind === 'button') { if (!MODB[tid].on) setBlock(target.bx, target.by, target.bz, tid + 1); return; }
   }
 
   const slot = heldSlot();
@@ -5424,6 +5865,22 @@ function handleUseOrPlace(viaKey, targetOverride) {
     const ori = ddy === -1 ? 0 : ddz === 1 ? 1 : ddz === -1 ? 2 : ddx === 1 ? 3 : ddx === -1 ? 4 : -1;
     if (ori < 0) { mpToast('Put the lever on a floor or wall'); return; }
     setBlock(px, py, pz, 152 + ori * 2);
+    consumeHeld();
+    return;
+  }
+  const modB = item.id >= MOD_ID_LO ? MODB[item.id] : null;
+  if (modB && modB.kind === 'plate') {
+    if (!isSolidAt(px, py - 1, pz)) { mpToast('A pressure plate needs solid ground'); return; }
+    setBlock(px, py, pz, item.id);
+    consumeHeld();
+    return;
+  }
+  if (item.id >= MOD_ID_LO && !modB && MODB[item.id + 1] && MODB[item.id + 1].kind === 'button') {
+    const ddx = target.bx - px, ddy = target.by - py, ddz = target.bz - pz;
+    if (!isSolidAt(target.bx, target.by, target.bz)) { mpToast('A button needs a solid block to sit on'); return; }
+    const ori = ddy === -1 ? 0 : ddz === 1 ? 1 : ddz === -1 ? 2 : ddx === 1 ? 3 : ddx === -1 ? 4 : -1;
+    if (ori < 0) { mpToast('Put the button on a floor or wall'); return; }
+    setBlock(px, py, pz, item.id + 1 + ori * 2);
     consumeHeld();
     return;
   }
@@ -6933,6 +7390,7 @@ function loop(now) {
     if (settings.mode === 'hideandseek' && player.noclip) { player.noclip = false; document.body.classList.remove('noclipping'); document.getElementById('mode').textContent = 'Walking'; }
     hsClampPlayer();
     updateMinecarts(dt);
+    modTick(dt);
     updateVillagers(dt);
     cloudSendPresence(dt);
     updateMobs(dt);
