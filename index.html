@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.19.0</title>
+<title>MinecraftZ v5.20.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <style>
@@ -1725,6 +1725,60 @@ const BUNDLED_MODS = [
       { on: 'step', block: 'bounce_pad', if: [{ sneaking: false }], do: [{ launch: 13 }] },
       { on: 'use_item', item: 'healing_apple', if: [{ health_below: 20 }], do: [{ heal: 8 }, { effect: 'regen', seconds: 8 }, { consume: 1 }, { message: 'Golden and delicious.' }] }
     ]
+  },
+  {
+    id: 'tic_tac_toe', name: 'Tic-Tac-Toe', version: '1.0.0', author: 'MinecraftZ',
+    description: 'Place a Tic-Tac-Toe Board to make a 3x3 grid. Right-click a square holding an X Token or O Token to mark it; Shift + right-click a marked square to clear it. Works with friends online.',
+    textures: {
+      tile_top: { fill: [206, 206, 212], noise: 6, border: [80, 80, 92] },
+      tile_side: { fill: [140, 140, 150], noise: 6, border: [80, 80, 92] },
+      board_top: { fill: [206, 206, 212], noise: 6, border: [222, 170, 40] },
+      tile_x: {
+        fill: [206, 206, 212], noise: 6, border: [80, 80, 92],
+        rows: modGridRows((x, y) => (x >= 3 && x <= 12 && y >= 3 && y <= 12 && (Math.abs(x - y) <= 1 || Math.abs(x + y - 15) <= 1)) ? 'r' : '.'),
+        palette: { r: [205, 40, 40] }
+      },
+      tile_o: {
+        fill: [206, 206, 212], noise: 6, border: [80, 80, 92],
+        rows: modGridRows((x, y) => { const d = Math.hypot(x - 7.5, y - 7.5); return d >= 3.2 && d <= 5.6 ? 'b' : '.'; }),
+        palette: { b: [40, 90, 210] }
+      },
+      icon_x: {
+        rows: modGridRows((x, y) => (x >= 2 && x <= 13 && y >= 2 && y <= 13 && (Math.abs(x - y) <= 1 || Math.abs(x + y - 15) <= 1)) ? 'r' : '.'),
+        palette: { r: [205, 40, 40] }
+      },
+      icon_o: {
+        rows: modGridRows((x, y) => { const d = Math.hypot(x - 7.5, y - 7.5); return d >= 4 && d <= 6.6 ? 'b' : '.'; }),
+        palette: { b: [40, 90, 210] }
+      }
+    },
+    blocks: [
+      { key: 'ttt_board', name: 'Tic-Tac-Toe Board', shape: 'plate', texture: { top: 'board_top', side: 'tile_side' }, hardness: 0.5 },
+      { key: 'ttt_blank', name: 'Tic-Tac-Toe Square', shape: 'plate', texture: { top: 'tile_top', side: 'tile_side' }, hardness: 0.5 },
+      { key: 'ttt_x', name: 'Square (X)', shape: 'plate', texture: { top: 'tile_x', side: 'tile_side' }, hardness: 0.5 },
+      { key: 'ttt_o', name: 'Square (O)', shape: 'plate', texture: { top: 'tile_o', side: 'tile_side' }, hardness: 0.5 }
+    ],
+    items: [
+      { key: 'x_token', name: 'X Token', icon: 'icon_x' },
+      { key: 'o_token', name: 'O Token', icon: 'icon_o' }
+    ],
+    recipes: [
+      { out: 'ttt_board', n: 1, shaped: ['PSP', 'SPS', 'PSP'], key: { P: 'planks', S: 'stick' } },
+      { out: 'x_token', n: 1, shaped: ['S.S', '.S.', 'S.S'], key: { S: 'stick' } },
+      { out: 'o_token', n: 1, shaped: ['SSS', 'S.S', 'SSS'], key: { S: 'stick' } }
+    ],
+    events: (() => {
+      const ev = [];
+      const around = [];
+      for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) if (dx || dz) around.push({ set_block: 'ttt_blank', dx, dz });
+      ev.push({ on: 'place', block: 'ttt_board', do: around });                                   // placing a board lays out the other 8 squares
+      for (const sq of ['ttt_board', 'ttt_blank']) {
+        ev.push({ on: 'use_block', block: sq, if: [{ holding: 'x_token' }], do: [{ set_block: 'ttt_x' }] });
+        ev.push({ on: 'use_block', block: sq, if: [{ holding: 'o_token' }], do: [{ set_block: 'ttt_o' }] });
+      }
+      for (const sq of ['ttt_x', 'ttt_o']) ev.push({ on: 'use_block', block: sq, if: [{ sneaking: true }], do: [{ set_block: 'ttt_blank' }] });
+      return ev;
+    })()
   }
 ];
 
