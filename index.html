@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.22.1</title>
+<title>MinecraftZ v5.23.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <style>
@@ -61,7 +61,7 @@
   .btn:hover { background: #666; border-color: #ffd166; }
   .btn.primary { background: #3d8f3d; border-color: #8fd68f; }
   .btn:disabled { opacity: 0.4; cursor: default; }
-  #settings, #invScreen, #friends, #signEditor, #joinPanel, #acctPanel, #shop, #ttt {
+  #settings, #invScreen, #friends, #signEditor, #joinPanel, #acctPanel, #shop, #ttt, #modsPage {
     display: none; position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,0.78);
     color: #fff; align-items: center; justify-content: center; overflow: auto;
   }
@@ -215,7 +215,7 @@
     <div class="row"><span>Go online (join others in the same seed)</span><input type="checkbox" id="mmOnline"></div>
     <h2 style="margin-top:12px">Worlds</h2>
     <div id="worldList"></div>
-    <div style="text-align:center;margin-top:12px"><button class="btn primary" id="mmNew">Create World</button><button class="btn" id="mmJoin">Worlds</button><button class="btn" id="mmAcct">Account</button><button class="btn" id="mmFriends">Friends</button><button class="btn" id="mmSettings">Settings</button></div>
+    <div style="text-align:center;margin-top:12px"><button class="btn primary" id="mmNew">Create World</button><button class="btn" id="mmJoin">Worlds</button><button class="btn" id="mmMods">Mods</button><button class="btn" id="mmAcct">Account</button><button class="btn" id="mmFriends">Friends</button><button class="btn" id="mmSettings">Settings</button></div>
   </div>
 </div>
 <div id="createPanel">
@@ -350,6 +350,14 @@
 <div id="brawlBanner"></div>
 <div id="hsBlind"></div><div id="hsBar"></div><button class="btn primary" id="hsBtn">Start round (H)</button>
 <div id="ttt"><div class="panel" style="width:min(94vw,380px)"><h2 style="text-align:center;margin:0 0 8px">Tic-Tac-Toe</h2><div id="tttSeats"></div><div id="tttStatus"></div><div id="tttGrid"></div><div id="tttBtns"><button class="btn primary" id="tttSit">Sit down</button><button class="btn" id="tttCpu">Play the computer</button><button class="btn primary" id="tttAgain">Play again</button><button class="btn" id="tttLeave">Leave seat</button><button class="btn" id="tttReset">Reset board</button><button class="btn" id="tttClose">Close</button></div></div></div>
+<div id="modsPage"><div class="panel" style="width:min(94vw,540px)"><h2 style="text-align:center;margin:0 0 6px">Mods</h2>
+  <div class="hint" id="mpStatus"></div>
+  <textarea id="mpPaste" rows="6" placeholder="Paste a mod here (JSON)" style="width:100%;background:#444;color:#fff;border:1px solid #888;border-radius:4px;padding:5px;font:12px monospace;resize:vertical"></textarea>
+  <div style="text-align:center;margin:8px 0 2px"><button class="btn primary" id="mpSave" type="button">Save mod</button></div>
+  <div class="hint" id="mpMsg"></div>
+  <div id="mpList"></div>
+  <div style="text-align:center;margin-top:10px"><button class="btn" id="mpClose" type="button">Back</button></div>
+</div></div>
 <div id="shop"><div class="panel" style="min-width:380px;max-width:520px"><h2>Brawl Shop</h2><div id="shopPts" style="color:#ffd166;margin-bottom:6px"></div><div id="shopList" style="max-height:52vh;overflow:auto"></div><div style="margin-top:10px;display:flex;gap:8px;justify-content:center"><button class="btn primary" id="shopStart">Start next wave now</button><button class="btn" id="shopClose">Back to the arena</button></div></div></div>
 <div id="crosshair"></div>
 <div id="prompt">Press [E] or [Right-Click] to Ride Minecart</div>
@@ -3554,6 +3562,7 @@ function refreshUI() {
   $('friends').style.display = screen === 'friends' ? 'flex' : 'none';
   $('shop').style.display = screen === 'shop' ? 'flex' : 'none';
   $('ttt').style.display = screen === 'ttt' ? 'flex' : 'none';
+  $('modsPage').style.display = (!inGame && screen === 'mods') ? 'flex' : 'none';
   $('signEditor').style.display = screen === 'sign' ? 'flex' : 'none';
   chatBarUi();
   $('joinPanel').style.display = (!inGame && screen === 'joincode') ? 'flex' : 'none';
@@ -3593,8 +3602,39 @@ $('cCancel').onclick = () => closeScreen();
 $('cMode').onchange = () => { $('cBrawlHint').style.display = $('cMode').value === 'brawl' ? 'block' : 'none'; $('cHideHint').style.display = $('cHsRow').style.display = $('cMode').value === 'hideandseek' ? 'block' : 'none'; };
 $('cPlay').onclick = () => createAndPlay();
 $('cDay').oninput = (e) => { $('cvDay').textContent = e.target.value + ' min'; };
+// ---- My mods: saved on this device, and on the account when signed in ----
+const MYMODS_KEY = 'minecraftz_mymods_v1', DELMODS_KEY = 'minecraftz_deletedmods_v1', MYMODS_MAX = 8;
+let myMods = [], deletedMods = new Set();
+try { myMods = JSON.parse(localStorage.getItem(MYMODS_KEY) || '[]').map((x) => modValidate(x)).filter((v) => v.mod && !v.errors.length).map((v) => v.mod).slice(0, MYMODS_MAX); } catch (e) {}
+try { deletedMods = new Set(JSON.parse(localStorage.getItem(DELMODS_KEY) || '[]').filter((c) => typeof c === 'string').slice(-8)); } catch (e) {}
+function saveMyMods() {
+  try { localStorage.setItem(MYMODS_KEY, JSON.stringify(myMods)); localStorage.setItem(DELMODS_KEY, JSON.stringify([...deletedMods].slice(-8))); } catch (e) {}
+  if (typeof acctPushSoon === 'function') acctPushSoon();
+}
+const modReservedIds = () => new Set(['redstone_plus'].concat(BUNDLED_MODS.map((b) => b.id)));
+function myModAdd(text) {
+  const v = modValidate(String(text || '').trim());
+  if (!v.mod || v.errors.length) return { ok: false, msg: 'Could not save it: ' + v.errors.slice(0, 2).join(' ') };
+  if (modReservedIds().has(v.mod.id)) return { ok: false, msg: 'That id belongs to a mod that comes with the game. Change the "id" in your mod.' };
+  const rest = myMods.filter((q) => q.id !== v.mod.id);
+  if (rest.length >= MYMODS_MAX) return { ok: false, msg: 'You can save up to ' + MYMODS_MAX + ' mods. Remove one first.' };
+  if (JSON.stringify(rest.concat([v.mod])).length > 200000) return { ok: false, msg: 'Your saved mods are too big to keep together. Remove one first.' };
+  const replaced = rest.length !== myMods.length;
+  myMods = rest.concat([v.mod]);
+  deletedMods.delete(v.mod.id);
+  saveMyMods();
+  return { ok: true, mod: v.mod, msg: (replaced ? 'Updated ' : 'Saved ') + v.mod.name + '.' };
+}
+function myModRemove(id) {
+  myMods = myMods.filter((q) => q.id !== id);
+  deletedMods.add(id);
+  saveMyMods();
+}
 // ---- Mods on the create-world screen ----
-let createMods = [];   // [{ mod, on, pasted }]
+let createMods = [];   // [{ mod, on, saved }]
+function modsCanUse(chosen) {   // Redstone+ always loads first, so it takes its share of the block slots too
+  return chosen.length <= MOD_MAX_MODS && !modsBuildTable(CORE_MODS.map((c) => modValidate(c).mod).concat(chosen), null).bad.size;
+}
 function modsRenderList() {
   const box = $('cModList');
   box.textContent = '';
@@ -3604,17 +3644,15 @@ function modsRenderList() {
     const lab = document.createElement('label');
     lab.style.cssText = 'flex:1;display:flex;gap:8px;align-items:center;min-width:0;cursor:pointer';
     const cb = document.createElement('input');
-    cb.type = 'checkbox'; cb.checked = q.on; cb.onchange = () => { q.on = cb.checked; };
+    cb.type = 'checkbox'; cb.checked = q.on;
+    cb.onchange = () => {
+      q.on = cb.checked;
+      if (q.on && !modsCanUse(createMods.filter((x) => x.on).map((x) => x.mod))) { q.on = cb.checked = false; $('cModMsg').textContent = 'Not enough room for that mod next to the others you picked (up to ' + MOD_MAX_MODS + ' mods, and a limited number of new blocks).'; }
+    };
     const tx = document.createElement('span');
-    tx.textContent = q.mod.name + ' v' + q.mod.version + (q.pasted ? ' (pasted)' : '') + (q.mod.events && q.mod.events.length ? ' · runs commands' : '');
+    tx.textContent = q.mod.name + ' v' + q.mod.version + (q.saved ? ' (saved)' : '') + (q.mod.events && q.mod.events.length ? ' · runs commands' : '');
     lab.append(cb, tx);
     row.appendChild(lab);
-    if (q.pasted) {
-      const rm = document.createElement('button');
-      rm.className = 'btn'; rm.type = 'button'; rm.textContent = 'Remove';
-      rm.onclick = () => { createMods.splice(i, 1); modsRenderList(); };
-      row.appendChild(rm);
-    }
     box.appendChild(row);
     if (q.mod.description) {
       const h = document.createElement('div');
@@ -3624,22 +3662,52 @@ function modsRenderList() {
   });
 }
 function modsResetCreate() {
-  createMods = BUNDLED_MODS.map((b) => ({ mod: modValidate(b).mod, on: false, pasted: false }));
+  createMods = BUNDLED_MODS.map((b) => ({ mod: modValidate(b).mod, on: false, saved: false })).concat(myMods.map((m) => ({ mod: m, on: false, saved: true })));
   $('cModPaste').value = ''; $('cModMsg').textContent = '';
   modsRenderList();
 }
 $('cModAdd').onclick = () => {
-  const v = modValidate($('cModPaste').value.trim());
-  if (!v.mod || v.errors.length) { $('cModMsg').textContent = 'Could not add it: ' + v.errors.slice(0, 2).join(' '); return; }
-  if (createMods.length >= MOD_MAX_MODS) { $('cModMsg').textContent = 'You can use up to ' + MOD_MAX_MODS + ' mods in a world.'; return; }
-  const same = createMods.findIndex((q) => q.mod.id === v.mod.id);
-  if (same >= 0) createMods.splice(same, 1);
-  const test = createMods.filter((q) => q.on).map((q) => q.mod).concat([v.mod]);
-  if (modsBuildTable(test, null).bad.size) { $('cModMsg').textContent = 'Not enough free block slots for that mod next to the ones you picked.'; return; }
-  createMods.push({ mod: v.mod, on: true, pasted: true });
-  $('cModPaste').value = ''; $('cModMsg').textContent = 'Added ' + v.mod.name + '.';
+  const r = myModAdd($('cModPaste').value);
+  if (!r.ok) { $('cModMsg').textContent = r.msg; return; }
+  const keepOn = new Map(createMods.map((q) => [q.mod.id, q.on]));
+  createMods = BUNDLED_MODS.map((b) => ({ mod: modValidate(b).mod, on: !!keepOn.get(b.id), saved: false })).concat(myMods.map((m) => ({ mod: m, on: m.id === r.mod.id ? true : !!keepOn.get(m.id), saved: true })));
+  const mine = createMods.find((q) => q.mod.id === r.mod.id);
+  if (!modsCanUse(createMods.filter((q) => q.on).map((q) => q.mod))) { mine.on = false; r.msg += ' It is saved, but there is not enough room to turn it on next to the others you picked.'; }
+  $('cModPaste').value = ''; $('cModMsg').textContent = r.msg + ' You can also manage saved mods from Mods on the main menu.';
   modsRenderList();
 };
+// ---- the Mods page (main menu) ----
+function modsPageRender() {
+  $('mpStatus').textContent = acct ? 'Mods you save here are kept on your account (' + acct.u + ') and on this device.' : 'Mods you save here are kept on this device. Sign in (Account) to keep them on every device.';
+  const box = $('mpList');
+  box.textContent = '';
+  const head = (t) => { const h = document.createElement('div'); h.className = 'hint'; h.style.cssText = 'margin-top:10px;color:#ffd166'; h.textContent = t; box.appendChild(h); };
+  const row = (mod, btns) => {
+    const r = document.createElement('div'); r.className = 'row';
+    const tx = document.createElement('span'); tx.style.cssText = 'flex:1;min-width:0';
+    tx.textContent = mod.name + ' v' + mod.version + '  ·  ' + mod.blocks.length + ' block' + (mod.blocks.length === 1 ? '' : 's') + ', ' + mod.items.length + ' item' + (mod.items.length === 1 ? '' : 's') + (mod.events && mod.events.length ? ', runs commands' : '');
+    r.appendChild(tx);
+    for (const b of btns) r.appendChild(b);
+    box.appendChild(r);
+    if (mod.description) { const d = document.createElement('div'); d.className = 'hint'; d.style.marginTop = '-4px'; d.textContent = mod.description; box.appendChild(d); }
+  };
+  const btn = (label, fn) => { const b = document.createElement('button'); b.className = 'btn'; b.type = 'button'; b.textContent = label; b.onclick = fn; return b; };
+  head('Your mods');
+  if (!myMods.length) { const d = document.createElement('div'); d.className = 'hint'; d.textContent = 'Nothing saved yet. Paste a mod above.'; box.appendChild(d); }
+  for (const m of myMods) row(m, [
+    btn('Copy', async () => { try { await navigator.clipboard.writeText(JSON.stringify(m)); $('mpMsg').textContent = 'Copied ' + m.name + '.'; } catch (e) { prompt('Copy this mod', JSON.stringify(m)); } }),
+    btn('Remove', () => { if (!confirm('Remove "' + m.name + '" from your saved mods? Worlds that already use it keep it.')) return; myModRemove(m.id); $('mpMsg').textContent = 'Removed ' + m.name + '.'; modsPageRender(); })
+  ]);
+  head('Included with the game (turn them on when you create a world)');
+  for (const b of BUNDLED_MODS) row(modValidate(b).mod, []);
+}
+$('mmMods').onclick = () => { $('mpPaste').value = ''; $('mpMsg').textContent = ''; modsPageRender(); openScreen('mods'); };
+$('mpSave').onclick = () => {
+  const r = myModAdd($('mpPaste').value);
+  $('mpMsg').textContent = r.msg;
+  if (r.ok) { $('mpPaste').value = ''; modsPageRender(); }
+};
+$('mpClose').onclick = () => closeScreen();
 modsResetCreate();
 
 // ---------- Crafting: 3x3 grid, shaped and shapeless recipes ----------
@@ -5720,7 +5788,7 @@ window.addEventListener('wheel', (e) => {
 });
 
 window.addEventListener('keydown', (e) => {
-  if (e.code === 'Escape' && (screen === 'inv' || screen === 'settings' || screen === 'create' || screen === 'friends' || screen === 'joincode' || screen === 'account' || screen === 'shop' || screen === 'chat' || screen === 'ttt')) { closeScreen(); return; }
+  if (e.code === 'Escape' && (screen === 'inv' || screen === 'settings' || screen === 'create' || screen === 'friends' || screen === 'joincode' || screen === 'account' || screen === 'shop' || screen === 'chat' || screen === 'ttt' || screen === 'mods')) { closeScreen(); return; }
   if (e.code === 'Escape' && screen === 'sign') { finishSign(true); return; }
   if (screen === 'inv' && (e.code === 'KeyC' || e.code === 'KeyI')) { closeScreen(); return; }
   if (screen === 'shop' && e.code === 'KeyB') { closeScreen(); return; }
@@ -8056,6 +8124,19 @@ function acctMerge(remote) {
   let tomb = false;
   for (const w of list) if (w && typeof w === 'object' && w.deleted === true && typeof w.cid === 'string' && !deletedCids.has(w.cid)) { deletedCids.add(w.cid); tomb = true; }   // deleted on another device
   if (tomb) saveDeleted();
+  // saved mods travel in the same list (entries marked modLib); old versions of the game just skip them
+  let modChanged = false;
+  for (const w of list) if (w && typeof w === 'object' && w.modLib === true && w.deleted === true && typeof w.mid === 'string' && !deletedMods.has(w.mid)) { deletedMods.add(w.mid); modChanged = true; }
+  const mBefore = myMods.length;
+  myMods = myMods.filter((q) => !deletedMods.has(q.id));
+  if (myMods.length !== mBefore) modChanged = true;
+  for (const w of list) {
+    if (!w || typeof w !== 'object' || w.modLib !== true || w.deleted || !w.mod || myMods.length >= MYMODS_MAX) continue;
+    const v = modValidate(w.mod);
+    if (!v.mod || v.errors.length || deletedMods.has(v.mod.id) || modReservedIds().has(v.mod.id) || myMods.some((q) => q.id === v.mod.id)) continue;
+    myMods.push(v.mod); modChanged = true;
+  }
+  if (modChanged) { try { localStorage.setItem(MYMODS_KEY, JSON.stringify(myMods)); localStorage.setItem(DELMODS_KEY, JSON.stringify([...deletedMods].slice(-8))); } catch (e) {} if (screen === 'mods') modsPageRender(); }
   const had = worlds.length;
   worlds = worlds.filter((x) => !(x.cloud && x.cid && deletedCids.has(x.cid)));
   const removed = had - worlds.length;
@@ -8076,7 +8157,7 @@ function acctPushSoon() {
 }
 async function acctPush() {
   if (!acct) return;
-  try { await acctCall('/api/account/data?u=' + encodeURIComponent(acct.u), 'POST', { worlds: worlds.filter(w => w.cloud && w.cid && !w.brawl).slice(0, 68).concat([...deletedCids].slice(-30).map((cid) => ({ cid, deleted: true }))) }, true); } catch (e) { if (e.status === 401) { acct = null; try { localStorage.removeItem(ACCT_KEY); } catch (x) {} acctShow(); } }
+  try { await acctCall('/api/account/data?u=' + encodeURIComponent(acct.u), 'POST', { worlds: worlds.filter(w => w.cloud && w.cid && !w.brawl).slice(0, 60).concat([...deletedCids].slice(-20).map((cid) => ({ cid, deleted: true })), myMods.map((mod) => ({ modLib: true, mod })), [...deletedMods].slice(-8).map((mid) => ({ modLib: true, deleted: true, mid }))) }, true); } catch (e) { if (e.status === 401) { acct = null; try { localStorage.removeItem(ACCT_KEY); } catch (x) {} acctShow(); } }
 }
 async function acctPull() {
   if (!acct) return 0;
