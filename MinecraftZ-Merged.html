@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.21.1</title>
+<title>MinecraftZ v5.22.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <style>
@@ -1161,7 +1161,7 @@ function rsUpdate(x, y, z) {
 // the ids 191-255; a table saved with the world keeps each one on the same id, even if mods are added later.
 const MOD_ID_LO = 191, MOD_ID_HI = 255, MOD_TILE_LO = 160, MOD_TILE_N = 32;
 const MOD_MAX_MODS = 6, MOD_MAX_BYTES = 30000;
-const MOD_SPAN = { cube: 1, plate: 2, button: 11 };   // ids a block needs: the item itself plus its states
+const MOD_SPAN = { cube: 1, table: 1, plate: 2, button: 11 };   // ids a block needs: the item itself plus its states
 const MOD_GAME_NAMES = { dirt: 2, glass: 3, log: 4, planks: 5, stone: 6, sand: 13, torch: 11, stick: 20, iron_ingot: 26, gold_ingot: 27, diamond: 28, obsidian: 53, copper_ingot: 62, leather: 63, charcoal: 87, apple: 88, lever: 151, lamp: 186, redstone: 188 };
 let MODB = {};                                         // id -> { mod, key, kind: cube|plate|button, rs, on, ori, secs, off, onId }
 const modState = { mods: [], ids: {}, reg: [], warn: [], painted: false };
@@ -1229,7 +1229,7 @@ function modValidate(raw) {
     if (!b || !keyOk(b.key) || seen.has(b.key)) { errors.push('A block has a missing, repeated or invalid key.'); continue; }
     seen.add(b.key);
     const shape = b.shape === undefined ? 'cube' : b.shape;
-    if (!MOD_SPAN[shape]) { errors.push('Block "' + b.key + '" has an unknown shape (use cube, plate or button).'); continue; }
+    if (!MOD_SPAN[shape]) { errors.push('Block "' + b.key + '" has an unknown shape (use cube, table, plate or button).'); continue; }
     const texture = texRef(b.texture);
     if (!texture) { errors.push('Block "' + b.key + '" needs a texture that is listed under textures.'); continue; }
     const nb = { key: b.key, name: str(b.name, 32) || b.key, shape, texture, hardness: num(b.hardness, 0, 20, 1.5) };
@@ -1427,9 +1427,9 @@ function modsApply(list, table) {
       const icon = typeof b.texture === 'object' && b.texture.icon ? tile(b.texture, 'icon') : top;
       const rs = b.redstone ? b.redstone.mode : null, secs = b.redstone ? b.redstone.seconds : 1;
       const def = { name: b.name, top, side, bot, icon, mod: m.id };
-      if (b.shape === 'cube') {
-        reg(base, Object.assign({ id: base, solid: true, transparent: false }, def));
-        MODB[base] = { mod: m.id, key: b.key, kind: 'cube', rs, on: false };
+      if (b.shape === 'cube' || b.shape === 'table') {   // a table is one solid cell drawn as a top with four legs
+        reg(base, Object.assign({ id: base, solid: true, transparent: b.shape === 'table' }, def));
+        MODB[base] = { mod: m.id, key: b.key, kind: b.shape, rs, on: false };
         regItem(base, b.hardness);
       } else if (b.shape === 'plate') {
         reg(base, Object.assign({ id: base, solid: false, transparent: true }, def));
@@ -1739,23 +1739,18 @@ const BUNDLED_MODS = [
     ]
   },
   {
-    id: 'tic_tac_toe', name: 'Tic-Tac-Toe', version: '2.1.0', author: 'MinecraftZ',
-    description: 'Craft and place a Tic-Tac-Toe Desk (a desk with the board on top), then right-click it to play against a friend (or the computer). Turns, random X/O and winners are handled for you.',
+    id: 'tic_tac_toe', name: 'Tic-Tac-Toe', version: '2.2.0', author: 'MinecraftZ',
+    description: 'Craft and place a Tic-Tac-Toe Table (a table with the board on top), then right-click it to play against a friend (or the computer). Turns, random X/O and winners are handled for you.',
     textures: {
       board_top: {
         fill: [206, 206, 212], noise: 5, border: [222, 170, 40],
         rows: modGridRows((x, y) => (x >= 2 && x <= 13 && y >= 2 && y <= 13 && (x === 5 || x === 10 || y === 5 || y === 10)) ? 'l' : '.'),
         palette: { l: [70, 70, 84] }
       },
-      board_side: {
-        fill: [150, 100, 55], noise: 7, border: [92, 58, 28],
-        rows: modGridRows((x, y) => (y === 3 && x >= 1 && x <= 14) ? 'd' : ((x === 7 || x === 8) && (y === 8 || y === 9)) ? 'g' : '.'),
-        palette: { d: [92, 58, 28], g: [232, 190, 70] }
-      },
-      desk_bottom: { fill: [120, 80, 44], noise: 6, border: [92, 58, 28] }
+      table_wood: { fill: [170, 120, 66], noise: 7, border: [110, 72, 36] }
     },
     blocks: [
-      { key: 'ttt_board', name: 'Tic-Tac-Toe Desk', shape: 'cube', texture: { top: 'board_top', side: 'board_side', bottom: 'desk_bottom' }, hardness: 1 }
+      { key: 'ttt_board', name: 'Tic-Tac-Toe Table', shape: 'table', texture: { top: 'board_top', side: 'table_wood', bottom: 'table_wood' }, hardness: 1 }
     ],
     items: [],
     recipes: [
@@ -3129,6 +3124,11 @@ function buildChunkMesh(ch) {
 
         if (id >= MOD_ID_LO) {
           const mb = MODB[id];
+          if (mb && mb.kind === 'table') {
+            pushBox(verts, x, y + 0.8125, z, x + 1, y + 1, z + 1, info.top, info.side, info.bot, lb);
+            for (const lx of [0.0625, 0.75]) for (const lz of [0.0625, 0.75]) pushBox(verts, x + lx, y, z + lz, x + lx + 0.1875, y + 0.8125, z + lz + 0.1875, info.side, info.side, info.side, lb);
+            continue;
+          }
           if (mb && mb.kind === 'plate') { pushBox(verts, x + 0.0625, y, z + 0.0625, x + 0.9375, y + (mb.on ? 0.03 : 0.0625), z + 0.9375, info.top, info.side, info.bot, lb); continue; }
           if (mb && mb.kind === 'button') { const q = modBtnBox(mb.ori, mb.on); pushBox(verts, x + q[0], y + q[1], z + q[2], x + q[3], y + q[4], z + q[5], info.top, info.side, info.bot, lb); continue; }
         }
