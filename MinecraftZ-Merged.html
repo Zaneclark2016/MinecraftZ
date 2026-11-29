@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.17.0</title>
+<title>MinecraftZ v5.18.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <style>
@@ -1158,6 +1158,11 @@ let MODB = {};                                         // id -> { mod, key, kind
 const modState = { mods: [], ids: {}, reg: [], warn: [], painted: false };
 const modActive = new Map();                           // "x,y,z" -> { x, y, z, until, occ, local }: pressed plates and buttons waiting to release
 let modHasPlates = false;
+// mod commands: events. A mod lists "events" (a trigger, optional conditions, and a list of approved actions). No mod code ever runs.
+const MOD_EV_ON = ['use_item', 'use_block', 'step', 'break', 'place', 'timer'];
+const MOD_FX = ['speed', 'jump', 'slow', 'regen'];
+let MODEV = { use_item: new Map(), use_block: new Map(), step: new Map(), break: new Map(), place: new Map(), timer: [] };
+let modFam = {}, modSoft = new Set(), modHasEv = false, modFx = {}, modDepth = 0, modBudget = 120, modBudgetT = 0, modStepKey = null, modRegenT = 0;
 
 function modPlaceholders() {
   // a mod id with no mod loaded (mod removed, or an old copy of the game) shows as a black block instead of breaking anything
@@ -1178,7 +1183,7 @@ function modValidate(raw) {
   const num = (v, lo, hi, d) => Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d;
   const col = (c) => Array.isArray(c) && c.length === 3 && c.every((n) => Number.isInteger(n) && n >= 0 && n <= 255) ? c.slice() : null;
   const keyOk = (k) => typeof k === 'string' && /^[a-z][a-z0-9_]{0,23}$/.test(k);
-  const m = { id: str(o.id, 24).toLowerCase(), name: str(o.name, 32), version: str(o.version || '1.0.0', 12) || '1.0.0', author: str(o.author || '', 24), description: str(o.description || '', 140), textures: {}, blocks: [], items: [], recipes: [] };
+  const m = { id: str(o.id, 24).toLowerCase(), name: str(o.name, 32), version: str(o.version || '1.0.0', 12) || '1.0.0', author: str(o.author || '', 24), description: str(o.description || '', 140), textures: {}, blocks: [], items: [], recipes: [], events: [] };
   if (!/^[a-z][a-z0-9_]{1,23}$/.test(m.id)) errors.push('The mod id must be 2-24 lowercase letters, numbers or _ and start with a letter.');
   if (!m.name) errors.push('The mod needs a name.');
 
@@ -1260,6 +1265,47 @@ function modValidate(raw) {
     } else { errors.push('A recipe needs "shaped" or "shapeless".'); continue; }
     m.recipes.push(nr);
   }
+  const el = Array.isArray(o.events) ? o.events : [];
+  if (el.length > 24) errors.push('A mod can have 24 events at most.');
+  const d3 = (v) => Math.round(num(v, -3, 3, 0));
+  const nameOk = (n) => ingOk(n);
+  const parseCond = (c) => {
+    if (!c || typeof c !== 'object' || Object.keys(c).length !== 1) return null;
+    const k = Object.keys(c)[0], v = c[k];
+    if (k === 'health_below' || k === 'health_above') return Number.isFinite(v) ? { [k]: Math.round(num(v, 1, 40, 10)) } : null;
+    if (k === 'holding' || k === 'block_below') return nameOk(v) ? { [k]: v } : null;
+    if (k === 'night' || k === 'day') return { [k]: true };
+    if (k === 'chance') return Number.isFinite(v) ? { chance: Math.round(num(v, 1, 100, 50)) } : null;
+    if (k === 'sneaking') return { sneaking: v !== false };
+    return null;
+  };
+  const parseAct = (a) => {
+    if (!a || typeof a !== 'object') return null;
+    if (a.heal !== undefined) return Number.isFinite(a.heal) ? { heal: Math.round(num(a.heal, 1, 20, 1)) } : null;
+    if (a.damage !== undefined) return Number.isFinite(a.damage) ? { damage: Math.round(num(a.damage, 1, 20, 1)) } : null;
+    if (a.give !== undefined) return nameOk(a.give) ? { give: a.give, n: Math.round(num(a.n, 1, 64, 1)) } : null;
+    if (a.consume !== undefined) return { consume: Math.round(num(a.consume === true ? 1 : a.consume, 1, 8, 1)) };
+    if (a.message !== undefined) { const t = str(a.message, 80); return t ? { message: t } : null; }
+    if (a.set_block !== undefined) return a.set_block === 'air' || nameOk(a.set_block) ? { set_block: a.set_block, dx: d3(a.dx), dy: d3(a.dy), dz: d3(a.dz) } : null;
+    if (a.break_block !== undefined) return { break_block: true, dx: d3(a.dx), dy: d3(a.dy), dz: d3(a.dz) };
+    if (a.launch !== undefined) return Number.isFinite(a.launch) ? { launch: num(a.launch, 1, 20, 10) } : null;
+    if (a.effect !== undefined) return MOD_FX.includes(a.effect) ? { effect: a.effect, seconds: Math.round(num(a.seconds, 1, 60, 10)) } : null;
+    return null;
+  };
+  for (const e of el.slice(0, 24)) {
+    if (!e || !MOD_EV_ON.includes(e.on)) { errors.push('An event needs "on" to be one of: ' + MOD_EV_ON.join(', ') + '.'); continue; }
+    const ne = { on: e.on, if: [], do: [] };
+    if (e.on === 'timer') ne.every = num(e.every, 0.5, 3600, 5);
+    else if (e.on === 'use_item') { if (!nameOk(e.item)) { errors.push('A use_item event needs a known "item".'); continue; } ne.item = e.item; }
+    else { if (!nameOk(e.block)) { errors.push('A ' + e.on + ' event needs a known "block".'); continue; } ne.block = e.block; }
+    const cl = Array.isArray(e.if) ? e.if : [], al = Array.isArray(e.do) ? e.do : [];
+    if (cl.length > 4 || !al.length || al.length > 8) { errors.push('An event needs 1-8 actions in "do" and at most 4 conditions in "if".'); continue; }
+    const cs = cl.map(parseCond), as = al.map(parseAct);
+    if (cs.includes(null)) { errors.push('An event has a condition that is not valid.'); continue; }
+    if (as.includes(null)) { errors.push('An event has an action that is not valid or not known.'); continue; }
+    ne.if = cs; ne.do = as;
+    m.events.push(ne);
+  }
   if (!m.blocks.length && !m.items.length) errors.push('The mod adds nothing (no blocks or items).');
   return { mod: m, errors };
 }
@@ -1326,6 +1372,8 @@ function modsReset() {
   for (let i = RECIPES.length - 1; i >= 0; i--) if (RECIPES[i].mod) RECIPES.splice(i, 1);
   modState.reg = []; modState.mods = []; modState.ids = {}; modState.warn = [];
   MODB = {}; modActive.clear(); modHasPlates = false;
+  MODEV = { use_item: new Map(), use_block: new Map(), step: new Map(), break: new Map(), place: new Map(), timer: [] };
+  modFam = {}; modSoft = new Set(); modHasEv = false; modFx = {}; modStepKey = null;
   if (modState.painted) {
     atlasCanvas.getContext('2d').clearRect(0, Math.floor(MOD_TILE_LO / COLS) * T, COLS * T, ROWS * T);
     modState.painted = false;
@@ -1414,6 +1462,7 @@ function modsApply(list, table) {
       }
     }
   }
+  modRegisterEvents(loaded, tb.ids);
   if (modState.painted) modUploadAtlas();
   modState.mods = loaded;
   modState.ids = tb.ids;
@@ -1440,6 +1489,11 @@ function modOnSet(x, y, z, oldId, id) {
   if (m && m.on && (m.kind === 'plate' || m.kind === 'button')) {
     if (!modActive.has(k)) { const t = performance.now() / 1000; modActive.set(k, { x, y, z, until: t + (m.secs || 1), occ: t, local: !mpApplying && !cloudApplying }); }
   } else modActive.delete(k);
+  if (modHasEv && !mpApplying && !cloudApplying && !rsBusy && oldId !== id && (modFam[oldId] || oldId) !== (modFam[id] || id)) {
+    const ctx = { x, y, z };
+    if (oldId) modFire('break', oldId, ctx);
+    if (id) modFire('place', id, ctx);
+  }
 }
 function modRescan() {
   modActive.clear();
@@ -1464,11 +1518,31 @@ function modEntities(fn) {
 }
 let modAcc = 0;
 function modTick(dt) {
-  if (!inGame || !Object.keys(MODB).length) return;
+  if (!inGame || (!modHasEv && !Object.keys(MODB).length)) return;
+  if (MODEV.step.size && deadTimer <= 0 && !ridingCart && !player.noclip) {
+    // "step": fires once each time the player lands on or walks into a mod block (the block under the feet, or a flat one like a plate)
+    const fx = Math.floor(player.x), fz = Math.floor(player.z), fy = Math.floor(player.y + 0.001);
+    let cy = fy, id = getBlock(fx, fy, fz);
+    if (!MODEV.step.has(id)) { cy = Math.floor(player.y - 0.05); id = getBlock(fx, cy, fz); }
+    if (MODEV.step.has(id)) {
+      const key = fx + ',' + cy + ',' + fz;
+      if (key !== modStepKey) { modStepKey = key; modFire('step', id, { x: fx, y: cy, z: fz }); }
+    } else modStepKey = null;
+  }
   modAcc += dt;
   if (modAcc < 0.1) return;
+  const dtt = modAcc;
   modAcc = 0;
   const t = performance.now() / 1000;
+  if (modHasEv && deadTimer <= 0) {
+    if (modFxOn('regen')) { modRegenT += dtt; if (modRegenT >= 1) { modRegenT = 0; if (hp < maxHp) { hp++; renderHearts(); } } }
+    for (const ev of MODEV.timer) {
+      if (t < ev.next) continue;
+      ev.next = t + ev.every;
+      const ctx = modPlayerCtx();
+      if (modDepth < 3 && ev.conds.every((c) => modCondOk(c, ctx))) { modDepth++; try { modRun(ev, ctx); } finally { modDepth--; } }
+    }
+  }
   if (modHasPlates) {
     modEntities((ex, ey, ez) => {
       const bx = Math.floor(ex), by = Math.floor(ey + 0.001), bz = Math.floor(ez), id = getBlock(bx, by, bz);
@@ -1488,6 +1562,110 @@ function modTick(dt) {
     }
   }
 }
+
+// ---- mod commands: running events ----
+function modRegisterEvents(mods, ids) {
+  for (const m of mods) for (const b of m.blocks) {
+    const base = ids[m.id + ':' + b.key];
+    if (base !== undefined) for (let i = 0; i < MOD_SPAN[b.shape]; i++) modFam[base + i] = base;
+  }
+  const spanIds = (v) => { if (v < MOD_ID_LO) return [v]; const r = []; for (let i = MOD_ID_LO; i <= MOD_ID_HI; i++) if (modFam[i] === v) r.push(i); return r.length ? r : [v]; };
+  for (const m of mods) {
+    const idOf = (n) => MOD_GAME_NAMES[n] !== undefined ? MOD_GAME_NAMES[n] : ids[n.indexOf(':') < 0 ? m.id + ':' + n : n];
+    const placeId = (n) => {
+      if (n === 'air') return 0;
+      const v = idOf(n);
+      if (v === undefined) return -1;
+      if (v >= MOD_ID_LO) { if (MODB[v]) return v; if (MODB[v + 1] && MODB[v + 1].kind === 'button') return v + 1; return -1; }
+      return BLOCK_MAP[v] && v !== 151 && v !== 188 ? v : -1;
+    };
+    for (const e of m.events) {
+      const ev = { conds: [], acts: [] };
+      let ok = true;
+      for (const c of e.if) {
+        const k = Object.keys(c)[0];
+        if (k === 'health_below') ev.conds.push({ t: 'hb', v: c[k] });
+        else if (k === 'health_above') ev.conds.push({ t: 'ha', v: c[k] });
+        else if (k === 'holding' || k === 'block_below') { const v = idOf(c[k]); if (v === undefined) ok = false; else ev.conds.push({ t: k === 'holding' ? 'hold' : 'below', v: modFam[v] || v }); }
+        else if (k === 'night') ev.conds.push({ t: 'night' });
+        else if (k === 'day') ev.conds.push({ t: 'day' });
+        else if (k === 'chance') ev.conds.push({ t: 'chance', v: c[k] });
+        else if (k === 'sneaking') ev.conds.push({ t: 'sneak', v: c[k] });
+      }
+      for (const a of e.do) {
+        if (a.heal !== undefined) ev.acts.push({ t: 'heal', n: a.heal });
+        else if (a.damage !== undefined) ev.acts.push({ t: 'damage', n: a.damage });
+        else if (a.give !== undefined) { const v = idOf(a.give); if (v === undefined) ok = false; else ev.acts.push({ t: 'give', id: modFam[v] || v, n: a.n }); }
+        else if (a.consume !== undefined) ev.acts.push({ t: 'consume', n: a.consume });
+        else if (a.message !== undefined) ev.acts.push({ t: 'message', text: a.message });
+        else if (a.set_block !== undefined) { const v = placeId(a.set_block); if (v < 0) ok = false; else ev.acts.push({ t: 'set', id: v, dx: a.dx, dy: a.dy, dz: a.dz }); }
+        else if (a.break_block !== undefined) ev.acts.push({ t: 'brk', dx: a.dx, dy: a.dy, dz: a.dz });
+        else if (a.launch !== undefined) ev.acts.push({ t: 'launch', up: a.launch });
+        else if (a.effect !== undefined) ev.acts.push({ t: 'fx', k: a.effect, s: a.seconds });
+      }
+      if (!ok) { modState.warn.push(m.name + ': one event was skipped because it uses something that is not available.'); continue; }
+      if (e.on === 'timer') { ev.every = e.every; ev.next = performance.now() / 1000 + e.every; MODEV.timer.push(ev); modHasEv = true; continue; }
+      const v = idOf(e.on === 'use_item' ? e.item : e.block);
+      if (v === undefined) { modState.warn.push(m.name + ': one event was skipped because its ' + (e.on === 'use_item' ? 'item' : 'block') + ' is not available.'); continue; }
+      const soft = e.do.some((a) => a.launch !== undefined);
+      for (const id of spanIds(v)) {
+        let list = MODEV[e.on].get(id);
+        if (!list) { list = []; MODEV[e.on].set(id, list); }
+        list.push(ev);
+        if (e.on === 'step' && soft) modSoft.add(id);
+      }
+      modHasEv = true;
+    }
+  }
+}
+function modFxOn(k) { return (modFx[k] || 0) > performance.now() / 1000; }
+const modFxSpeed = () => (modFxOn('speed') ? 1.5 : 1) * (modFxOn('slow') ? 0.5 : 1);
+const modFxJump = () => modFxOn('jump') ? 1.45 : 1;
+function modSoftLanding() {
+  if (!modSoft.size) return false;
+  return modSoft.has(getBlock(Math.floor(player.x), Math.floor(player.y - 0.05), Math.floor(player.z)));
+}
+function modCondOk(c, ctx) {
+  switch (c.t) {
+    case 'hb': return hp < c.v;
+    case 'ha': return hp > c.v;
+    case 'hold': { const s = heldSlot(); return !!s && (modFam[s.id] || s.id) === c.v; }
+    case 'below': { const b = getBlock(ctx.x, ctx.y - 1, ctx.z); return (modFam[b] || b) === c.v; }
+    case 'night': return daylight() < 0.25;
+    case 'day': return daylight() >= 0.25;
+    case 'chance': return Math.random() * 100 < c.v;
+    case 'sneak': return !!keys['ShiftLeft'] === c.v;
+  }
+  return false;
+}
+function modRun(ev, ctx) {
+  const now = performance.now();
+  if (now - modBudgetT > 1000) { modBudgetT = now; modBudget = 120; }
+  for (const a of ev.acts) {
+    if (modBudget <= 0) return;
+    modBudget--;
+    switch (a.t) {
+      case 'heal': hp = Math.min(maxHp, hp + a.n); renderHearts(); break;
+      case 'damage': if (isSurvival()) damagePlayer(a.n, true); break;
+      case 'give': if (isSurvival()) { const left = addItem(a.id, a.n); renderHotbar(); if (left > 0) spawnDrop(player.x, player.y + 0.5, player.z, a.id, left); } break;
+      case 'consume': for (let i = 0; i < a.n; i++) consumeHeld(); break;
+      case 'message': mpToast(a.text); break;
+      case 'set': setBlock(ctx.x + a.dx, ctx.y + a.dy, ctx.z + a.dz, a.id); break;
+      case 'brk': breakBlock(ctx.x + a.dx, ctx.y + a.dy, ctx.z + a.dz); break;
+      case 'launch': player.vy = a.up; player.onGround = false; player.impact = 0; break;
+      case 'fx': modFx[a.k] = performance.now() / 1000 + a.s; break;
+    }
+  }
+}
+function modFire(kind, id, ctx) {
+  const list = MODEV[kind].get(id);
+  if (!list || !inGame || modDepth >= 3) return false;
+  let fired = false;
+  modDepth++;
+  try { for (const ev of list) if (ev.conds.every((c) => modCondOk(c, ctx))) { modRun(ev, ctx); fired = true; } } finally { modDepth--; }
+  return fired;
+}
+function modPlayerCtx() { return { x: Math.floor(player.x), y: Math.floor(player.y + 0.001), z: Math.floor(player.z) }; }
 
 // ---- mods that come with the game ----
 function modGridRows(f) { const r = []; for (let y = 0; y < 16; y++) { let s = ''; for (let x = 0; x < 16; x++) s += f(x, y); r.push(s); } return r; }
@@ -1514,6 +1692,36 @@ const BUNDLED_MODS = [
       { out: 'power_block', n: 1, shaped: ['RRR', 'RRR', 'RRR'], key: { R: 'redstone' } },
       { out: 'stone_plate', n: 1, shaped: ['SS'], key: { S: 'stone' } },
       { out: 'stone_button', n: 1, shapeless: ['stone', 'redstone'] }
+    ]
+  },
+  {
+    id: 'fun_pack', name: 'Fun Pack', version: '1.0.0', author: 'MinecraftZ',
+    description: 'A Bounce Pad (hold Shift to walk over it) and a Healing Apple. Made with mod commands.',
+    textures: {
+      pad_top: {
+        fill: [64, 196, 92], noise: 8, border: [26, 120, 52],
+        rows: modGridRows((x, y) => { const a = x >= 7 && x <= 8 && y >= 4 && y <= 12, h = y >= 3 && y <= 7 && Math.abs(x - 7.5) <= (y - 3) * 0.9 + 0.5 && y <= 6; return a || h ? 'w' : '.'; }),
+        palette: { w: [235, 255, 240] }
+      },
+      pad_side: { fill: [44, 150, 70], noise: 8, border: [26, 100, 48] },
+      heal_apple: {
+        rows: modGridRows((x, y) => { const d = Math.hypot(x - 7.5, y - 9.5); if (x >= 7 && x <= 8 && y >= 1 && y <= 4) return 's'; if (d < 5.2) return (x >= 4 && x <= 6 && y >= 6 && y <= 8) ? 'h' : 'g'; return '.'; }),
+        palette: { g: [244, 196, 48], h: [255, 245, 170], s: [110, 70, 30] }
+      }
+    },
+    blocks: [
+      { key: 'bounce_pad', name: 'Bounce Pad', shape: 'cube', texture: { top: 'pad_top', side: 'pad_side', bottom: 'pad_side' }, hardness: 1 }
+    ],
+    items: [
+      { key: 'healing_apple', name: 'Healing Apple', icon: 'heal_apple' }
+    ],
+    recipes: [
+      { out: 'bounce_pad', n: 1, shaped: ['PPP', 'RRR'], key: { P: 'planks', R: 'redstone' } },
+      { out: 'healing_apple', n: 1, shapeless: ['apple', 'gold_ingot'] }
+    ],
+    events: [
+      { on: 'step', block: 'bounce_pad', if: [{ sneaking: false }], do: [{ launch: 13 }] },
+      { on: 'use_item', item: 'healing_apple', if: [{ health_below: 20 }], do: [{ heal: 8 }, { effect: 'regen', seconds: 8 }, { consume: 1 }, { message: 'Golden and delicious.' }] }
     ]
   }
 ];
@@ -2559,7 +2767,7 @@ function setBlock(wx, wy, wz, id) {
   const fluidDerived = (isFluid(id) && !isFluidSource(id)) || (id === 0 && isFluid(oldId) && !isFluidSource(oldId));
   if (!mpApplying && MP.role !== 'none' && !fluidDerived) mpSendBlock(wx, wy, wz, id);
   if (!cloudApplying && isCloud() && !fluidDerived) { cloudQueueBlock(wx, wy, wz, id); if (oldId === 14 && id !== 14) cloudQueueSign(tkey, null); }
-  if (oldId >= MOD_ID_LO || id >= MOD_ID_LO) modOnSet(wx, wy, wz, oldId, id);
+  if (modHasEv || oldId >= MOD_ID_LO || id >= MOD_ID_LO) modOnSet(wx, wy, wz, oldId, id);
   if (!rsBusy && !mpApplying && !cloudApplying && rsRelevant(oldId, id)) rsUpdate(wx, wy, wz);
 }
 
@@ -3354,7 +3562,7 @@ function modsRenderList() {
     const cb = document.createElement('input');
     cb.type = 'checkbox'; cb.checked = q.on; cb.onchange = () => { q.on = cb.checked; };
     const tx = document.createElement('span');
-    tx.textContent = q.mod.name + ' v' + q.mod.version + (q.pasted ? ' (pasted)' : '');
+    tx.textContent = q.mod.name + ' v' + q.mod.version + (q.pasted ? ' (pasted)' : '') + (q.mod.events && q.mod.events.length ? ' · runs commands' : '');
     lab.append(cb, tx);
     row.appendChild(lab);
     if (q.pasted) {
@@ -5751,11 +5959,13 @@ function handleUseOrPlace(viaKey, targetOverride) {
     if (isChest(tid)) { openChest(target.bx, target.by, target.bz); return; }
     if (isLever(tid)) { setBlock(target.bx, target.by, target.bz, 152 + ((tid - 152) ^ 1)); return; }
     if (tid >= MOD_ID_LO && MODB[tid] && MODB[tid].kind === 'button') { if (!MODB[tid].on) setBlock(target.bx, target.by, target.bz, tid + 1); return; }
+    if (MODEV.use_block.size && modFire('use_block', tid, { x: target.bx, y: target.by, z: target.bz })) return;
   }
 
   const slot = heldSlot();
   if (!slot.id) return;
   const item = itemInfo(slot.id);
+  if (MODEV.use_item.size && modFire('use_item', slot.id, target && target.type === 'block' ? { x: target.bx, y: target.by, z: target.bz } : modPlayerCtx())) return;
 
   // Flint and Steel activates a complete obsidian portal frame.
   if (item && item.tool === 'igniter') {
@@ -6267,6 +6477,7 @@ function updateSurvival(dt) {
   if (pFl.head === 'w') { airLeft -= dt; if (airLeft <= 0) { airT -= dt; if (airT <= 0) { damagePlayer(2, true); airT = 1; } } }
   else { airLeft = Math.min(10, airLeft + dt * 5); airT = 1; }
   if (pFl.w || pFl.l) player.impact = 0;
+  if (player.impact && modSoftLanding()) player.impact = 0;
   if (player.impact) {
     const dmg = Math.floor(player.impact * player.impact / 48 - 3);
     if (dmg > 0 && !player.noclip) damagePlayer(dmg, true);
@@ -7328,7 +7539,7 @@ function loop(now) {
       player.y += vy * speed * dt;
       player.z += vz * speed * dt;
     } else {
-      const speed = 6.2 * (brawlWorld ? 1 + 0.06 * brawl.perk.spd : 1);
+      const speed = 6.2 * (brawlWorld ? 1 + 0.06 * brawl.perk.spd : 1) * modFxSpeed();
       let mx = fwdX * moveF + rightX * moveR;
       let mz = fwdZ * moveF + rightZ * moveR;
       const len = Math.hypot(mx, mz);
@@ -7367,7 +7578,7 @@ function loop(now) {
           if (isSolidAt(px, player.y + 0.3, pz) && !isSolidAt(px, player.y + 1.3, pz) && !isSolidAt(px, player.y + 2.2, pz) && !isSolidAt(player.x, player.y + 2.3, player.z)) wantJump = true;
         }
         if (wantJump) {
-          player.vy = 8.4;
+          player.vy = 8.4 * modFxJump();
           player.onGround = false;
         }
         player.vy -= 24.0 * dt;
