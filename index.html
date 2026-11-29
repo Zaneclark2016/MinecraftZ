@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.22.0</title>
+<title>MinecraftZ v5.22.1</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <style>
@@ -3984,6 +3984,11 @@ applySettings();
 // ---------- Worlds, saving & loading ----------
 const WORLDS_KEY = 'minecraftz_worlds_v11';
 let worlds = [];
+// Worlds deleted from the list. Cloud worlds are also kept on the account, so without this a deleted world came back the next time the account synced.
+const DEL_KEY = 'minecraftz_deleted_v1';
+let deletedCids = new Set();
+try { deletedCids = new Set(JSON.parse(localStorage.getItem(DEL_KEY) || '[]').filter((c) => typeof c === 'string').slice(-40)); } catch (e) {}
+function saveDeleted() { try { localStorage.setItem(DEL_KEY, JSON.stringify([...deletedCids].slice(-40))); } catch (e) {} }
 let saveFailed = false;
 const newId = () => Math.random().toString(36).slice(2, 10);
 const newRid = () => {
@@ -4001,6 +4006,9 @@ function loadWorldList() {
   } catch (e) { worlds = []; }
 }
 function saveWorldList() {
+  let un = false;
+  for (const w of worlds) if (w.cid && deletedCids.delete(w.cid)) un = true;   // a world that is back in the list (rejoined, re-uploaded) is no longer deleted
+  if (un) saveDeleted();
   try { localStorage.setItem(WORLDS_KEY, JSON.stringify(worlds)); } catch (e) {}
   if (typeof acctPushSoon === 'function') acctPushSoon();
 }
@@ -4280,7 +4288,9 @@ function renderWorldList() {
         worlds = worlds.filter(x => x !== w);
         try { localStorage.removeItem(saveKeyFor(w)); } catch (e) {}
         if (w.cloud) alert('The cloud copy stays online, so friends with the link can still play it.');
+        if (w.cloud && w.cid) { deletedCids.add(w.cid); saveDeleted(); }
         saveWorldList();
+        if (w.cloud && w.cid && typeof acctPush === 'function') acctPush();   // tell the account right away so it does not come back
         renderWorldList();
       }));
     el.appendChild(row);
@@ -8042,12 +8052,20 @@ function acctShow() {
 }
 function acctMerge(remote) {
   let added = 0;
-  for (const w of Array.isArray(remote) ? remote : []) {
-    if (!w || typeof w !== 'object' || !w.cid || !w.id) continue;
+  const list = Array.isArray(remote) ? remote : [];
+  let tomb = false;
+  for (const w of list) if (w && typeof w === 'object' && w.deleted === true && typeof w.cid === 'string' && !deletedCids.has(w.cid)) { deletedCids.add(w.cid); tomb = true; }   // deleted on another device
+  if (tomb) saveDeleted();
+  const had = worlds.length;
+  worlds = worlds.filter((x) => !(x.cloud && x.cid && deletedCids.has(x.cid)));
+  const removed = had - worlds.length;
+  for (const w of list) {
+    if (!w || typeof w !== 'object' || w.deleted || !w.cid || !w.id) continue;
+    if (deletedCids.has(w.cid)) continue;
     if (worlds.some(x => x.cid === w.cid)) continue;
     worlds.push(w); added++;
   }
-  if (added) { try { localStorage.setItem(WORLDS_KEY, JSON.stringify(worlds)); } catch (e) {} if (typeof renderWorldList === 'function' && !inGame) renderWorldList(); }
+  if (added || removed) { try { localStorage.setItem(WORLDS_KEY, JSON.stringify(worlds)); } catch (e) {} if (typeof renderWorldList === 'function' && !inGame) renderWorldList(); }
   return added;
 }
 let acctTimer = null;
@@ -8058,7 +8076,7 @@ function acctPushSoon() {
 }
 async function acctPush() {
   if (!acct) return;
-  try { await acctCall('/api/account/data?u=' + encodeURIComponent(acct.u), 'POST', { worlds: worlds.filter(w => w.cloud && w.cid && !w.brawl) }, true); } catch (e) { if (e.status === 401) { acct = null; try { localStorage.removeItem(ACCT_KEY); } catch (x) {} acctShow(); } }
+  try { await acctCall('/api/account/data?u=' + encodeURIComponent(acct.u), 'POST', { worlds: worlds.filter(w => w.cloud && w.cid && !w.brawl).slice(0, 68).concat([...deletedCids].slice(-30).map((cid) => ({ cid, deleted: true }))) }, true); } catch (e) { if (e.status === 401) { acct = null; try { localStorage.removeItem(ACCT_KEY); } catch (x) {} acctShow(); } }
 }
 async function acctPull() {
   if (!acct) return 0;
