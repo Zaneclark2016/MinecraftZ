@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.20.0</title>
+<title>MinecraftZ v5.21.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <style>
@@ -61,10 +61,18 @@
   .btn:hover { background: #666; border-color: #ffd166; }
   .btn.primary { background: #3d8f3d; border-color: #8fd68f; }
   .btn:disabled { opacity: 0.4; cursor: default; }
-  #settings, #invScreen, #friends, #signEditor, #joinPanel, #acctPanel, #shop {
+  #settings, #invScreen, #friends, #signEditor, #joinPanel, #acctPanel, #shop, #ttt {
     display: none; position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,0.78);
     color: #fff; align-items: center; justify-content: center; overflow: auto;
   }
+  #tttGrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; width: min(78vw, 300px); margin: 12px auto; }
+  .tttc { aspect-ratio: 1; font: bold 44px/1 system-ui, sans-serif; background: #3a3a40; color: #fff; border: 2px solid #666; border-radius: 8px; cursor: pointer; padding: 0; }
+  .tttc:disabled { cursor: default; }
+  .tttc:not(:disabled):hover { background: #4a4a54; border-color: #ffd166; }
+  .tttc.x { color: #ff5a5a; } .tttc.o { color: #5aa0ff; } .tttc.win { background: #5a4a10; border-color: #ffd166; }
+  #tttSeats { text-align: center; font-size: 14px; color: #ccc; }
+  #tttStatus { text-align: center; font-size: 17px; margin-top: 8px; min-height: 24px; color: #ffd166; }
+  #tttBtns { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
   .panel {
     background: #2b2b2b; border: 3px solid #777; border-radius: 10px; padding: 18px 22px;
     width: min(94vw, 460px); max-height: 92vh; overflow: auto; cursor: default;
@@ -341,6 +349,7 @@
 <div id="brawlHud"><div id="bhTop"></div><div id="bhSub"></div><button class="btn" id="bhShop">Shop (B)</button></div>
 <div id="brawlBanner"></div>
 <div id="hsBlind"></div><div id="hsBar"></div><button class="btn primary" id="hsBtn">Start round (H)</button>
+<div id="ttt"><div class="panel" style="width:min(94vw,380px)"><h2 style="text-align:center;margin:0 0 8px">Tic-Tac-Toe</h2><div id="tttSeats"></div><div id="tttStatus"></div><div id="tttGrid"></div><div id="tttBtns"><button class="btn primary" id="tttSit">Sit down</button><button class="btn" id="tttCpu">Play the computer</button><button class="btn primary" id="tttAgain">Play again</button><button class="btn" id="tttLeave">Leave seat</button><button class="btn" id="tttReset">Reset board</button><button class="btn" id="tttClose">Close</button></div></div></div>
 <div id="shop"><div class="panel" style="min-width:380px;max-width:520px"><h2>Brawl Shop</h2><div id="shopPts" style="color:#ffd166;margin-bottom:6px"></div><div id="shopList" style="max-height:52vh;overflow:auto"></div><div style="margin-top:10px;display:flex;gap:8px;justify-content:center"><button class="btn primary" id="shopStart">Start next wave now</button><button class="btn" id="shopClose">Back to the arena</button></div></div></div>
 <div id="crosshair"></div>
 <div id="prompt">Press [E] or [Right-Click] to Ride Minecart</div>
@@ -1289,6 +1298,7 @@ function modValidate(raw) {
     if (a.set_block !== undefined) return a.set_block === 'air' || nameOk(a.set_block) ? { set_block: a.set_block, dx: d3(a.dx), dy: d3(a.dy), dz: d3(a.dz) } : null;
     if (a.break_block !== undefined) return { break_block: true, dx: d3(a.dx), dy: d3(a.dy), dz: d3(a.dz) };
     if (a.launch !== undefined) return Number.isFinite(a.launch) ? { launch: num(a.launch, 1, 20, 10) } : null;
+    if (a.play !== undefined) return a.play === 'tic_tac_toe' ? { play: 'tic_tac_toe' } : null;
     if (a.effect !== undefined) return MOD_FX.includes(a.effect) ? { effect: a.effect, seconds: Math.round(num(a.seconds, 1, 60, 10)) } : null;
     return null;
   };
@@ -1604,6 +1614,7 @@ function modRegisterEvents(mods, ids) {
         else if (a.break_block !== undefined) ev.acts.push({ t: 'brk', dx: a.dx, dy: a.dy, dz: a.dz });
         else if (a.launch !== undefined) ev.acts.push({ t: 'launch', up: a.launch });
         else if (a.effect !== undefined) ev.acts.push({ t: 'fx', k: a.effect, s: a.seconds });
+        else if (a.play !== undefined) ev.acts.push({ t: 'play', g: a.play });
       }
       if (!ok) { modState.warn.push(m.name + ': one event was skipped because it uses something that is not available.'); continue; }
       if (e.on === 'timer') { ev.every = e.every; ev.next = performance.now() / 1000 + e.every; MODEV.timer.push(ev); modHasEv = true; continue; }
@@ -1656,6 +1667,7 @@ function modRun(ev, ctx) {
       case 'brk': breakBlock(ctx.x + a.dx, ctx.y + a.dy, ctx.z + a.dz); break;
       case 'launch': player.vy = a.up; player.onGround = false; player.impact = 0; break;
       case 'fx': modFx[a.k] = performance.now() / 1000 + a.s; break;
+      case 'play': tttOpen(ctx.x, ctx.y, ctx.z); break;
     }
   }
 }
@@ -1727,58 +1739,26 @@ const BUNDLED_MODS = [
     ]
   },
   {
-    id: 'tic_tac_toe', name: 'Tic-Tac-Toe', version: '1.0.0', author: 'MinecraftZ',
-    description: 'Place a Tic-Tac-Toe Board to make a 3x3 grid. Right-click a square holding an X Token or O Token to mark it; Shift + right-click a marked square to clear it. Works with friends online.',
+    id: 'tic_tac_toe', name: 'Tic-Tac-Toe', version: '2.0.0', author: 'MinecraftZ',
+    description: 'Craft and place a Tic-Tac-Toe Board, then right-click it to play against a friend (or the computer). Turns, random X/O and winners are handled for you.',
     textures: {
-      tile_top: { fill: [206, 206, 212], noise: 6, border: [80, 80, 92] },
-      tile_side: { fill: [140, 140, 150], noise: 6, border: [80, 80, 92] },
-      board_top: { fill: [206, 206, 212], noise: 6, border: [222, 170, 40] },
-      tile_x: {
-        fill: [206, 206, 212], noise: 6, border: [80, 80, 92],
-        rows: modGridRows((x, y) => (x >= 3 && x <= 12 && y >= 3 && y <= 12 && (Math.abs(x - y) <= 1 || Math.abs(x + y - 15) <= 1)) ? 'r' : '.'),
-        palette: { r: [205, 40, 40] }
+      board_top: {
+        fill: [206, 206, 212], noise: 5, border: [222, 170, 40],
+        rows: modGridRows((x, y) => (x >= 2 && x <= 13 && y >= 2 && y <= 13 && (x === 5 || x === 10 || y === 5 || y === 10)) ? 'l' : '.'),
+        palette: { l: [70, 70, 84] }
       },
-      tile_o: {
-        fill: [206, 206, 212], noise: 6, border: [80, 80, 92],
-        rows: modGridRows((x, y) => { const d = Math.hypot(x - 7.5, y - 7.5); return d >= 3.2 && d <= 5.6 ? 'b' : '.'; }),
-        palette: { b: [40, 90, 210] }
-      },
-      icon_x: {
-        rows: modGridRows((x, y) => (x >= 2 && x <= 13 && y >= 2 && y <= 13 && (Math.abs(x - y) <= 1 || Math.abs(x + y - 15) <= 1)) ? 'r' : '.'),
-        palette: { r: [205, 40, 40] }
-      },
-      icon_o: {
-        rows: modGridRows((x, y) => { const d = Math.hypot(x - 7.5, y - 7.5); return d >= 4 && d <= 6.6 ? 'b' : '.'; }),
-        palette: { b: [40, 90, 210] }
-      }
+      board_side: { fill: [140, 140, 150], noise: 6, border: [222, 170, 40] }
     },
     blocks: [
-      { key: 'ttt_board', name: 'Tic-Tac-Toe Board', shape: 'plate', texture: { top: 'board_top', side: 'tile_side' }, hardness: 0.5 },
-      { key: 'ttt_blank', name: 'Tic-Tac-Toe Square', shape: 'plate', texture: { top: 'tile_top', side: 'tile_side' }, hardness: 0.5 },
-      { key: 'ttt_x', name: 'Square (X)', shape: 'plate', texture: { top: 'tile_x', side: 'tile_side' }, hardness: 0.5 },
-      { key: 'ttt_o', name: 'Square (O)', shape: 'plate', texture: { top: 'tile_o', side: 'tile_side' }, hardness: 0.5 }
+      { key: 'ttt_board', name: 'Tic-Tac-Toe Board', shape: 'plate', texture: { top: 'board_top', side: 'board_side' }, hardness: 0.5 }
     ],
-    items: [
-      { key: 'x_token', name: 'X Token', icon: 'icon_x' },
-      { key: 'o_token', name: 'O Token', icon: 'icon_o' }
-    ],
+    items: [],
     recipes: [
-      { out: 'ttt_board', n: 1, shaped: ['PSP', 'SPS', 'PSP'], key: { P: 'planks', S: 'stick' } },
-      { out: 'x_token', n: 1, shaped: ['S.S', '.S.', 'S.S'], key: { S: 'stick' } },
-      { out: 'o_token', n: 1, shaped: ['SSS', 'S.S', 'SSS'], key: { S: 'stick' } }
+      { out: 'ttt_board', n: 1, shaped: ['PSP', 'SPS', 'PSP'], key: { P: 'planks', S: 'stick' } }
     ],
-    events: (() => {
-      const ev = [];
-      const around = [];
-      for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) if (dx || dz) around.push({ set_block: 'ttt_blank', dx, dz });
-      ev.push({ on: 'place', block: 'ttt_board', do: around });                                   // placing a board lays out the other 8 squares
-      for (const sq of ['ttt_board', 'ttt_blank']) {
-        ev.push({ on: 'use_block', block: sq, if: [{ holding: 'x_token' }], do: [{ set_block: 'ttt_x' }] });
-        ev.push({ on: 'use_block', block: sq, if: [{ holding: 'o_token' }], do: [{ set_block: 'ttt_o' }] });
-      }
-      for (const sq of ['ttt_x', 'ttt_o']) ev.push({ on: 'use_block', block: sq, if: [{ sneaking: true }], do: [{ set_block: 'ttt_blank' }] });
-      return ev;
-    })()
+    events: [
+      { on: 'use_block', block: 'ttt_board', do: [{ play: 'tic_tac_toe' }] }
+    ]
   }
 ];
 
@@ -3568,6 +3548,7 @@ function refreshUI() {
   $('settings').style.display = screen === 'settings' ? 'flex' : 'none';
   $('friends').style.display = screen === 'friends' ? 'flex' : 'none';
   $('shop').style.display = screen === 'shop' ? 'flex' : 'none';
+  $('ttt').style.display = screen === 'ttt' ? 'flex' : 'none';
   $('signEditor').style.display = screen === 'sign' ? 'flex' : 'none';
   chatBarUi();
   $('joinPanel').style.display = (!inGame && screen === 'joincode') ? 'flex' : 'none';
@@ -3590,7 +3571,7 @@ function closeScreen() {
     if (left > 0) spawnDrop(player.x, player.y + 1.2, player.z, cursor.id, left);
     cursor = { id: 0, count: 0 };
   }
-  const wasInv = screen === 'inv' || screen === 'sign' || screen === 'shop' || screen === 'chat';
+  const wasInv = screen === 'inv' || screen === 'sign' || screen === 'shop' || screen === 'chat' || screen === 'ttt';
   screen = null;
   refreshUI();
   renderHotbar();
@@ -4402,7 +4383,7 @@ function cloudSendPresence(dt) {
     }
   }).catch(() => {});
 }
-function cloudSetSign(k,v){if(String(k).startsWith('~k_')){const q=/^(-?\d+)_(\d+)_(-?\d+)$/.exec(String(k).slice(3));if(q){const key=q[1]+','+q[2]+','+q[3];if(v&&typeof v==='object')chests.set(key,chestParse(v.k));else chests.delete(key);if(guiChest===key&&screen==='inv')renderInv();}return;}if(String(k).startsWith('~p_')){cloudPresence(String(k).slice(3),v);return;}if(String(k).startsWith('~c_')){cloudChat(String(k).slice(3),v);return;}const m=/^(-?\d+)_(\d+)_(-?\d+)$/.exec(k);if(!m)return;const key=m[1]+','+m[2]+','+m[3];if(v===null||typeof v!=='object')signs.delete(key);else signs.set(key,{text:cleanSign(v.t),face:v.f===1?1:0});markChunkDirty(Math.floor(+m[1]/CHUNK_SIZE),Math.floor(+m[3]/CHUNK_SIZE));}
+function cloudSetSign(k,v){if(String(k).startsWith('~t_')){const q=/^(-?\d+)_(\d+)_(-?\d+)$/.exec(String(k).slice(3));if(q&&v&&typeof v==='object')tttApplyRemote(q[1]+','+q[2]+','+q[3],v);return;}if(String(k).startsWith('~k_')){const q=/^(-?\d+)_(\d+)_(-?\d+)$/.exec(String(k).slice(3));if(q){const key=q[1]+','+q[2]+','+q[3];if(v&&typeof v==='object')chests.set(key,chestParse(v.k));else chests.delete(key);if(guiChest===key&&screen==='inv')renderInv();}return;}if(String(k).startsWith('~p_')){cloudPresence(String(k).slice(3),v);return;}if(String(k).startsWith('~c_')){cloudChat(String(k).slice(3),v);return;}const m=/^(-?\d+)_(\d+)_(-?\d+)$/.exec(k);if(!m)return;const key=m[1]+','+m[2]+','+m[3];if(v===null||typeof v!=='object')signs.delete(key);else signs.set(key,{text:cleanSign(v.t),face:v.f===1?1:0});markChunkDirty(Math.floor(+m[1]/CHUNK_SIZE),Math.floor(+m[3]/CHUNK_SIZE));}
 function cloudApply(path,data){const p=String(path).split('/').filter(Boolean);if(!p.length){if(data&&typeof data==='object'){if(data.edits)cloudApply('/edits',data.edits);if(data.signs)cloudApply('/signs',data.signs);}}else if(p[0]==='edits'){if(p.length===1&&Array.isArray(data))for(const e of data)cloudSetCell(e.chunk,e.blockIndex,e.value);else if(p.length===1&&data&&typeof data==='object')for(const k in data)cloudApply('/edits/'+k,data[k]);else if(p.length===2&&data&&typeof data==='object')for(const i in data)cloudSetCell(p[1],i,data[i]);else if(p.length===3&&data!==null)cloudSetCell(p[1],p[2],data);}else if(p[0]==='signs'){if(p.length===1&&Array.isArray(data))for(const e of data){let v=null;try{v=JSON.parse(e.value);}catch(x){}cloudSetSign(e.coords,v);}else if(p.length===1&&data&&typeof data==='object')for(const k in data)cloudSetSign(k,data[k]);else if(p.length===2){let v=data;if(typeof v==='string'){try{v=JSON.parse(v);}catch(e){v=null;}}cloudSetSign(p[1],v);}}}
 function cloudApplySnapshot(d){if(!d)return;if(Array.isArray(d.edits))cloudApply('/edits',d.edits);if(Array.isArray(d.signs))cloudApply('/signs',d.signs);}
 async function cloudPoll(){if(!isCloud()||cloudPollBusy)return;const w=currentWorld;cloudPollBusy=true;try{const d=await cloudReq(CLOUD_API,'/api/worlds/'+w.cid+(w.cloudVer?'?v='+w.cloudVer:''),'GET',undefined,w.cloudToken);if(d&&d.ver)w.cloudVer=d.ver;if(currentWorld===w&&!(d&&d.unchanged))cloudApplySnapshot(d);}catch(e){if(currentWorld===w)$('cloudDot').textContent='Cloud: '+e.message;}finally{cloudPollBusy=false;}}
@@ -4453,6 +4434,168 @@ function chatPost(name, text) {
   log.appendChild(d);
   while (log.children.length > 12) log.firstChild.remove();
   setTimeout(() => { if (screen !== 'chat') d.remove(); else setTimeout(() => d.remove(), 6000); }, 12000);
+}
+// ---- Tic-Tac-Toe: a built-in mini-game. A mod opens it with the "play" command; the game itself is not mod code ----
+const TTT_LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
+const tttGames = new Map();   // "x,y,z" of the board -> state. State: v (version), ts, a/b = {p,n} seats, ma = mark of seat a, c = 9 squares, t = seat to move, w = result
+let tttKey = null, tttClickAt = 0, tttCpuT = null;
+const tttFresh = () => ({ v: 0, ts: 0, a: null, b: null, ma: 'X', c: '.........', t: 0, w: null });
+function tttWin(c) {
+  for (const l of TTT_LINES) { const m = c[l[0]]; if (m !== '.' && m === c[l[1]] && m === c[l[2]]) return { m, l }; }
+  return c.includes('.') ? null : { m: 'draw', l: [] };
+}
+function tttClean(s) {
+  if (!s || typeof s !== 'object') return null;
+  const seat = (q) => q === null || q === undefined ? null : (q && typeof q === 'object' && typeof q.p === 'string' ? { p: q.p.slice(0, 24), n: String(q.n || 'Player').slice(0, 16) } : false);
+  const a = seat(s.a), b = seat(s.b), c = String(s.c || '');
+  if (a === false || b === false || !/^[.XO]{9}$/.test(c)) return null;
+  return { v: Math.max(0, s.v | 0), ts: +s.ts || 0, a, b, ma: s.ma === 'O' ? 'O' : 'X', c, t: s.t === 1 ? 1 : 0, w: tttWin(c) };
+}
+const tttMe = () => ({ p: settings.pid, n: myName() });
+const tttMark = (s, seat) => seat === 0 ? s.ma : (s.ma === 'X' ? 'O' : 'X');
+function tttSeat(s) { return s.a && s.a.p === settings.pid ? 0 : s.b && s.b.p === settings.pid ? 1 : -1; }
+function tttCan() {
+  if (isCloud() && currentWorld.cloudRole === 'visitor') { mpToast('Visitors can watch but not play.'); return false; }
+  return true;
+}
+function tttSend(key, s) {
+  if (isCloud()) { cloudPending.set('signs/~t_' + key.replace(/,/g, '_'), s); cloudDirty = true; return; }
+  const m = { t: 'ttt', k: key, s };
+  if (MP.role === 'host') { for (const c of MP.conns.values()) { try { c.send(m); } catch (e) {} } }
+  else if (MP.role === 'client' && MP.hostConn && MP.hostConn.open) { try { MP.hostConn.send(m); } catch (e) {} }
+}
+function tttSet(key, s) { s.v++; s.ts = Date.now(); s.w = tttWin(s.c); tttGames.set(key, s); tttSend(key, s); tttAfter(key); }
+function tttApplyRemote(key, raw) {
+  if (!/^-?\d+,\d+,-?\d+$/.test(key)) return;
+  const s = tttClean(raw);
+  if (!s) return;
+  const cur = tttGames.get(key);
+  if (cur && (s.v < cur.v || (s.v === cur.v && JSON.stringify(s) <= JSON.stringify(cur)))) return;
+  if (!cur && tttGames.size > 300) return;
+  tttGames.set(key, s); tttAfter(key);
+}
+function tttAfter(key) {
+  if (tttKey === key && screen === 'ttt') tttRender();
+  const s = tttGames.get(key);
+  if (s && s.a && s.b && !s.w) {   // the computer plays from the human's game only
+    const cur = s.t === 0 ? s.a : s.b, oth = s.t === 0 ? s.b : s.a;
+    if (cur.p === 'cpu' && oth.p === settings.pid) { clearTimeout(tttCpuT); tttCpuT = setTimeout(() => tttCpuMove(key), 700); }
+  }
+}
+function tttStart(s) { s.ma = Math.random() < 0.5 ? 'X' : 'O'; s.c = '.........'; s.w = null; s.t = s.ma === 'X' ? 0 : 1; }   // random X/O; X always goes first
+function tttSit(key) {
+  if (!tttCan()) return;
+  const s = Object.assign({}, tttGames.get(key) || tttFresh());
+  if (tttSeat(s) >= 0) return;
+  if (!s.a) s.a = tttMe(); else if (!s.b) s.b = tttMe(); else return;
+  if (s.a && s.b) tttStart(s);
+  tttSet(key, s);
+}
+function tttCpu(key) {
+  if (!tttCan()) return;
+  const s = Object.assign({}, tttGames.get(key) || tttFresh()), mine = tttSeat(s), cpu = { p: 'cpu', n: 'Computer' };
+  if (mine < 0 && !s.a && !s.b) { s.a = tttMe(); s.b = cpu; }
+  else if (mine === 0 && !s.b) s.b = cpu;
+  else if (mine === 1 && !s.a) s.a = cpu;
+  else return;
+  tttStart(s); tttSet(key, s);
+}
+function tttPlace(s, i) {
+  const n = Object.assign({}, s);
+  n.c = s.c.slice(0, i) + tttMark(s, s.t) + s.c.slice(i + 1);
+  n.w = tttWin(n.c);
+  if (!n.w) n.t = 1 - s.t;
+  return n;
+}
+function tttMove(key, i) {
+  if (!tttCan()) return;
+  const s = tttGames.get(key);
+  if (!s || !s.a || !s.b || s.w || tttSeat(s) !== s.t || s.c[i] !== '.') return;
+  tttSet(key, tttPlace(s, i));
+}
+function tttCpuMove(key) {
+  const s = tttGames.get(key);
+  if (!s || !s.a || !s.b || s.w) return;
+  const cur = s.t === 0 ? s.a : s.b, oth = s.t === 0 ? s.b : s.a;
+  if (cur.p !== 'cpu' || oth.p !== settings.pid) return;
+  const me = tttMark(s, s.t), you = me === 'X' ? 'O' : 'X', free = [];
+  for (let i = 0; i < 9; i++) if (s.c[i] === '.') free.push(i);
+  const finish = (m) => { for (const i of free) { const t = s.c.slice(0, i) + m + s.c.slice(i + 1); const w = tttWin(t); if (w && w.m === m) return i; } return -1; };
+  let pick = finish(me);
+  if (pick < 0) pick = finish(you);
+  if (pick < 0) pick = free.includes(4) && Math.random() < 0.85 ? 4 : -1;
+  if (pick < 0) { const corners = free.filter((i) => [0, 2, 6, 8].includes(i)); pick = corners.length && Math.random() < 0.7 ? corners[(Math.random() * corners.length) | 0] : free[(Math.random() * free.length) | 0]; }
+  tttSet(key, tttPlace(s, pick));
+}
+function tttAgain(key) {
+  if (!tttCan()) return;
+  const s0 = tttGames.get(key);
+  if (!s0 || !s0.w || tttSeat(s0) < 0) return;
+  const s = Object.assign({}, s0); tttStart(s); tttSet(key, s);
+}
+function tttLeave(key) {
+  if (!tttCan()) return;
+  const s0 = tttGames.get(key);
+  if (!s0 || tttSeat(s0) < 0) return;
+  const s = Object.assign(tttFresh(), { v: s0.v, a: s0.a, b: s0.b });
+  if (tttSeat(s0) === 0) s.a = null; else s.b = null;
+  if (s.a && s.a.p === 'cpu') s.a = null;
+  if (s.b && s.b.p === 'cpu') s.b = null;
+  tttSet(key, s);
+}
+function tttReset(key) {
+  if (!tttCan()) return;
+  const s0 = tttGames.get(key);
+  if (!s0 || (tttSeat(s0) < 0 && Date.now() - s0.ts < 60000)) return;   // only a player, or anyone after a minute of nothing happening
+  tttSet(key, Object.assign(tttFresh(), { v: s0.v }));
+}
+function tttOpen(x, y, z) {
+  const key = x + ',' + y + ',' + z;
+  tttKey = key;
+  if (!tttGames.has(key)) {
+    tttGames.set(key, tttFresh());
+    if (MP.role === 'client' && MP.hostConn && MP.hostConn.open) { try { MP.hostConn.send({ t: 'ttt', k: key, req: 1 }); } catch (e) {} }   // ask the host for the game already in progress
+  }
+  openScreen('ttt');
+  tttRender();
+}
+const tttCells = [];
+(function () {
+  const g = $('tttGrid');
+  for (let i = 0; i < 9; i++) {
+    const b = document.createElement('button');
+    b.className = 'tttc';
+    b.onclick = () => { if (Date.now() - tttClickAt < 250) return; tttClickAt = Date.now(); tttMove(tttKey, i); };   // brief pause between clicks
+    g.appendChild(b); tttCells.push(b);
+  }
+  $('tttSit').onclick = () => tttSit(tttKey);
+  $('tttCpu').onclick = () => tttCpu(tttKey);
+  $('tttAgain').onclick = () => tttAgain(tttKey);
+  $('tttLeave').onclick = () => tttLeave(tttKey);
+  $('tttReset').onclick = () => tttReset(tttKey);
+  $('tttClose').onclick = () => closeScreen();
+})();
+function tttRender() {
+  const s = tttGames.get(tttKey) || tttFresh(), mine = tttSeat(s), started = !!(s.a && s.b), seatName = (q) => q ? q.n + (q.p === settings.pid ? ' (you)' : '') : 'empty';
+  const mk = (seat) => started ? tttMark(s, seat) : (seat === 0 ? 'Seat 1' : 'Seat 2');
+  $('tttSeats').textContent = mk(0) + ': ' + seatName(s.a) + '   ·   ' + mk(1) + ': ' + seatName(s.b);
+  let st;
+  if (!started) st = mine >= 0 ? 'Waiting for a second player (or play the computer)...' : (s.a || s.b ? 'Sit down to start a game.' : 'Sit down, or play the computer.');
+  else if (s.w) st = s.w.m === 'draw' ? "It's a draw!" : (tttSeat(s) >= 0 && tttMark(s, tttSeat(s)) === s.w.m ? 'You win!' : ((s.w.m === tttMark(s, 0) ? s.a : s.b).n + ' wins!')) + '  (' + s.w.m + ')';
+  else st = mine === s.t ? 'Your turn (' + tttMark(s, s.t) + ')' : mine >= 0 ? "Waiting for " + (s.t === 0 ? s.a : s.b).n + ' (' + tttMark(s, s.t) + ')...' : (s.t === 0 ? s.a : s.b).n + "'s turn (" + tttMark(s, s.t) + ')';
+  $('tttStatus').textContent = st;
+  for (let i = 0; i < 9; i++) {
+    const b = tttCells[i], v = s.c[i];
+    b.textContent = v === '.' ? '' : v;
+    b.className = 'tttc' + (v === 'X' ? ' x' : v === 'O' ? ' o' : '') + (s.w && s.w.l.includes(i) ? ' win' : '');
+    b.disabled = !(started && !s.w && mine === s.t && v === '.');
+  }
+  const show = (id, on) => { $(id).style.display = on ? '' : 'none'; };
+  show('tttSit', mine < 0 && !(s.a && s.b));
+  show('tttCpu', (mine < 0 && !s.a && !s.b) || (mine === 0 && !s.b) || (mine === 1 && !s.a));
+  show('tttAgain', !!s.w && mine >= 0);
+  show('tttLeave', mine >= 0);
+  show('tttReset', mine >= 0 || (!!(s.a || s.b) && Date.now() - s.ts >= 60000));
 }
 let chatLast = 0, chatJoinAt = Date.now();
 function openChat() {
@@ -4676,6 +4819,12 @@ function mpHostMsg(conn, m) {
     mpApplyChest(m);
     const out = { t: 'chest', k: String(m.k), s: String(m.s || '').slice(0, 400) };
     for (const [id, c] of MP.conns) if (id !== conn.peer) { try { c.send(out); } catch (e) {} }
+  } else if (m.t === 'ttt') {
+    if (!MP.conns.has(conn.peer) || !/^-?\d+,\d+,-?\d+$/.test(String(m.k))) return;
+    if (m.req) { const g = tttGames.get(m.k); if (g && g.v > 0) { try { conn.send({ t: 'ttt', k: m.k, s: g }); } catch (e) {} } return; }
+    tttApplyRemote(m.k, m.s);
+    const out = { t: 'ttt', k: String(m.k), s: m.s };
+    for (const [id, c] of MP.conns) if (id !== conn.peer) { try { c.send(out); } catch (e) {} }
   } else if (m.t === 'chat') {
     const p = MP.players.get(conn.peer);
     const msg = String(m.m || '').slice(0, 120);
@@ -4878,6 +5027,8 @@ function mpClientMsg(m) {
     mpApplyBlock(m);
   } else if (m.t === 'sign') {
     mpApplySign(m);
+  } else if (m.t === 'ttt') {
+    tttApplyRemote(String(m.k), m.s);
   } else if (m.t === 'chat') {
     chatPost(String(m.n || 'Player').slice(0, 16), String(m.m || '').slice(0, 120));
   } else if (m.t === 'hs') {
@@ -5554,7 +5705,7 @@ window.addEventListener('wheel', (e) => {
 });
 
 window.addEventListener('keydown', (e) => {
-  if (e.code === 'Escape' && (screen === 'inv' || screen === 'settings' || screen === 'create' || screen === 'friends' || screen === 'joincode' || screen === 'account' || screen === 'shop' || screen === 'chat')) { closeScreen(); return; }
+  if (e.code === 'Escape' && (screen === 'inv' || screen === 'settings' || screen === 'create' || screen === 'friends' || screen === 'joincode' || screen === 'account' || screen === 'shop' || screen === 'chat' || screen === 'ttt')) { closeScreen(); return; }
   if (e.code === 'Escape' && screen === 'sign') { finishSign(true); return; }
   if (screen === 'inv' && (e.code === 'KeyC' || e.code === 'KeyI')) { closeScreen(); return; }
   if (screen === 'shop' && e.code === 'KeyB') { closeScreen(); return; }
