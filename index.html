@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.24.1</title>
+<title>MinecraftZ v5.24.2</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <style>
@@ -5328,7 +5328,7 @@ function drawHand(dt, view) {   // first person: your arm and the item, drawn on
   const sw = handState.swing > 0 ? Math.sin(handState.swing * Math.PI) : 0;
   const drop = (1 - handState.eq) * (1 - handState.eq) * 0.6;
   const bx = 0.34 + Math.cos(selfAnim.ph) * 0.016 * selfAnim.amp, by = -0.3 - Math.abs(Math.sin(selfAnim.ph)) * 0.02 * selfAnim.amp - drop, bz = -0.55;
-  const group = [['y', 0.35], ['x', 0.55], ['t', bx, by, bz], ['t', -bx, -by, -bz], ['x', -sw * 1.0], ['t', bx, by, bz], ['t', -sw * 0.18, sw * 0.02, -sw * 0.12]];
+  const group = [['y', 0.35], ['x', 0.55], ['t', bx, by, bz], ['t', -bx, -by, -bz], ['x', -sw * 0.7], ['t', bx, by, bz], ['t', -sw * 0.18, sw * 0.02, -sw * 0.12]];
   gl.clear(gl.DEPTH_BUFFER_BIT);
   gl.uniformMatrix4fv(uViewLoc, false, HAND_IDENT);
   gl.uniform3f(uOffsetLoc, 0, 0, 0); gl.uniform1f(uYawLoc, 0); gl.uniform1f(uSwingLoc, 0);
@@ -5341,7 +5341,7 @@ function drawHand(dt, view) {   // first person: your arm and the item, drawn on
     heldDraw(heldXf(arm, group));
   } else {
     const g = heldGeom(id);
-    const ops = g.cube ? [['s', 0.26], ['y', 0.6], ['x', -0.25], ['t', 0, 0.04, -0.58]] : [['s', 0.5], ['z', -0.2], ['y', 0.5], ['x', 0.2], ['t', 0, 0.09, -0.62]];
+    const ops = g.cube ? [['s', 0.26], ['y', 0.6], ['x', -0.25], ['t', 0, 0.02, -0.12]] : [['s', 0.5], ['z', -0.2], ['y', -0.45], ['x', -0.2], ['t', 0, 0.05, -0.16]];
     heldDraw(heldXf(g.v, ops.concat(group)));
   }
   gl.uniformMatrix4fv(uViewLoc, false, view);
