@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.24.5</title>
+<title>MinecraftZ v5.24.6</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <style>
@@ -5342,7 +5342,7 @@ function drawHand(dt, view) {   // first person: your arm and the item, drawn on
     heldDraw(heldXf(arm, group));
   } else {
     const g = heldGeom(id);
-    const ops = g.cube ? [['s', 0.26 * HK], ['y', 0.6], ['x', -0.25], ['t', 0, 0.02 * HK, -0.12]] : [['s', 0.5 * HK], ['z', -0.1], ['y', -0.35], ['x', -1.0], ['t', 0, 0.05 * HK, -0.16]];
+    const ops = g.cube ? [['s', 0.26 * HK], ['y', 0.6], ['x', -0.25], ['t', 0, 0.02 * HK, -0.12]] : [['s', 0.5 * HK], ['z', -0.1], ['y', -0.35], ['x', -1.6], ['t', 0, 0.05 * HK, -0.16]];
     heldDraw(heldXf(g.v, ops.concat(group)));
   }
   gl.uniformMatrix4fv(uViewLoc, false, view);
