@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.24.0</title>
+<title>MinecraftZ v5.24.1</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <style>
@@ -5334,11 +5334,12 @@ function drawHand(dt, view) {   // first person: your arm and the item, drawn on
   gl.uniform3f(uOffsetLoc, 0, 0, 0); gl.uniform1f(uYawLoc, 0); gl.uniform1f(uSwingLoc, 0);
   gl.uniform1f(uFogStartLoc, 1e6); gl.uniform1f(uFogEndLoc, 2e6);
   gl.uniform1f(uBrightLoc, Math.max(0.6, Math.min(1.1, 0.3 + 0.8 * daylight())));
-  const arm = [];
-  pushBox(arm, -0.055, -0.055, -0.5, 0.055, 0.055, 0.0, TILE.P_SKIN, TILE.P_SKIN, TILE.P_SKIN, 0);
-  pushBox(arm, -0.06, -0.06, -0.12, 0.06, 0.06, 0.45, TILE.P_SHIRT, TILE.P_SHIRT, TILE.P_SHIRT, 0);
-  heldDraw(heldXf(arm, group));
-  if (id) {
+  if (!id) {   // empty hand: show the arm; holding something: show only the block or tool
+    const arm = [];
+    pushBox(arm, -0.055, -0.055, -0.5, 0.055, 0.055, 0.0, TILE.P_SKIN, TILE.P_SKIN, TILE.P_SKIN, 0);
+    pushBox(arm, -0.06, -0.06, -0.12, 0.06, 0.06, 0.45, TILE.P_SHIRT, TILE.P_SHIRT, TILE.P_SHIRT, 0);
+    heldDraw(heldXf(arm, group));
+  } else {
     const g = heldGeom(id);
     const ops = g.cube ? [['s', 0.26], ['y', 0.6], ['x', -0.25], ['t', 0, 0.04, -0.58]] : [['s', 0.5], ['z', -0.2], ['y', 0.5], ['x', 0.2], ['t', 0, 0.09, -0.62]];
     heldDraw(heldXf(g.v, ops.concat(group)));
