@@ -6,6 +6,9 @@ Features: terrain, caves, water and lava, redstone (dust, pressure plates, butto
 
 ## Changelog
 
+### v5.24.16
+- Axe blade is back on the left of the handle and held axes face you head-on, so the blade is in front pointing left.
+
 ### v5.24.15
 - Swing goes right to left: a short wind-up to the right, a slash across the screen to the left, then back to rest. Swords add a little forward thrust.
 
