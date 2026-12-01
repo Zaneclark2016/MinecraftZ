@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.24.17</title>
+<title>MinecraftZ v5.25.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -62,7 +62,7 @@
   .btn:hover { background: #666; border-color: #ffd166; }
   .btn.primary { background: #3d8f3d; border-color: #8fd68f; }
   .btn:disabled { opacity: 0.4; cursor: default; }
-  #settings, #invScreen, #friends, #signEditor, #joinPanel, #acctPanel, #shop, #ttt, #modsPage {
+  #settings, #invScreen, #recipeBook, #friends, #signEditor, #joinPanel, #acctPanel, #shop, #ttt, #modsPage {
     display: none; position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,0.78);
     color: #fff; align-items: center; justify-content: center; overflow: auto;
   }
@@ -124,6 +124,13 @@
   #flash { position: fixed; inset: 0; background: rgba(200,0,0,0.35); opacity: 0; pointer-events: none; transition: opacity 0.35s; }
   #death { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; background: rgba(120,0,0,0.55); color: #fff; font-size: 40px; pointer-events: none; }
   .invgrid { display: grid; grid-template-columns: repeat(9, 44px); gap: 3px; margin: 6px 0; }
+  .rbrow { display: flex; align-items: center; gap: 12px; padding: 7px 8px; border-radius: 8px; background: rgba(255,255,255,0.06); margin: 5px 0; }
+  .rbrow .rbname { flex: 1; font-size: 14px; }
+  .rbrow .rbname small { display: block; color: #aaa; font-size: 11px; }
+  .rbgrid { display: grid; grid-template-columns: repeat(3, 26px); gap: 2px; }
+  .rbgrid .islot { width: 26px; height: 26px; }
+  .rbgrid .islot img { width: 20px; height: 20px; }
+  #rbList { max-height: 56vh; overflow: auto; margin-top: 8px; }
   .islot {
     width: 44px; height: 44px; background: #444; border: 2px solid #666; border-radius: 4px;
     position: relative; cursor: pointer; display: flex; align-items: center; justify-content: center;
@@ -336,7 +343,15 @@ if ("serviceWorker" in navigator) {
     <div id="armorSlots" style="display:flex;gap:6px;align-items:center;font-size:13px;color:#bbb"></div>
     <div id="invGrid" class="invgrid"></div>
     <div id="invExtra"></div>
-    <div style="text-align:center;margin-top:10px"><button class="btn" id="invClose">Close (C)</button></div>
+    <div style="text-align:center;margin-top:10px"><button class="btn" id="invBook">Recipe Book (R)</button><button class="btn" id="invClose">Close (C)</button></div>
+  </div>
+</div>
+<div id="recipeBook">
+  <div class="panel" style="width:min(96vw,520px)">
+    <h2>Recipe Book</h2>
+    <div id="rbCount" style="font-size:13px;color:#bbb;text-align:center"></div>
+    <div id="rbList"></div>
+    <div style="text-align:center;margin-top:10px"><button class="btn" id="rbClose">Close (R)</button></div>
   </div>
 </div>
 <img id="cursorItem" alt="">
@@ -1978,7 +1993,9 @@ function getBar() { return isSurvival() ? inv.slice(0, 9) : creativeBar; }
 function heldSlot() { return isSurvival() ? inv[selectedSlot] : creativeBar[selectedSlot]; }
 function heldId() { return heldSlot().id; }
 function countItem(id) { let n = 0; for (const s of inv) if (s.id === id) n += s.count; return n; }
+const known = new Set();   // every item type you have ever carried (survival); a recipe unlocks once all its materials are known
 function addItem(id, count = 1) {
+  if (id && count > 0) known.add(id);
   const max = stackMax(id);
   for (const s of inv) if (count > 0 && s.id === id && s.count < max) { const a = Math.min(max - s.count, count); s.count += a; count -= a; }
   for (const s of inv) if (count > 0 && s.id === 0) { const a = Math.min(max, count); s.id = id; s.count = a; count -= a; }
@@ -3577,12 +3594,14 @@ function refreshUI() {
   $('joinPanel').style.display = (!inGame && screen === 'joincode') ? 'flex' : 'none';
   $('acctPanel').style.display = (!inGame && screen === 'account') ? 'flex' : 'none';
   invScreen.style.display = screen === 'inv' ? 'flex' : 'none';
+  $('recipeBook').style.display = screen === 'book' ? 'flex' : 'none';
   if (screen !== 'inv') cursorImg.style.display = 'none';
   if (inGame && !locked && screen === null) updatePauseInfo();
 }
 function openScreen(name) {
   screen = name;
   if (name === 'inv') renderInv();
+  if (name === 'book') { rbScan(false); rbRender(); }
   if (name === 'settings') syncSettingsUI();
   if (locked) unlockGame(); else refreshUI();
 }
@@ -3594,7 +3613,7 @@ function closeScreen() {
     if (left > 0) spawnDrop(player.x, player.y + 1.2, player.z, cursor.id, left);
     cursor = { id: 0, count: 0 };
   }
-  const wasInv = screen === 'inv' || screen === 'sign' || screen === 'shop' || screen === 'chat' || screen === 'ttt';
+  const wasInv = screen === 'inv' || screen === 'book' || screen === 'sign' || screen === 'shop' || screen === 'chat' || screen === 'ttt';
   screen = null;
   refreshUI();
   renderHotbar();
@@ -3605,6 +3624,47 @@ $('settingsBtn').onclick = (e) => { e.stopPropagation(); openScreen('settings');
 $('quitBtn').onclick = (e) => { e.stopPropagation(); quitToMenu(); };
 $('settingsBack').onclick = () => closeScreen();
 $('invClose').onclick = () => closeScreen();
+// ---- Recipe book: a recipe appears once you have collected every material type it needs ----
+const rbSeen = new Set(); let rbReady = false;
+const rbKey = (r) => r.out + ':' + (r.less ? 'L' + r.less.slice().sort((a, b) => a - b).join(',') : r.pat.join('/'));
+const rbNeeds = (r) => [...new Set(r.cells)];
+const rbOpen = (r) => r.cells.every((id) => ITEMS_OK(id)) && ITEMS_OK(r.out) && (!isSurvival() || rbNeeds(r).every((id) => known.has(id)));
+function rbScan(announce) {
+  if (isSurvival()) for (const s of inv) if (s.id) known.add(s.id);
+  const fresh = [];
+  for (const r of RECIPES) { if (!rbOpen(r)) continue; const k = rbKey(r); if (!rbSeen.has(k)) { rbSeen.add(k); fresh.push(r); } }
+  if (announce && rbReady && fresh.length) {
+    const names = [...new Set(fresh.map((r) => itemInfo(r.out).name))];
+    mpToast('Recipe book: ' + (names.length <= 2 ? names.join(', ') : names.slice(0, 2).join(', ') + ' +' + (names.length - 2) + ' more'));
+  }
+  rbReady = true;
+}
+function rbRender() {
+  const list = $('rbList'); list.innerHTML = '';
+  const open = RECIPES.filter(rbOpen).sort((a, b) => a.out - b.out);
+  const total = RECIPES.filter((r) => r.cells.every((id) => ITEMS_OK(id)) && ITEMS_OK(r.out)).length;
+  $('rbCount').textContent = isSurvival() ? open.length + ' of ' + total + ' recipes found. Collect every material a recipe needs to add it to the book.' : 'Creative mode: all ' + total + ' recipes are shown.';
+  if (!open.length) { const d = document.createElement('div'); d.style.cssText = 'text-align:center;color:#aaa;padding:24px'; d.textContent = 'Nothing yet. Gather some materials, like wood, to start filling the book.'; list.appendChild(d); return; }
+  for (const r of open) {
+    const row = document.createElement('div'); row.className = 'rbrow';
+    const out = slotEl({ id: r.out, count: 1 }, false); out.style.flex = 'none';
+    const nm = document.createElement('div'); nm.className = 'rbname';
+    nm.innerHTML = '<b></b><small></small>'; nm.firstChild.textContent = itemInfo(r.out).name + (r.n > 1 ? ' x' + r.n : '');
+    const need = {}; for (const id of r.cells) need[id] = (need[id] || 0) + 1;
+    nm.lastChild.textContent = (r.less ? 'Any layout: ' : 'Needs: ') + Object.keys(need).map((id) => need[id] + ' ' + itemInfo(+id).name).join(', ');
+    const g = document.createElement('div'); g.className = 'rbgrid';
+    const cells = r.less ? r.cells.slice() : r.rows.flat();
+    const w = r.less ? Math.min(3, cells.length) : r.rows[0].length;
+    const hh = r.less ? Math.ceil(cells.length / 3) : r.rows.length;
+    g.style.gridTemplateColumns = 'repeat(' + w + ', 26px)';
+    if (r.less) g.style.gridTemplateColumns = 'repeat(' + Math.min(3, cells.length) + ', 26px)';
+    for (const id of cells) g.appendChild(slotEl(id ? { id, count: 1 } : null, false));
+    row.append(out, nm, g); list.appendChild(row);
+  }
+}
+$('invBook').onclick = () => openScreen('book');
+$('rbClose').onclick = () => closeScreen();
+setInterval(() => { try { if (inGame && screen !== 'book') rbScan(true); } catch (e) {} }, 700);
 $('mmSettings').onclick = () => openScreen('settings');
 $('mmNew').onclick = () => { modsResetCreate(); $('cBrawlHint').style.display = $('cMode').value === 'brawl' ? 'block' : 'none'; $('cHideHint').style.display = $('cHsRow').style.display = $('cMode').value === 'hideandseek' ? 'block' : 'none'; $('cName').value = 'New World'; $('cSeed').value = ''; $('cMobs').checked = true; $('cCaves').checked = true; $('cVis').value = 'private'; $('cDay').value = 6; $('cvDay').textContent = '6 min'; openScreen('create'); };
 $('cCancel').onclick = () => closeScreen();
@@ -4140,6 +4200,7 @@ function saveWorld() {
                             : { x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch },
       hp: deadTimer > 0 ? maxHp : hp, maxHp, deaths, worldTime, dayCount,
       inv: inv.map(s => [s.id, s.count]),
+      known: [...known],
       armor: { head: armor.head, chest: armor.chest },
       creativeBar: creativeBar.map(s => s.id),
       carts: minecarts.map(c => [c.x, c.y, c.z, c.type === 'furnace' ? 1 : 0, c.burn, c.run ? 1 : 0, c.sl.map(q => [q.id, q.count]), c.front ? minecarts.indexOf(c.front) : -1, c.cook]),
@@ -4195,6 +4256,7 @@ function loadSaveInto(entry) {
     worldTime = d.worldTime || 0.08;
     dayCount = d.dayCount || 1;
     (d.inv || []).forEach((p, i) => { if (i < 36 && p[0] && ITEMS_OK(p[0])) inv[i] = { id: p[0], count: p[1] }; });
+    (d.known || []).forEach((id) => { if (ITEMS_OK(id)) known.add(id); });
     for (const k of ['head', 'chest']) armor[k] = ITEMS_OK(d.armor && d.armor[k]) ? d.armor[k] : 0;
     (d.creativeBar || []).forEach((id, i) => { if (i < 9 && ITEMS_OK(id)) creativeBar[i] = { id, count: 1 }; });
     signs.clear(); chests.clear();
@@ -4236,6 +4298,7 @@ function startWorld(entry, pre) {
   clearChunks();
   minecarts.length = 0; mobs.length = 0; drops.length = 0;
   edits.clear(); torches.clear(); signs.clear(); chests.clear();
+  known.clear(); rbSeen.clear(); rbReady = false;
   ridingCart = null;
   player.noclip = false; player.yaw = 0; player.pitch = -0.2;
   pendingReset = false; deadTimer = 0;
@@ -5893,10 +5956,11 @@ window.addEventListener('wheel', (e) => {
 });
 
 window.addEventListener('keydown', (e) => {
-  if (e.code === 'Escape' && (screen === 'inv' || screen === 'settings' || screen === 'create' || screen === 'friends' || screen === 'joincode' || screen === 'account' || screen === 'shop' || screen === 'chat' || screen === 'ttt' || screen === 'mods')) { closeScreen(); return; }
+  if (e.code === 'Escape' && (screen === 'inv' || screen === 'settings' || screen === 'create' || screen === 'friends' || screen === 'joincode' || screen === 'account' || screen === 'shop' || screen === 'chat' || screen === 'ttt' || screen === 'mods' || screen === 'book')) { closeScreen(); return; }
   if (e.code === 'Escape' && screen === 'sign') { finishSign(true); return; }
   if (screen === 'inv' && (e.code === 'KeyC' || e.code === 'KeyI')) { closeScreen(); return; }
   if (screen === 'shop' && e.code === 'KeyB') { closeScreen(); return; }
+  if (screen === 'book' && e.code === 'KeyR') { closeScreen(); return; }
   keys[e.code] = true;
   if (!locked || screen !== null || deadTimer > 0) return;
 
@@ -5909,6 +5973,7 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.code === 'KeyC' && ridingCart) { settings.view = settings.view === 'third' ? 'first' : 'third'; $('sView').value = settings.view; saveSettings(); return; }
   if (e.code === 'KeyC' || e.code === 'KeyI') openScreen('inv');
+  if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey) { openScreen('book'); return; }
   if (e.code === 'KeyV') { cycleView(); return; }
   if (e.code === 'KeyB' && brawlWorld && brawl.phase === 'break') { brawlOpenShop(); return; }
   if (e.code === 'KeyN') toggleNoclip();

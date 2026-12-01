@@ -6,6 +6,9 @@ Features: terrain, caves, water and lava, redstone (dust, pressure plates, butto
 
 ## Changelog
 
+### v5.25.0
+- Recipe Book (press R, or the Recipe Book button in the inventory). In survival a recipe appears in the book once you have collected every material type it needs, with a toast when new recipes unlock. Found recipes are saved with the world. Creative mode shows every recipe.
+
 ### v5.24.17
 - Axes swing with the blade end tipping outward (away from you) as they sweep right to left, and they stay at mid-screen height.
 
