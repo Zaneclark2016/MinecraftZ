@@ -6,6 +6,9 @@ Features: terrain, caves, water and lava, redstone (dust, pressure plates, butto
 
 ## Changelog
 
+### v5.24.15
+- Swing goes right to left: a short wind-up to the right, a slash across the screen to the left, then back to rest. Swords add a little forward thrust.
+
 ### v5.24.14
 - Axe blade moved to the other side of the handle (right/down side), and held axes are turned less so the blade stays visible.
 
