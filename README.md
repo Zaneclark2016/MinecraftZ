@@ -6,6 +6,9 @@ Features: terrain, caves, water and lava, redstone (dust, pressure plates, butto
 
 ## Changelog
 
+### v5.26.0
+- Stone tools: Stone Sword (2 stone + stick), Stone Pickaxe (3 stone + 2 sticks) and Stone Axe (3 stone + 2 sticks). Stone tools sit between wooden and copper/iron: the pickaxe mines iron ore a bit faster than wood. They show up in the Recipe Book once you have stone and sticks.
+
 ### v5.25.0
 - Recipe Book (press R, or the Recipe Book button in the inventory). In survival a recipe appears in the book once you have collected every material type it needs, with a toast when new recipes unlock. Found recipes are saved with the world. Creative mode shows every recipe.
 
