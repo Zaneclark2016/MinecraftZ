@@ -196,6 +196,13 @@
 #cloudDot{position:fixed;left:8px;bottom:8px;z-index:30;color:#ffd166;font:12px monospace;pointer-events:none}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./service-worker.js").catch(() => {});
+  });
+}
+</script>
 </head>
 <body>
 <div id="overlay">
