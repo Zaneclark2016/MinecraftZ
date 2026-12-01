@@ -6,6 +6,9 @@ Features: terrain, caves, water and lava, redstone (dust, pressure plates, butto
 
 ## Changelog
 
+### v5.24.13
+- Redrew all axes (wooden, iron, gold, diamond, copper, obsidian, netherite) with a real blade on the handle, so they no longer look like a spoon or a stick.
+
 ### v5.24.12
 - Swords swing half slash, half thrust: a short diagonal sweep plus a push forward.
 

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.24.12</title>
+<title>MinecraftZ v5.24.13</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -669,11 +669,11 @@ atlasCanvas.height = ROWS * T;
     '.......bb.......', '.......bb.......', '................', '................'
   ], { f: [255, 205, 70], b: WD });
   art(TILE.AXE_ICON, [
-    '................', '..........aaaa..', '.........aaaaaa.', '........kaaaaaa.',
-    '.......kk.aaaa..', '......kk........', '.....kk.........', '....kk..........',
-    '...kk...........', '..kk............', '.kk.............', '................',
-    '................', '................', '................', '................'
-  ], { a: WL, k: WK });
+    '................', '....eea.....kk..', '...eeaaa...kk...', '...eaaaaaakk....',
+    '...eaaaaakk.....', '....eaaakk......', '.....eakk.......', '......kk........',
+    '.....kk.........', '....kk..........', '...kk...........', '..kk............',
+    '.kk.............', 'kk..............', '................', '................'
+  ], { a: WL, e: [205, 165, 105], k: WK });
   art(TILE.SIGN_ICON, [
     '................', '..aaaaaaaaaaaa..', '..abbbbbbbbbba..', '..abkkbkkkkbba..',
     '..abbbbbbbbbba..', '..abkkkkbkkbba..', '..abbbbbbbbbba..', '..aaaaaaaaaaaa..',
@@ -801,10 +801,11 @@ atlasCanvas.height = ROWS * T;
     '.......k........', '.......k........', '.......k........', '.......k........',
     '.......k........', '................', '................', '................'];
   const AXE_ROWS = [
-    '................', '..........aaaa..', '.........aaaaaa.', '........kaaaaaa.',
-    '.......kk.aaaa..', '......kk........', '.....kk.........', '....kk..........',
-    '...kk...........', '..kk............', '.kk.............', '................',
-    '................', '................', '................', '................'];
+    '................', '....eea.....kk..', '...eeaaa...kk...', '...eaaaaaakk....',
+    '...eaaaaakk.....', '....eaaakk......', '.....eakk.......', '......kk........',
+    '.....kk.........', '....kk..........', '...kk...........', '..kk............',
+    '.kk.............', 'kk..............', '................', '................'
+  ];
   const MAT = {
     I: { hi: [236, 236, 240], mid: [205, 205, 212], dk: [140, 140, 150] },
     G: { hi: [255, 240, 120], mid: [250, 205, 40], dk: [190, 140, 20] },
@@ -820,7 +821,7 @@ atlasCanvas.height = ROWS * T;
     art(TILE[m + '_SWORD'], SWORD_ROWS, { l: c.mid, k: WK });
     art(TILE[m + '_HELM'], HELM_ROWS, { l: c.dk, w: c.mid, k: c.dk });
     art(TILE[m + '_CHEST'], CHEST_ROWS, { w: c.mid, k: c.dk });
-    art(TILE[m + '_AXE'], AXE_ROWS, { a: c.mid, k: WK });
+    art(TILE[m + '_AXE'], AXE_ROWS, { a: c.mid, e: c.mid.map((v, i) => Math.round(v * 0.62 + c.hi[i] * 0.38)), k: WK });
     if (m !== 'I') art(TILE[m + '_PICK'], PICK_ROWS, { p: c.mid, k: WK });
   }
 
