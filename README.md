@@ -6,6 +6,9 @@ Features: terrain, caves, water and lava, redstone (dust, pressure plates, butto
 
 ## Changelog
 
+### v5.24.14
+- Axe blade moved to the other side of the handle (right/down side), and held axes are turned less so the blade stays visible.
+
 ### v5.24.13
 - Redrew all axes (wooden, iron, gold, diamond, copper, obsidian, netherite) with a real blade on the handle, so they no longer look like a spoon or a stick.
 

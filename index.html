@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.24.13</title>
+<title>MinecraftZ v5.24.14</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -669,10 +669,10 @@ atlasCanvas.height = ROWS * T;
     '.......bb.......', '.......bb.......', '................', '................'
   ], { f: [255, 205, 70], b: WD });
   art(TILE.AXE_ICON, [
-    '................', '....eea.....kk..', '...eeaaa...kk...', '...eaaaaaakk....',
-    '...eaaaaakk.....', '....eaaakk......', '.....eakk.......', '......kk........',
-    '.....kk.........', '....kk..........', '...kk...........', '..kk............',
-    '.kk.............', 'kk..............', '................', '................'
+    '................', '................', '................', '...........kk...',
+    '..........kkaa..', '.........kkaaaa.', '........kkaaaaae', '.......kkaaaaae.',
+    '......kkaaaae...', '.....kkaaee.....', '....kkee........', '...kk...........',
+    '..kk............', '.kk.............', 'kk..............', '................'
   ], { a: WL, e: [205, 165, 105], k: WK });
   art(TILE.SIGN_ICON, [
     '................', '..aaaaaaaaaaaa..', '..abbbbbbbbbba..', '..abkkbkkkkbba..',
@@ -801,10 +801,10 @@ atlasCanvas.height = ROWS * T;
     '.......k........', '.......k........', '.......k........', '.......k........',
     '.......k........', '................', '................', '................'];
   const AXE_ROWS = [
-    '................', '....eea.....kk..', '...eeaaa...kk...', '...eaaaaaakk....',
-    '...eaaaaakk.....', '....eaaakk......', '.....eakk.......', '......kk........',
-    '.....kk.........', '....kk..........', '...kk...........', '..kk............',
-    '.kk.............', 'kk..............', '................', '................'
+    '................', '................', '................', '...........kk...',
+    '..........kkaa..', '.........kkaaaa.', '........kkaaaaae', '.......kkaaaaae.',
+    '......kkaaaae...', '.....kkaaee.....', '....kkee........', '...kk...........',
+    '..kk............', '.kk.............', 'kk..............', '................'
   ];
   const MAT = {
     I: { hi: [236, 236, 240], mid: [205, 205, 212], dk: [140, 140, 150] },
@@ -5354,7 +5354,7 @@ function drawHand(dt, view) {   // first person: your arm and the item, drawn on
     heldDraw(heldXf(arm, group));
   } else {
     const g = heldGeom(id);
-    const ops = g.cube ? [['s', 0.26 * HK], ['y', 0.6], ['x', -0.25], ['t', 0, 0.02 * HK, -0.12]] : [['s', 0.5 * HK], ['z', -0.1], ['y', 1.395], ['x', -0.55], ['t', 0, 0.05 * HK, -0.16]];
+    const ops = g.cube ? [['s', 0.26 * HK], ['y', 0.6], ['x', -0.25], ['t', 0, 0.02 * HK, -0.12]] : [['s', 0.5 * HK], ['z', -0.1], ['y', (ITEM_DEFS[id] && ITEM_DEFS[id].tool === 'axe') ? 0.55 : 1.395], ['x', -0.55], ['t', 0, 0.05 * HK, -0.16]];
     heldDraw(heldXf(g.v, ops.concat(group)));
   }
   gl.uniformMatrix4fv(uViewLoc, false, view);
