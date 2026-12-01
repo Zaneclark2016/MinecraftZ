@@ -6,6 +6,9 @@ Features: terrain, caves, water and lava, redstone (dust, pressure plates, butto
 
 ## Changelog
 
+### v5.24.17
+- Axes swing with the blade end tipping outward (away from you) as they sweep right to left, and they stay at mid-screen height.
+
 ### v5.24.16
 - Axe blade is back on the left of the handle and held axes face you head-on, so the blade is in front pointing left.
 
