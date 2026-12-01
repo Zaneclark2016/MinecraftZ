@@ -1,5 +1,40 @@
-v.35:
-- Added WebSocket
-- Added water and lava
+# MinecraftZ
 
-Have fun!
+A Minecraft-style voxel game that runs in one HTML file (WebGL2). Open `index.html` in a browser to play.
+
+Features: terrain, caves, water and lava, redstone (dust, pressure plates, buttons, power blocks), minecarts and rails, nether portals, multiplayer and cloud worlds with accounts, a mod system (paste JSON mods on the Mods page), and a built-in Tic-Tac-Toe table.
+
+## Changelog
+
+### v5.24.12
+- Swords swing half slash, half thrust: a short diagonal sweep plus a push forward.
+
+### v5.24.11
+- Swing is a 100 degree forward chop away from you, pivoting at the grip.
+
+### v5.24.10 / v5.24.9
+- Swing pivots around the grip and stays on screen; no more forward push for tools.
+
+### v5.24.8 - v5.24.4
+- Held tools are turned 100 degrees left/right and face forward; the hand uses a narrower lens so items are not stretched; items sit at the lower-right where the arm starts.
+
+### v5.24.0 - v5.24.3
+- You can see what you are holding (first person, third person, and on other players in hosted multiplayer). The arm only shows when your hand is empty.
+
+### v5.23.0
+- Mods page: paste JSON mods; saved to your account when signed in, otherwise to the device.
+
+### v5.22.x
+- Tic-Tac-Toe board is a table. Deleted worlds no longer reappear after logging back in.
+
+### v5.21.x - v5.20.0
+- Tic-Tac-Toe mini-game (random X/O, turns, winner, play a friend or the computer).
+
+### v5.19.0 - v5.17.0
+- Mod system with commands (events and actions); Redstone+ built into the base game.
+
+### v5.16.0 - v5.14.3
+- Nether portals of any size (2x3 and up), minecart fixes, walking and seated animations, redstone range fix, buckets scoop flowing fluid.
+
+### v.35
+- Added WebSocket, water and lava.
