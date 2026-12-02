@@ -71,6 +71,3 @@ Features: terrain, caves, water and lava, redstone (dust, pressure plates, butto
 
 ### v5.16.0 - v5.14.3
 - Nether portals of any size (2x3 and up), minecart fixes, walking and seated animations, redstone range fix, buckets scoop flowing fluid.
-
-### v.35
-- Added WebSocket, water and lava.
