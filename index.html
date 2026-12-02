@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.26.3</title>
+<title>MinecraftZ v5.26.4</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -5499,7 +5499,7 @@ function mpUpdateTags(proj, view) {
     const cw = proj[3] * vx + proj[7] * vy + proj[11] * vz + proj[15];
     if (cw <= 0.1 || cw > 90) { el.style.display = 'none'; continue; }
     el.style.display = 'block';
-    el.style.transform = `translate(${(cx / cw * 0.5 + 0.5) * canvas.width}px, ${(1 - (cy / cw * 0.5 + 0.5)) * canvas.height}px) translate(-50%, -100%)`;
+    el.style.transform = `translate(${(cx / cw * 0.5 + 0.5) * window.innerWidth}px, ${(1 - (cy / cw * 0.5 + 0.5)) * window.innerHeight}px) translate(-50%, -100%)`;   // CSS pixels: the canvas can render at a different resolution (render scale), which used to shove tags toward the corner
   }
   for (const [id, el] of tagEls) if (!seen.has(id)) { el.remove(); tagEls.delete(id); }
 }
