@@ -6,6 +6,9 @@ Features: terrain, caves, water and lava, redstone (dust, pressure plates, butto
 
 ## Changelog
 
+### v5.26.2
+- Fixed joining a friend's cloud world showing a black screen (only water visible) and a NaN clock. Joined cloud worlds were missing the world's start time, so the time of day could not be worked out. The clock now takes the start time from the world and falls back safely.
+
 ### v5.26.1
 - Each item has its own swing again: axes swing right to left with the blade end tipping outward, swords are half slash and half thrust, and pickaxes, blocks and everything else chop forward. The axe swing no longer overrides the others.
 
