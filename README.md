@@ -6,6 +6,9 @@ Features: terrain, caves, water and lava, redstone (dust, pressure plates, butto
 
 ## Changelog
 
+### v5.26.5
+- The first-person arm (shown when your hand is empty) is shorter: a shorter hand and a short sleeve instead of a long forearm.
+
 ### v5.26.4
 - Fixed other players' name tags drifting away from their heads. When the render scale was below 100% the tags were placed using the smaller render size instead of the real screen size, so they slid toward the top-left corner the further the player was from the middle of your screen.
 
