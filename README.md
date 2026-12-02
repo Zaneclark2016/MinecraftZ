@@ -6,6 +6,9 @@ Features: terrain, caves, water and lava, redstone (dust, pressure plates, butto
 
 ## Changelog
 
+### v5.26.3
+- The bare hand and blocks (also torches, food and other non-tool items) swing right to left again, exactly like v5.26.0. Axes, swords and pickaxes keep their own swings.
+
 ### v5.26.2
 - Fixed joining a friend's cloud world showing a black screen (only water visible) and a NaN clock. Joined cloud worlds were missing the world's start time, so the time of day could not be worked out. The clock now takes the start time from the world and falls back safely.
 
