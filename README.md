@@ -6,6 +6,9 @@ Features: terrain, caves, water and lava, redstone (dust, pressure plates, butto
 
 ## Changelog
 
+### v5.26.1
+- Each item has its own swing again: axes swing right to left with the blade end tipping outward, swords are half slash and half thrust, and pickaxes, blocks and everything else chop forward. The axe swing no longer overrides the others.
+
 ### v5.26.0
 - Stone tools: Stone Sword (2 stone + stick), Stone Pickaxe (3 stone + 2 sticks) and Stone Axe (3 stone + 2 sticks). Stone tools sit between wooden and copper/iron: the pickaxe mines iron ore a bit faster than wood. They show up in the Recipe Book once you have stone and sticks.
 
