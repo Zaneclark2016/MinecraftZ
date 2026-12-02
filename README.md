@@ -1,6 +1,6 @@
 # MinecraftZ
 
-A Minecraft-style voxel game that runs in one HTML file (WebGL2). Open `index.html` in a browser to play or visit the Github Pages website.
+A Minecraft-style voxel game that runs in one HTML file (WebGL2). Open `index.html` in a browser to play or visit the Github Pages website in the about section.
 
 Features: terrain, caves, water and lava, redstone (dust, pressure plates, buttons, power blocks), minecarts and rails, nether portals, multiplayer and cloud worlds with accounts, a mod system (paste JSON mods on the Mods page), and a built-in Tic-Tac-Toe table.
 
