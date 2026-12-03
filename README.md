@@ -6,6 +6,9 @@ Features: terrain, caves, water and lava, redstone (dust, pressure plates, butto
 
 ## Changelog
 
+### v5.30.4
+- Footstep sound: removed the extra high-frequency boost (it made the step sound less like a footstep). The clip now keeps the low, dull thump of the original, with everything above about 3.5 kHz cut, and stays noise-reduced with silence around the step.
+
 ### v5.30.3
 - Footstep sound made as clear as possible: rebuilt from the original at full 48 kHz quality (it was 22 kHz before), stored lossless instead of as a compressed mp3, finer noise reduction, crisper high end, and silence before and after the step so no background hiss is left.
 
