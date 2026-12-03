@@ -6,6 +6,9 @@ Features: terrain, caves, water and lava, redstone (dust, pressure plates, butto
 
 ## Changelog
 
+### v5.30.2
+- Footstep sound is clearer (gentler noise reduction so it sounds less muffled and watery, plus a small lift in the mid and high frequencies) and about 40% quieter.
+
 ### v5.30.1
 - The footstep sound now starts at 0.2 seconds into the original clip (the cleaned-up version), instead of right at the step, and keeps the rest of the clip.
 
