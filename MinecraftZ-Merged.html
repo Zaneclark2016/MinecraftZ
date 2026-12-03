@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.27.0</title>
+<title>MinecraftZ v5.28.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -248,7 +248,7 @@ if ("serviceWorker" in navigator) {
     <div class="row"><span>Who can join</span><select id="cVis"><option value="private" selected>Private (join by code)</option><option value="public">Public (listed on the Join page)</option><option value="solo">Solo (only you)</option></select></div>
     <div class="hint" id="cVisHint">Private and Public worlds are saved on MinecraftZ cloud, so friends can join any time. Public worlds appear in the Join list and anyone can build in them. Solo is saved only on this device.</div>
     <div class="row"><span>Mobs (Survival)</span><input type="checkbox" id="cMobs" checked></div>
-    <div class="row"><span>Day Length</span><input type="range" id="cDay" min="2" max="20" step="1" value="6"><span class="val" id="cvDay">6 min</span></div>
+    
     <div class="hint" style="margin-top:10px"><b>Mods</b>: add new blocks and items to this world. Everyone who joins gets them too.</div>
     <div id="cModList"></div>
     <textarea id="cModPaste" rows="2" placeholder="Paste a mod here (JSON)" style="width:100%;background:#444;color:#fff;border:1px solid #888;border-radius:4px;padding:5px;font:12px monospace;resize:vertical"></textarea>
@@ -318,9 +318,9 @@ if ("serviceWorker" in navigator) {
     <div class="row"><span>Relay server (WebSocket)</span><input type="text" id="sRelay" placeholder="wss://your-relay.onrender.com" style="width:230px"></div>
     <div class="hint">Multiplayer and friends connect through this WebSocket relay, which works on school networks. Everyone playing together needs the same address. Leave it blank to use the old direct connection.</div>
     <div class="row"><span>Difficulty</span><select id="sDiff"><option value="peaceful">Peaceful</option><option value="normal">Normal</option><option value="hard">Hard</option></select></div>
-    <div class="hint">Difficulty, mobs and day length are set when the world is created and can't be changed here. Normal: each death lowers your max hearts (4, then 2, then 1), then you die for real and start over. Hard: one death erases everything. In a shared world, a reset only clears your own inventory and health.</div>
+    <div class="hint">Difficulty and mobs are set when the world is created and can't be changed here. Normal: each death lowers your max hearts (4, then 2, then 1), then you die for real and start over. Hard: one death erases everything. In a shared world, a reset only clears your own inventory and health.</div>
     <div class="row" id="rowMobs"><span>Mobs (Survival)</span><input type="checkbox" id="sMobs"></div>
-    <div class="row"><span>Day Length</span><input type="range" id="sDay" min="2" max="20" step="1"><span class="val" id="vDay"></span></div>
+    
     <div class="row"><span>Render Distance</span><input type="range" id="sRender" min="2" max="8" step="1"><span class="val" id="vRender"></span></div>
     <div class="row"><span>Resolution (lower = faster)</span><input type="range" id="sScale" min="40" max="100" step="10"><span class="val" id="vScale"></span></div>
     <div class="row"><span>Cloud worlds</span><input type="text" id="sCloud" value="https://minecraftz-worlds.zaneclark16.workers.dev" readonly style="width:290px"><button class="btn" id="sCloudTest" style="margin:0 0 0 6px;padding:4px 12px">Test</button></div>
@@ -3461,6 +3461,7 @@ const mobs = [];
 const villagers = [];
 const villagerChunks = new Set();
 const drops = [];
+const DAY_MIN = 18;   // fixed day: 8 min day, 1 min dusk, 8 min night, 1 min dawn
 let netDayLen = null;   // in a shared world the host's day length applies to everyone
 let worldTime = 0.08;   // fraction of a day, 0.25 = noon, 0.75 = midnight
 let dayCount = 1;
@@ -3590,10 +3591,8 @@ function syncSettingsUI() {
   $('sRelay').value = settings.relay || '';
   $('sWeather').checked = settings.weather !== false;
   $('sModeText').textContent = inGame ? modeLabel(settings.mode, brawlWorld) : 'Set when you create a world';
-  const dl = netDayLen || settings.dayLen;
   $('sDiff').value = settings.difficulty; $('sDiff').disabled = true;
   $('sMobs').checked = settings.mobs;     $('sMobs').disabled = true;
-  $('sDay').value = dl; $('sDay').disabled = true; $('vDay').textContent = dl + ' min';
   $('sRender').value = settings.renderDist; $('vRender').textContent = settings.renderDist;
   $('sScale').value = settings.scale || 100; $('vScale').textContent = (settings.scale || 100) + '%';
   $('sFov').value = settings.fov;      $('vFov').textContent = settings.fov + '°';
@@ -3739,11 +3738,10 @@ $('invBook').onclick = () => openScreen('book');
 $('rbClose').onclick = () => closeScreen();
 setInterval(() => { try { if (inGame && screen !== 'book') rbScan(true); } catch (e) {} }, 700);
 $('mmSettings').onclick = () => openScreen('settings');
-$('mmNew').onclick = () => { modsResetCreate(); $('cBrawlHint').style.display = $('cMode').value === 'brawl' ? 'block' : 'none'; $('cHideHint').style.display = $('cHsRow').style.display = $('cMode').value === 'hideandseek' ? 'block' : 'none'; $('cName').value = 'New World'; $('cSeed').value = ''; $('cMobs').checked = true; $('cCaves').checked = true; $('cVis').value = 'private'; $('cDay').value = 6; $('cvDay').textContent = '6 min'; openScreen('create'); };
+$('mmNew').onclick = () => { modsResetCreate(); $('cBrawlHint').style.display = $('cMode').value === 'brawl' ? 'block' : 'none'; $('cHideHint').style.display = $('cHsRow').style.display = $('cMode').value === 'hideandseek' ? 'block' : 'none'; $('cName').value = 'New World'; $('cSeed').value = ''; $('cMobs').checked = true; $('cCaves').checked = true; $('cVis').value = 'private'; openScreen('create'); };
 $('cCancel').onclick = () => closeScreen();
 $('cMode').onchange = () => { $('cBrawlHint').style.display = $('cMode').value === 'brawl' ? 'block' : 'none'; $('cHideHint').style.display = $('cHsRow').style.display = $('cMode').value === 'hideandseek' ? 'block' : 'none'; };
 $('cPlay').onclick = () => createAndPlay();
-$('cDay').oninput = (e) => { $('cvDay').textContent = e.target.value + ' min'; };
 // ---- My mods: saved on this device, and on the account when signed in ----
 const MYMODS_KEY = 'minecraftz_mymods_v1', DELMODS_KEY = 'minecraftz_deletedmods_v1', MYMODS_MAX = 8;
 let myMods = [], deletedMods = new Set();
@@ -4363,7 +4361,7 @@ function startWorld(entry, pre) {
   brawlWorld = entry.brawl === true;
   hsVar = 0; hsRandom = entry.mode === 'hideandseek' && (entry.hsMap | 0) === 4;
   hsMap = entry.mode === 'hideandseek' ? (hsRandom ? hsPickMap(0) : ((entry.hsMap | 0) === 0 || HS_MAPS[entry.hsMap | 0] ? entry.hsMap | 0 : 0)) : 0;
-  settings.dayLen = entry.dayLen || 6;
+  settings.dayLen = DAY_MIN;
   netDayLen = null;
   { const mr = modsApply(entry.mods, entry.modIds); if (entry.mods) entry.modIds = mr.ids; }
   worldSeed = entry.seed;
@@ -4431,7 +4429,7 @@ async function createAndPlay() {
   const name = ($('cName').value.trim() || 'New World').slice(0, 32);
   const ps = parseSeed($('cSeed').value);
   const isB = $('cMode').value === 'brawl';
-  const entry = { id: newId(), name, seed: ps.seed, seedText: ps.text, mode: isB ? 'survival' : $('cMode').value, difficulty: isB ? 'normal' : $('cDiff').value, mobs: isB ? true : $('cMobs').checked, caves: isB ? false : $('cCaves').checked, dayLen: +$('cDay').value, rid: newRid(), created: Date.now(), played: Date.now() };
+  const entry = { id: newId(), name, seed: ps.seed, seedText: ps.text, mode: isB ? 'survival' : $('cMode').value, difficulty: isB ? 'normal' : $('cDiff').value, mobs: isB ? true : $('cMobs').checked, caves: isB ? false : $('cCaves').checked, dayLen: DAY_MIN, rid: newRid(), created: Date.now(), played: Date.now() };
   if (isB) { entry.brawl = true; entry.best = 0; }
   else { const chosen = createMods.filter((q) => q.on).map((q) => q.mod); if (chosen.length) { const tb = modsBuildTable(chosen, null); entry.mods = chosen.filter((q) => !tb.bad.has(q.id)); entry.modIds = tb.ids; } }
   entry.hsMap = entry.mode === 'hideandseek' ? (+$('cHsMap').value | 0) : 0;
@@ -6886,18 +6884,18 @@ function checkBoxSolid(x, y, z, hw, h) {
 }
 
 // ---------- Day / night ----------
+function dayDist() { const d = Math.abs(worldTime - 0.25); return Math.min(d, 1 - d); }   // 0 at noon .. 0.5 at midnight
 function daylight() {
   if (netherMode) return 0.68;
-  const s = Math.sin(worldTime * Math.PI * 2);
-  return Math.max(0, Math.min(1, (s + 0.15) / 0.45));
+  const t = Math.max(0, Math.min(1, (0.2778 - dayDist()) / (1 / 18)));   // 8 min full day, 1 min fade, 8 min night, 1 min fade
+  return t * t * (3 - 2 * t);
 }
 function skyColor() {
   if (netherMode) return [0.30, 0.075, 0.045];
-  const s = Math.sin(worldTime * Math.PI * 2);
   const d = daylight();
   const day = [0.53, 0.81, 0.92], night = [0.015, 0.02, 0.06];
   const c = night.map((n, i) => n + (day[i] - n) * d);
-  const dusk = Math.max(0, 1 - Math.abs(s) / 0.3) * 0.5;
+  const dusk = Math.max(0, 1 - Math.abs(dayDist() - 0.25) / (1 / 18)) * 0.5;
   const tint = [0.95, 0.5, 0.3];
   const out = c.map((v, i) => v + (tint[i] - v) * dusk);
   const wet = Math.min(1, wx.rain * 0.55 + wx.storm * 0.25);
@@ -6916,11 +6914,11 @@ function tickClock() {
   if (!isSurvival() || brawlWorld) { worldTime = 0.25; return; }
   if (isCloud()) {
     if (!Number.isFinite(currentWorld.epoch)) currentWorld.epoch = Date.now();   // a joined cloud world with no start time used to make the clock NaN and the screen black
-    const t = (now - currentWorld.epoch) / ((settings.dayLen || 6) * 60000) + 0.08;
+    const t = (now - currentWorld.epoch) / (DAY_MIN * 60000) + 0.08;
     dayCount = 1 + Math.floor(t); worldTime = t - Math.floor(t);
     return;
   }
-  worldTime += dt / ((netDayLen || settings.dayLen) * 60);
+  worldTime += dt / (DAY_MIN * 60);
   while (worldTime >= 1) { worldTime -= 1; dayCount++; }
 }
 function clockText() {

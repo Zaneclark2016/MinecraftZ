@@ -6,6 +6,9 @@ Features: terrain, caves, water and lava, redstone (dust, pressure plates, butto
 
 ## Changelog
 
+### v5.28.0
+- Day length is now fixed for every world and can no longer be set (the Day Length sliders are gone). One full day is 18 minutes: 8 minutes of day, 1 minute of dusk, 8 minutes of night, 1 minute of dawn.
+
 ### v5.27.0
 - Lighting overhaul. Areas under a roof, overhang or cave mouth now fade smoothly from daylight at the opening to dark deeper in, instead of an abrupt pitch-black edge.
 - Lava, flowing lava and nether portals now give off light, so lava pools and portals light up the area around them.
