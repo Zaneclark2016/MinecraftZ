@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.29.1</title>
+<title>MinecraftZ v5.30.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -326,6 +326,7 @@ if ("serviceWorker" in navigator) {
     <div class="row"><span>Cloud worlds</span><input type="text" id="sCloud" value="https://minecraftz-worlds.zaneclark16.workers.dev" readonly style="width:290px"><button class="btn" id="sCloudTest" style="margin:0 0 0 6px;padding:4px 12px">Test</button></div>
     <div class="hint" id="sCloudMsg">Secure MinecraftZ cloud service. No separate database setup needed.</div>
     <div class="row"><span>Weather (rain and storms)</span><input type="checkbox" id="sWeather"></div>
+    <div class="row"><span>Sound (footsteps)</span><input type="checkbox" id="sSound"></div>
     <div class="row"><span>Touch controls</span><select id="sTouch"><option value="auto">Auto</option><option value="on">Always on</option><option value="off">Off</option></select></div>
     <div class="row"><span>Camera (press V in game)</span><select id="sView"><option value="first">First person</option><option value="third">Third person (behind)</option><option value="front">Third person (front)</option></select></div>
     <div class="row"><span>Field of View</span><input type="range" id="sFov" min="50" max="110" step="1"><span class="val" id="vFov"></span></div>
@@ -3590,6 +3591,7 @@ function syncSettingsUI() {
   $('sCloud').value = CLOUD_API;
   $('sRelay').value = settings.relay || '';
   $('sWeather').checked = settings.weather !== false;
+  $('sSound').checked = settings.sound !== false;
   $('sModeText').textContent = inGame ? modeLabel(settings.mode, brawlWorld) : 'Set when you create a world';
   $('sDiff').value = settings.difficulty; $('sDiff').disabled = true;
   $('sMobs').checked = settings.mobs;     $('sMobs').disabled = true;
@@ -5390,6 +5392,28 @@ const pVertCount = pVerts.length / 7;
 
 // Walking animation: legs and arms swing opposite each other, scaled by how fast the body is moving.
 // anim = { ph: phase, amp: 0..1 strength }; call walkAnimStep each frame with the horizontal speed.
+// ---------- Sound (footsteps) ----------
+const FOOTSTEP_B64 = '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';
+let sfxCtx = null, stepBuf = null, stepLoading = false;
+function playFootstep() {
+  if (settings.sound === false) return;
+  try {
+    if (!sfxCtx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; sfxCtx = new AC(); }
+    if (sfxCtx.state === 'suspended') sfxCtx.resume();
+    if (!stepBuf) {
+      if (stepLoading) return;
+      stepLoading = true;
+      const bin = atob(FOOTSTEP_B64), u8 = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      sfxCtx.decodeAudioData(u8.buffer, (b) => { stepBuf = b; }, () => { settings.sound = false; });
+      return;
+    }
+    const src = sfxCtx.createBufferSource(), g = sfxCtx.createGain();
+    src.buffer = stepBuf; src.playbackRate.value = 0.9 + Math.random() * 0.2;
+    g.gain.value = 0.45 + Math.random() * 0.15;
+    src.connect(g); g.connect(sfxCtx.destination); src.start();
+  } catch (e) {}
+}
 function walkAnimStep(anim, speed, dt) {
   const target = Math.min(1, speed / 3.5);
   anim.amp += (target - anim.amp) * Math.min(1, dt * 10);
@@ -6139,6 +6163,7 @@ function toggleNoclip() {
 }
 $('sWeather').checked = settings.weather !== false;
 $('sWeather').onchange = (e) => { settings.weather = e.target.checked; saveSettings(); };
+$('sSound').onchange = (e) => { settings.sound = e.target.checked; saveSettings(); };
 $('sTouch').value = settings.touch;
 $('sTouch').onchange = (e) => { settings.touch = e.target.value; saveSettings(); updateTouchMode(); };
 updateTouchMode();
@@ -8377,6 +8402,7 @@ function loop(now) {
   if (!selfAnim.init || dt <= 0 || Math.hypot(player.x - selfAnim.x, player.z - selfAnim.z) > 5) { selfAnim.x = player.x; selfAnim.z = player.z; selfAnim.init = true; }
   if (dt > 0) walkAnimStep(selfAnim, ridingCart ? 0 : Math.hypot(player.x - selfAnim.x, player.z - selfAnim.z) / dt, dt);
   selfAnim.x = player.x; selfAnim.z = player.z;
+  { const st = Math.floor(selfAnim.ph / Math.PI); if (selfAnim.st === undefined || Math.abs(st - selfAnim.st) > 3) selfAnim.st = st; if (st !== selfAnim.st) { selfAnim.st = st; if (selfAnim.amp > 0.35 && player.onGround && !ridingCart && !pFl.w && !pFl.l && !player.noclip && deadTimer <= 0 && inGame && screen === null) playFootstep(); } }
   selfAnim.sit = !!ridingCart;
   if (camMode !== 'first' && deadTimer <= 0) {
     gl.bindVertexArray(pVao);

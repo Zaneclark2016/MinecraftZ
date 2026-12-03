@@ -6,6 +6,10 @@ Features: terrain, caves, water and lava, redstone (dust, pressure plates, butto
 
 ## Changelog
 
+### v5.30.0
+- First sound: footsteps. A cleaned-up version of the supplied clip (background noise reduced, trimmed to just the step) plays as you walk, once per step, with a little random pitch variation. No sound while flying, swimming, riding a minecart or in a menu.
+- New "Sound (footsteps)" checkbox in Settings to turn it off.
+
 ### v5.29.1
 - Every hostile mob (zombies, skeletons, creepers and spiders) now dies at dawn, even when standing in the shade, a cave or under a roof. Before, only zombies burned, and only when they could see the sky.
 
