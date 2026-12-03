@@ -6,6 +6,9 @@ Features: terrain, caves, water and lava, redstone (dust, pressure plates, butto
 
 ## Changelog
 
+### v5.30.1
+- The footstep sound now starts at 0.2 seconds into the original clip (the cleaned-up version), instead of right at the step, and keeps the rest of the clip.
+
 ### v5.30.0
 - First sound: footsteps. A cleaned-up version of the supplied clip (background noise reduced, trimmed to just the step) plays as you walk, once per step, with a little random pitch variation. No sound while flying, swimming, riding a minecart or in a menu.
 - New "Sound (footsteps)" checkbox in Settings to turn it off.
