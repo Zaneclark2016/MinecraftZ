@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.28.1</title>
+<title>MinecraftZ v5.29.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -301,8 +301,8 @@ if ("serviceWorker" in navigator) {
 <div id="friends">
   <div class="panel" style="width:min(94vw,540px)">
     <h2>Friends</h2>
-    <div class="row"><span>Your ID: <b id="frMyId" style="color:#ffd166;letter-spacing:1px"></b></span><button class="btn" id="frCopy" style="margin:0;padding:4px 12px">Copy</button></div>
-    <div class="row"><span>Add a friend</span><span><input type="text" id="frAddId" maxlength="9" placeholder="ABCD-1234" style="width:110px"><button class="btn" id="frAddBtn" style="margin:0 0 0 6px;padding:4px 12px">Send request</button></span></div>
+    <div class="row"><span id="frMyLabel">Your username: </span><b id="frMyId" style="color:#ffd166;letter-spacing:1px"></b><button class="btn" id="frCopy" style="margin:0;padding:4px 12px">Copy</button></div>
+    <div class="row"><span>Add a friend</span><span><input type="text" id="frAddId" maxlength="16" placeholder="username" style="width:110px"><button class="btn" id="frAddBtn" style="margin:0 0 0 6px;padding:4px 12px">Send request</button></span></div>
     <div class="hint" id="frState"></div>
     <div id="frList" style="max-height:42vh;overflow:auto"></div>
     <div style="text-align:center;margin-top:12px"><button class="btn primary" id="frBack">Done</button></div>
@@ -5571,15 +5571,48 @@ function mpUpdateTags(proj, view) {
 // so friends can send requests and ask "are you playing, and where?".
 const FR_KEY = 'minecraftz_friends_v1';
 const ID_RE = /^[A-Z0-9]{4}-[A-Z0-9]{4}$/;
+// Your friend ID is your account username when you are signed in (otherwise the old ABCD-1234 player ID).
+const FID_RE = /^(?:[A-Z0-9]{4}-[A-Z0-9]{4}|[a-z0-9_]{3,16})$/;
+const fidNorm = (raw) => { const t = String(raw || '').trim().replace(/\s+/g, ''); if (ID_RE.test(t.toUpperCase())) return t.toUpperCase(); if (/^[A-Za-z0-9]{8}$/.test(t) && ID_RE.test(t.slice(0, 4).toUpperCase() + '-' + t.slice(4).toUpperCase()) && !/[a-z_]/.test(t)) return t.slice(0, 4).toUpperCase() + '-' + t.slice(4).toUpperCase(); return /^[A-Za-z0-9_]{3,16}$/.test(t) ? t.toLowerCase() : ''; };
+function myFid() { try { if (acct && acct.u) return String(acct.u).toLowerCase(); } catch (e) {} return settings.pid; }
 const presId = (pid) => 'mcz' + MP_VER + 'u-' + pid;
 let friends = [];             // { id, name, state: 'friend' | 'out' | 'in' }
 const frStatus = new Map();   // id -> { online, world, name, at }
 let presPeer = null, presState = 'off', presTimer = null, presRetry = null, presGen = 0;
 
 function loadFriends() {
-  try { const a = JSON.parse(localStorage.getItem(FR_KEY) || '[]'); friends = Array.isArray(a) ? a.filter(f => f && ID_RE.test(f.id) && ['friend', 'out', 'in'].includes(f.state)) : []; } catch (e) { friends = []; }
+  try { const a = JSON.parse(localStorage.getItem(FR_KEY) || '[]'); friends = Array.isArray(a) ? a.filter(f => f && FID_RE.test(f.id) && ['friend', 'out', 'in'].includes(f.state)) : []; } catch (e) { friends = []; }
+  try { const g = JSON.parse(localStorage.getItem(FRGONE_KEY) || '{}'); frGone = g && typeof g === 'object' ? g : {}; } catch (e) { frGone = {}; }
 }
-function saveFriends() { try { localStorage.setItem(FR_KEY, JSON.stringify(friends)); } catch (e) {} }
+const FRGONE_KEY = 'minecraftz_friends_gone_v1';
+let frGone = {};              // id -> time you removed them (so a removal also reaches your other devices)
+function saveFriends() {
+  const now = Date.now();
+  for (const f of friends) if (!f.at) f.at = now;
+  try { localStorage.setItem(FR_KEY, JSON.stringify(friends)); localStorage.setItem(FRGONE_KEY, JSON.stringify(frGone)); } catch (e) {}
+  try { acctPushSoon(); } catch (e) {}
+}
+// friends travel in the account's data list (entries marked friendLib); the newest change for each person wins
+function friendsMerge(list) {
+  let changed = false;
+  for (const w of list) {
+    if (!w || typeof w !== 'object' || w.friendLib !== true || typeof w.id !== 'string' || !FID_RE.test(w.id)) continue;
+    const at = Number(w.at) || 0, mine = findFriend(w.id), mineAt = mine ? (mine.at || 0) : 0, goneAt = frGone[w.id] || 0;
+    if (w.deleted === true) {
+      if (at > goneAt) { frGone[w.id] = at; changed = true; }
+      if (mine && at >= mineAt) { friends = friends.filter(x => x !== mine); frStatus.delete(w.id); changed = true; }
+    } else if (['friend', 'out', 'in'].includes(w.state) && at > goneAt && w.id !== myFid()) {
+      if (!mine) { friends.push({ id: w.id, name: cleanName(w.name || w.id), state: w.state, at }); changed = true; }
+      else if (at > mineAt && mine.state !== w.state) { mine.state = w.state; mine.name = cleanName(w.name || mine.name); mine.at = at; changed = true; }
+    }
+  }
+  if (changed) { try { localStorage.setItem(FR_KEY, JSON.stringify(friends)); localStorage.setItem(FRGONE_KEY, JSON.stringify(frGone)); } catch (e) {} frRender(); updateFriendsBadge(); frRefresh(); }
+}
+function friendsForSync() {
+  const out = friends.slice(0, 100).map(f => ({ friendLib: true, id: f.id, name: f.name, state: f.state, at: f.at || 1 }));
+  for (const id of Object.keys(frGone).slice(-40)) if (!findFriend(id)) out.push({ friendLib: true, id, deleted: true, at: frGone[id] });
+  return out;
+}
 const findFriend = (id) => friends.find(f => f.id === id);
 const cleanName = (n) => String(n || 'Player').replace(/[\u0000-\u001f]/g, '').slice(0, 16) || 'Player';
 
@@ -5590,7 +5623,7 @@ function presStart() {
   const gen = ++presGen;
   presState = 'connecting';
   let peer;
-  try { peer = new Peer(presId(settings.pid), { debug: 0 }); } catch (e) { presState = 'unavailable'; return; }
+  try { peer = new Peer(presId(myFid()), { debug: 0 }); } catch (e) { presState = 'unavailable'; return; }
   presPeer = peer;
   peer.on('open', () => { if (gen !== presGen) return; presState = 'ready'; frRefresh(); updateFriendsBadge(); });
   peer.on('connection', (conn) => { if (gen === presGen) presAccept(conn); });
@@ -5621,20 +5654,20 @@ function myWorldInfo() {
 // Someone else connected to us
 function presAccept(conn) {
   conn.on('data', (m) => {
-    if (!m || typeof m !== 'object' || !ID_RE.test(String(m.from || ''))) return;
+    if (!m || typeof m !== 'object' || !FID_RE.test(String(m.from || ''))) return;
     const from = m.from, name = cleanName(m.name), f = findFriend(from);
     if (m.t === 'req') {
-      if (f && f.state === 'friend') { conn.send({ t: 'accept', from: settings.pid, name: myName() }); }
-      else if (f && f.state === 'out') { f.state = 'friend'; f.name = name; saveFriends(); conn.send({ t: 'accept', from: settings.pid, name: myName() }); mpToast(name + ' is now your friend'); }
-      else if (!f) { if (friends.filter(x => x.state === 'in').length < 50) { friends.push({ id: from, name, state: 'in' }); saveFriends(); mpToast('Friend request from ' + name); } }
+      if (f && f.state === 'friend') { conn.send({ t: 'accept', from: myFid(), name: myName() }); }
+      else if (f && f.state === 'out') { f.state = 'friend'; f.name = name; f.at = Date.now(); delete frGone[f.id]; saveFriends(); conn.send({ t: 'accept', from: myFid(), name: myName() }); mpToast(name + ' is now your friend'); }
+      else if (!f) { if (friends.filter(x => x.state === 'in').length < 50) { friends.push({ id: from, name, state: 'in', at: Date.now() }); delete frGone[from]; saveFriends(); mpToast('Friend request from ' + name); } }
       frRender(); updateFriendsBadge();
     } else if (m.t === 'accept') {
-      if (f && f.state === 'out') { f.state = 'friend'; f.name = name; saveFriends(); mpToast(name + ' accepted your request'); frRender(); updateFriendsBadge(); frRefresh(); }
+      if (f && f.state === 'out') { f.state = 'friend'; f.name = name; f.at = Date.now(); delete frGone[f.id]; saveFriends(); mpToast(name + ' accepted your request'); frRender(); updateFriendsBadge(); frRefresh(); }
     } else if (m.t === 'decline' || m.t === 'remove') {
-      if (f && (f.state === 'out' || (m.t === 'remove' && f.state === 'friend'))) { friends = friends.filter(x => x !== f); frStatus.delete(from); saveFriends(); frRender(); updateFriendsBadge(); }
+      if (f && (f.state === 'out' || (m.t === 'remove' && f.state === 'friend'))) { friends = friends.filter(x => x !== f); frStatus.delete(from); frGone[from] = Date.now(); saveFriends(); frRender(); updateFriendsBadge(); }
     } else if (m.t === 'who') {
-      if (f && f.state === 'friend') { f.name = name; conn.send({ t: 'status', from: settings.pid, name: myName(), world: myWorldInfo() }); }
-      else conn.send({ t: 'nofriend', from: settings.pid });
+      if (f && f.state === 'friend') { f.name = name; conn.send({ t: 'status', from: myFid(), name: myName(), world: myWorldInfo() }); }
+      else conn.send({ t: 'nofriend', from: myFid() });
     }
     setTimeout(() => { try { conn.close(); } catch (e) {} }, 500);
   });
@@ -5648,7 +5681,7 @@ function frTalk(id, msg, onReply) {
   const finish = (r) => { if (done) return; done = true; clearTimeout(to); try { conn && conn.close(); } catch (e) {} if (onReply) onReply(r); };
   const to = setTimeout(() => finish(null), 5000);
   try { conn = presPeer.connect(presId(id), { serialization: 'json', reliable: true }); } catch (e) { finish(null); return; }
-  conn.on('open', () => { conn.send(Object.assign({ from: settings.pid, name: myName() }, msg)); if (!onReply) setTimeout(() => finish(null), 800); });
+  conn.on('open', () => { conn.send(Object.assign({ from: myFid(), name: myName() }, msg)); if (!onReply) setTimeout(() => finish(null), 800); });
   conn.on('data', (r) => finish(r));
   conn.on('error', () => finish(null));
   conn.on('close', () => finish(null));
@@ -5660,40 +5693,40 @@ function frRefresh() {
     if (f.state === 'friend') {
       frTalk(f.id, { t: 'who' }, (r) => {
         if (r && r.t === 'status') { f.name = cleanName(r.name); frStatus.set(f.id, { online: true, world: r.world && r.world.seedText && (ID_RE.test(String(r.world.rid || '')) || parseCloudCode(r.world.code)) ? { code: parseCloudCode(r.world.code) ? String(r.world.code).slice(0, 600) : '', rid: String(r.world.rid || ''), seedText: String(r.world.seedText).slice(0, 40), name: String(r.world.name || '').slice(0, 32), mode: r.world.mode === 'survival' ? 'survival' : 'creative', players: r.world.players | 0 } : null, at: Date.now() }); }
-        else if (r && r.t === 'nofriend') { friends = friends.filter(x => x !== f); frStatus.delete(f.id); saveFriends(); }
+        else if (r && r.t === 'nofriend') { friends = friends.filter(x => x !== f); frStatus.delete(f.id); frGone[f.id] = Date.now(); saveFriends(); }
         else frStatus.set(f.id, { online: false, world: null, at: Date.now() });
         frRender(); updateFriendsBadge();
       });
     } else if (f.state === 'out') {
       frTalk(f.id, { t: 'req' }, (r) => {
-        if (r && r.t === 'accept') { f.state = 'friend'; f.name = cleanName(r.name); saveFriends(); frRender(); updateFriendsBadge(); }
+        if (r && r.t === 'accept') { f.state = 'friend'; f.name = cleanName(r.name); f.at = Date.now(); saveFriends(); frRender(); updateFriendsBadge(); }
       });
     }
   }
 }
 
 function frAdd(rawId) {
-  const id = String(rawId || '').trim().toUpperCase().replace(/\s+/g, '');
-  const norm = id.length === 8 && !id.includes('-') ? id.slice(0, 4) + '-' + id.slice(4) : id;
-  if (!ID_RE.test(norm)) { mpToast('That is not a player ID (it looks like ABCD-1234)'); return; }
-  if (norm === settings.pid) { mpToast("That's your own ID"); return; }
+  const norm = fidNorm(rawId);
+  if (!norm) { mpToast('That is not a username or player ID (a username is 3 to 16 letters, numbers or underscores)'); return; }
+  if (norm === myFid() || norm === settings.pid) { mpToast("That's you"); return; }
   const f = findFriend(norm);
   if (f && f.state === 'friend') { mpToast('Already friends'); return; }
   if (f && f.state === 'out') { mpToast('Request already sent'); return; }
   if (f && f.state === 'in') { frAccept(f); return; }
-  friends.push({ id: norm, name: norm, state: 'out' });
+  friends.push({ id: norm, name: norm, state: 'out', at: Date.now() });
+  delete frGone[norm];
   saveFriends();
   mpToast('Request sent. They need to be online to receive it; it is re-sent while you are.');
   frRefresh();
   frRender();
 }
 function frAccept(f) {
-  f.state = 'friend'; saveFriends();
+  f.state = 'friend'; f.at = Date.now(); delete frGone[f.id]; saveFriends();
   frTalk(f.id, { t: 'accept' });
   frRender(); updateFriendsBadge(); setTimeout(frRefresh, 1000);
 }
 function frDrop(f, msg) {
-  friends = friends.filter(x => x !== f); frStatus.delete(f.id); saveFriends();
+  friends = friends.filter(x => x !== f); frStatus.delete(f.id); frGone[f.id] = Date.now(); saveFriends();
   frTalk(f.id, { t: msg });
   frRender(); updateFriendsBadge();
 }
@@ -5788,8 +5821,8 @@ function updateFriendsBadge() {
 
 function frRender() {
   if (screen !== 'friends') return;
-  $('frMyId').textContent = settings.pid;
-  const msg = { off: 'Multiplayer is turned off in Settings, so friends are unavailable.', connecting: 'Connecting...', ready: '', unavailable: 'Could not reach the multiplayer service. Retrying...', 'open-elsewhere': 'This player ID is already open in another tab or window.' }[presState] || '';
+  $('frMyId').textContent = myFid(); $('frMyLabel').textContent = (myFid() === settings.pid ? 'Your ID: ' : 'Your username: ');
+  const msg = { off: 'Multiplayer is turned off in Settings, so friends are unavailable.', connecting: 'Connecting...', ready: '', unavailable: 'Could not reach the multiplayer service. Retrying...', 'open-elsewhere': 'This account is already open in another tab or window.' }[presState] || '';
   $('frState').textContent = msg;
   const list = $('frList');
   list.textContent = '';
@@ -5805,7 +5838,7 @@ function frRender() {
   const ins = friends.filter(f => f.state === 'in');
   if (ins.length) { head('Requests for you'); ins.forEach(f => row(f, f.id, [mkBtn('Accept', () => frAccept(f), 'primary'), mkBtn('Decline', () => frDrop(f, 'decline'))])); }
   const fs = friends.filter(f => f.state === 'friend');
-  head(fs.length ? 'Friends' : 'No friends yet. Share your ID or add theirs above.');
+  head(fs.length ? 'Friends' : 'No friends yet. Share your username or add theirs above.' + (myFid() === settings.pid ? ' Sign in (Account) to use your username and keep friends on all your devices.' : ''));
   fs.forEach(f => {
     const st = frStatus.get(f.id);
     let sub = 'Checking...', btns = [];
@@ -5827,7 +5860,7 @@ $('pauseFriends').onclick = (e) => { e.stopPropagation(); openFriends(); };
 $('frBack').onclick = () => closeScreen();
 $('frAddBtn').onclick = () => { frAdd($('frAddId').value); $('frAddId').value = ''; };
 $('frAddId').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') $('frAddBtn').click(); });
-$('frCopy').onclick = () => { try { navigator.clipboard.writeText(settings.pid); mpToast('ID copied'); } catch (e) {} };
+$('frCopy').onclick = () => { try { navigator.clipboard.writeText(myFid()); mpToast('Copied'); } catch (e) {} };
 
 // ---------- Signs ----------
 const SIGN_LINES = 4, SIGN_W = 15;
@@ -8398,6 +8431,7 @@ function acctMerge(remote) {
     myMods.push(v.mod); modChanged = true;
   }
   if (modChanged) { try { localStorage.setItem(MYMODS_KEY, JSON.stringify(myMods)); localStorage.setItem(DELMODS_KEY, JSON.stringify([...deletedMods].slice(-8))); } catch (e) {} if (screen === 'mods') modsPageRender(); }
+  try { friendsMerge(list); } catch (e) {}
   const had = worlds.length;
   worlds = worlds.filter((x) => !(x.cloud && x.cid && deletedCids.has(x.cid)));
   const removed = had - worlds.length;
@@ -8418,7 +8452,7 @@ function acctPushSoon() {
 }
 async function acctPush() {
   if (!acct) return;
-  try { await acctCall('/api/account/data?u=' + encodeURIComponent(acct.u), 'POST', { worlds: worlds.filter(w => w.cloud && w.cid && !w.brawl).slice(0, 60).concat([...deletedCids].slice(-20).map((cid) => ({ cid, deleted: true })), myMods.map((mod) => ({ modLib: true, mod })), [...deletedMods].slice(-8).map((mid) => ({ modLib: true, deleted: true, mid }))) }, true); } catch (e) { if (e.status === 401) { acct = null; try { localStorage.removeItem(ACCT_KEY); } catch (x) {} acctShow(); } }
+  try { await acctCall('/api/account/data?u=' + encodeURIComponent(acct.u), 'POST', { worlds: worlds.filter(w => w.cloud && w.cid && !w.brawl).slice(0, 60).concat([...deletedCids].slice(-20).map((cid) => ({ cid, deleted: true })), myMods.map((mod) => ({ modLib: true, mod })), friendsForSync(), [...deletedMods].slice(-8).map((mid) => ({ modLib: true, deleted: true, mid }))) }, true); } catch (e) { if (e.status === 401) { acct = null; try { localStorage.removeItem(ACCT_KEY); } catch (x) {} acctShow(); } }
 }
 async function acctPull() {
   if (!acct) return 0;
@@ -8437,6 +8471,7 @@ async function acctSubmit(mode) {
     try { localStorage.setItem(ACCT_KEY, JSON.stringify(acct)); } catch (e) {}
     settings.name = d.username.slice(0, 16); $('sName').value = settings.name; $('mmName').value = settings.name; saveSettings();
     const added = acctMerge(d.worlds);
+    try { presStart(); } catch (e) {}
     $('acPass').value = ''; delete st.dataset.err;
     await acctPush();
     acctShow();
@@ -8448,7 +8483,7 @@ $('acLogin').onclick = () => acctSubmit('login');
 $('acCreate').onclick = () => acctSubmit('register');
 $('acBack').onclick = () => closeScreen();
 $('acSync').onclick = async () => { $('acStatus').textContent = 'Syncing...'; try { const n = await acctPull(); await acctPush(); $('acStatus').textContent = 'Synced.' + (n ? ' Added ' + n + ' world(s).' : ''); } catch (e) { $('acStatus').textContent = e.message || 'Could not sync.'; } };
-$('acOut').onclick = async () => { try { await acctCall('/api/account/logout?u=' + encodeURIComponent(acct.u), 'POST', {}, true); } catch (e) {} acct = null; try { localStorage.removeItem(ACCT_KEY); } catch (e) {} delete $('acStatus').dataset.err; acctShow(); $('acStatus').textContent = 'Logged out. Your worlds stay on this device.'; };
+$('acOut').onclick = async () => { try { await acctCall('/api/account/logout?u=' + encodeURIComponent(acct.u), 'POST', {}, true); } catch (e) {} acct = null; try { localStorage.removeItem(ACCT_KEY); } catch (e) {} try { presStart(); } catch (e) {} delete $('acStatus').dataset.err; acctShow(); $('acStatus').textContent = 'Logged out. Your worlds stay on this device.'; };
 $('acRename').onclick = async () => {
   const nu = $('acNew').value.trim(), p = $('acNewPass').value, st = $('acStatus');
   if (!/^[A-Za-z0-9_]{3,16}$/.test(nu)) { st.textContent = 'Usernames are 3 to 16 letters, numbers or underscores.'; return; }
@@ -8460,6 +8495,7 @@ $('acRename').onclick = async () => {
     try { localStorage.setItem(ACCT_KEY, JSON.stringify(acct)); } catch (e) {}
     settings.name = acct.u.slice(0, 16); $('sName').value = settings.name; $('mmName').value = settings.name; saveSettings();
     $('acNew').value = ''; $('acNewPass').value = '';
+    try { presStart(); } catch (e) {}
     acctShow();
     await acctPush();
     st.textContent = 'Your username is now ' + acct.u + '.';

@@ -6,6 +6,11 @@ Features: terrain, caves, water and lava, redstone (dust, pressure plates, butto
 
 ## Changelog
 
+### v5.29.0
+- Friends now use your account username instead of the ABCD-1234 player ID. When you are signed in, your username is your friend ID: share it, and add friends by typing theirs. (Signed-out players still have the old ID.)
+- Your friends list is saved to your account and synced between devices, including requests and removals, so you don't have to re-friend on each device.
+- Note: changing your username changes your friend ID, so friends will need to add your new name.
+
 ### v5.28.1
 - The first-person arm now runs off the bottom of the screen, so you never see where it ends (the sleeve was cut off in mid-air before, which made the hand look like a floating block).
 
