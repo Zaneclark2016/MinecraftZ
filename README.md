@@ -6,6 +6,10 @@ Features: terrain, caves, water and lava, redstone (dust, pressure plates, butto
 
 ## Changelog
 
+### v5.27.0
+- Lighting overhaul. Areas under a roof, overhang or cave mouth now fade smoothly from daylight at the opening to dark deeper in, instead of an abrupt pitch-black edge.
+- Lava, flowing lava and nether portals now give off light, so lava pools and portals light up the area around them.
+
 ### v5.26.5
 - The first-person arm (shown when your hand is empty) is shorter: a shorter hand and a short sleeve instead of a long forearm.
 

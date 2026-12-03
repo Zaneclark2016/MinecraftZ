@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.26.5</title>
+<title>MinecraftZ v5.27.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -2110,8 +2110,10 @@ void main() {
   vec4 t = texture(uTex, vUV);
   if (t.a < 0.5) discard;
   float under = step(1.5, vBlock);
-  float bl = vBlock - 2.0 * under;
-  float day = mix(uBright, min(uBright, 0.2), under);
+  float u = vBlock - 2.0 * under;
+  float qs = floor(u * 0.5 + 0.03);          // sky light left under a roof, 0 (deep) .. 7 (right at the edge)
+  float bl = clamp(u - 2.0 * qs, 0.0, 1.0);
+  float day = mix(uBright, mix(min(uBright, 0.2), uBright, qs / 7.0), under);
   float lm = max(day, bl);
   vec3 warm = mix(vec3(1.0), vec3(1.15, 0.92, 0.68), clamp(bl - day, 0.0, 1.0));
   vec3 col = t.rgb * vLight * lm * warm;
@@ -2791,6 +2793,7 @@ function getChunk(cx, cz, create = true) {
     ch = { cx, cz, data, vao: null, vbo: null, count: 0, dirty: true, hasVillage: villageChunkKeys.has(key) };
     chunks.set(key, ch);
     buildQueue.push(ch);
+    if (chunkEmitters(ch).length) markLightArea(cx * CHUNK_SIZE + 8, cz * CHUNK_SIZE + 8);   // lava next door lights the chunks already built beside it
   }
   return ch;
 }
@@ -2819,12 +2822,13 @@ function setBlock(wx, wy, wz, id) {
   const cidx = (wy * CHUNK_SIZE + lz) * CHUNK_SIZE + lx;
   const oldId = ch.data[cidx];
   ch.data[cidx] = id;
+  ch.em = undefined;
   const tkey = wx + ',' + wy + ',' + wz;
   if (oldId === 14 && id !== 14) signs.delete(tkey);
   if (isChest(oldId) && !isChest(id) && chests.has(tkey)) { chests.delete(tkey); if (!cloudApplying && isCloud()) cloudQueueChest(tkey, null); }
   if (oldId === 11 || oldId === 187) torches.delete(tkey);
   if (id === 11 || id === 187) torches.set(tkey, [wx, wy, wz]);
-  if (id === 11 || oldId === 11 || id === 187 || oldId === 187) markLightArea(wx, wz);
+  if (id === 11 || oldId === 11 || id === 187 || oldId === 187 || id === 100 || oldId === 100 || id === 113 || oldId === 113) markLightArea(wx, wz);
   else if (torches.size) {
     for (const t of torches.values()) {
       if (Math.abs(t[0] - wx) <= LR && Math.abs(t[2] - wz) <= LR) markLightArea(t[0], t[2]);
@@ -3055,10 +3059,35 @@ function pushRail(verts, x, y, z, info, lb) {
 const LR = 12;
 const DIRS6 = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 
+// Light given off by a block that is not a torch: lava (source brightest), nether portals
+const emitLevel = (id) => id === 100 ? LR : (id >= 101 && id <= 104) ? LR - 3 : id === 113 ? LR - 2 : 0;
+function chunkEmitters(ch) {
+  if (ch.em === undefined) {
+    const out = [], d = ch.data;
+    for (let i = 0; i < d.length; i++) {
+      const id = d[i];
+      if ((id >= 100 && id <= 104) || id === 113) {
+        const x = i % CHUNK_SIZE, z = Math.floor(i / CHUNK_SIZE) % CHUNK_SIZE, y = Math.floor(i / (CHUNK_SIZE * CHUNK_SIZE));
+        out.push([ch.cx * CHUNK_SIZE + x, y, ch.cz * CHUNK_SIZE + z, emitLevel(id)]);
+      }
+    }
+    ch.em = out;
+  }
+  return ch.em;
+}
+
 function computeLight(baseX, baseZ) {
   const list = [];
   for (const t of torches.values()) {
-    if (t[0] >= baseX - LR && t[0] < baseX + CHUNK_SIZE + LR && t[2] >= baseZ - LR && t[2] < baseZ + CHUNK_SIZE + LR) list.push(t);
+    if (t[0] >= baseX - LR && t[0] < baseX + CHUNK_SIZE + LR && t[2] >= baseZ - LR && t[2] < baseZ + CHUNK_SIZE + LR) list.push([t[0], t[1], t[2], LR]);
+  }
+  const ccx = Math.floor(baseX / CHUNK_SIZE), ccz = Math.floor(baseZ / CHUNK_SIZE);
+  for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+    const nc = chunks.get(chunkKey(ccx + dx, ccz + dz));
+    if (!nc) continue;
+    for (const e of chunkEmitters(nc)) {
+      if (e[0] >= baseX - LR && e[0] < baseX + CHUNK_SIZE + LR && e[2] >= baseZ - LR && e[2] < baseZ + CHUNK_SIZE + LR) list.push(e);
+    }
   }
   if (!list.length) return null;
   const W = CHUNK_SIZE + 2 * LR;
@@ -3067,7 +3096,8 @@ function computeLight(baseX, baseZ) {
   const queue = [];
   for (const t of list) {
     if (t[1] < 0 || t[1] >= CHUNK_HEIGHT) continue;
-    light[gi(t[0], t[1], t[2])] = LR;
+    if (light[gi(t[0], t[1], t[2])] >= t[3]) continue;
+    light[gi(t[0], t[1], t[2])] = t[3];
     queue.push(t[0], t[1], t[2]);
   }
   let head = 0;
@@ -3109,23 +3139,57 @@ function buildChunkMesh(ch) {
     return L.light[(wy * L.W + gz) * L.W + gx] / LR;
   };
 
-  // Height of the highest roof-like block in each column (leaves let light through), so cells below it are "underground"
-  const TW = CHUNK_SIZE + 2;
+  // Height of the highest roof-like block in each column (leaves let light through), so cells below it are "underground".
+  // Sky light also spreads sideways from open columns, fading over SKM blocks, so overhangs and cave mouths shade gradually.
+  const SKM = 7;
+  const TW = CHUNK_SIZE + 2 * SKM;
   const tops = new Int16Array(TW * TW);
   for (let tz = 0; tz < TW; tz++) {
     for (let tx = 0; tx < TW; tx++) {
       let top = -1;
       for (let ty = CHUNK_HEIGHT - 1; ty >= 0; ty--) {
-        const b = getBlock(baseX + tx - 1, ty, baseZ + tz - 1);
+        const b = getBlock(baseX + tx - SKM, ty, baseZ + tz - SKM);
         if (b !== 0 && b !== 10 && !BLOCK_MAP[b].transparent) { top = ty; break; }
       }
       tops[tz * TW + tx] = top;
     }
   }
+  const skyQ = [];
+  let sky = null;
+  const SI = (tx, y, tz) => (y * TW + tz) * TW + tx;
+  const clearAt = (tx, y, tz) => { const b = getBlock(baseX + tx - SKM, y, baseZ + tz - SKM); return b === 0 || BLOCK_MAP[b].transparent; };
+  for (let tz = 1; tz < TW - 1; tz++) {
+    for (let tx = 1; tx < TW - 1; tx++) {
+      const tc = tops[tz * TW + tx];
+      for (const d of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const tn = tops[(tz + d[1]) * TW + tx + d[0]];
+        if (tn >= tc) continue;
+        for (let y = tn + 1; y < tc; y++) {
+          if (y < 0 || !clearAt(tx, y, tz)) continue;
+          if (!sky) sky = new Uint8Array(TW * CHUNK_HEIGHT * TW);
+          if (sky[SI(tx, y, tz)] < SKM) { sky[SI(tx, y, tz)] = SKM; skyQ.push(tx, y, tz); }
+        }
+      }
+    }
+  }
+  for (let h = 0; sky && h < skyQ.length; ) {
+    const tx = skyQ[h++], y = skyQ[h++], tz = skyQ[h++];
+    const l = sky[SI(tx, y, tz)];
+    if (l <= 1) continue;
+    for (const d of DIRS6) {
+      const nx = tx + d[0], ny = y + d[1], nz = tz + d[2];
+      if (nx < 0 || nz < 0 || nx >= TW || nz >= TW || ny < 0 || ny >= CHUNK_HEIGHT) continue;
+      if (ny >= tops[nz * TW + nx]) continue;          // open sky there: it is already fully lit
+      if (!clearAt(nx, ny, nz) || sky[SI(nx, ny, nz)] >= l - 1) continue;
+      sky[SI(nx, ny, nz)] = l - 1; skyQ.push(nx, ny, nz);
+    }
+  }
   const underAt = (wx, wy, wz) => {
-    const tx = wx - baseX + 1, tz = wz - baseZ + 1;
+    const tx = wx - baseX + SKM, tz = wz - baseZ + SKM;
     if (tx < 0 || tz < 0 || tx >= TW || tz >= TW) return 0;
-    return wy < tops[tz * TW + tx] ? 2 : 0;
+    if (wy >= tops[tz * TW + tx]) return 0;
+    const q = sky && wy >= 0 && wy < CHUNK_HEIGHT ? Math.max(0, sky[SI(tx, wy, tz)] - 1) : 0;   // 0 deep inside .. SKM-1 next to the opening
+    return 2 + 2 * q;
   };
   const lightAt0 = lightAt;
   const lightAtU = (wx, wy, wz) => lightAt0(wx, wy, wz) + underAt(wx, wy, wz);
