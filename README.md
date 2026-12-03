@@ -6,6 +6,9 @@ Features: terrain, caves, water and lava, redstone (dust, pressure plates, butto
 
 ## Changelog
 
+### v5.29.1
+- Every hostile mob (zombies, skeletons, creepers and spiders) now dies at dawn, even when standing in the shade, a cave or under a roof. Before, only zombies burned, and only when they could see the sky.
+
 ### v5.29.0
 - Friends now use your account username instead of the ABCD-1234 player ID. When you are signed in, your username is your friend ID: share it, and add friends by typing theirs. (Signed-out players still have the old ID.)
 - Your friends list is saved to your account and synced between devices, including requests and removals, so you don't have to re-friend on each device.
