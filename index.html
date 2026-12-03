@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.28.0</title>
+<title>MinecraftZ v5.28.1</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -5499,7 +5499,7 @@ function drawHand(dt, view) {   // first person: your arm and the item, drawn on
   if (!id) {   // empty hand: show the arm; holding something: show only the block or tool
     const arm = [];
     pushBox(arm, -0.055, -0.055, -0.22, 0.055, 0.055, 0.0, TILE.P_SKIN, TILE.P_SKIN, TILE.P_SKIN, 0);
-    pushBox(arm, -0.06, -0.06, -0.08, 0.06, 0.06, 0.12, TILE.P_SHIRT, TILE.P_SHIRT, TILE.P_SHIRT, 0);
+    pushBox(arm, -0.06, -0.06, -0.08, 0.06, 0.06, 0.5, TILE.P_SHIRT, TILE.P_SHIRT, TILE.P_SHIRT, 0);
     heldDraw(heldXf(arm, group));
   } else {
     const g = heldGeom(id);

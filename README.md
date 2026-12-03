@@ -6,6 +6,9 @@ Features: terrain, caves, water and lava, redstone (dust, pressure plates, butto
 
 ## Changelog
 
+### v5.28.1
+- The first-person arm now runs off the bottom of the screen, so you never see where it ends (the sleeve was cut off in mid-air before, which made the hand look like a floating block).
+
 ### v5.28.0
 - Day length is now fixed for every world and can no longer be set (the Day Length sliders are gone). One full day is 18 minutes: 8 minutes of day, 1 minute of dusk, 8 minutes of night, 1 minute of dawn.
 
