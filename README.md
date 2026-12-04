@@ -6,6 +6,10 @@ Features: terrain, caves, water and lava, redstone (dust, pressure plates, butto
 
 ## Changelog
 
+### v5.32.1
+- "Who can join" now defaults to Public (listed on the Join page) when you create a world, instead of Private. You can still pick Private or Solo.
+- A cloud world now remembers its PvP setting for people joining it.
+
 ### v5.32.0
 - PvP setting. New worlds have a "PvP (players can hurt each other)" checkbox on Create World (off by default). When it is on in a Survival world, players in multiplayer can hit each other: left-click or hold a click on a player to attack, with damage based on the item in your hand (same as mobs; armor reduces it). The host decides every hit, so hits are range-checked and limited to about 3 per second.
 - The world's owner can also switch PvP on or off at any time in Settings (everyone in the world is told). Other players see the setting but can't change it.
