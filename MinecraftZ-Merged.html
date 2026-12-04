@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.32.3</title>
+<title>MinecraftZ v5.32.4</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -5098,25 +5098,30 @@ function pvpHost(by, target) {
   if (target === MP.myId) pvpReceive(dmg, name, kx, kz);
   else { const c = MP.conns.get(target); if (c) { try { c.send({ t: 'hit', d: dmg, n: name, kx, kz }); } catch (e) {} } }
   // everyone sees the red hit flash on the player who was struck, like a mob
-  pvpFlash(target);
-  for (const [id, c] of MP.conns) { try { c.send({ t: 'phit', id: target }); } catch (e) {} }
+  pvpFlash(target, kx, kz);
+  for (const [id, c] of MP.conns) { try { c.send({ t: 'phit', id: target, kx, kz }); } catch (e) {} }
 }
 let pvpKb = { x: 0, z: 0 };
-function pvpFlash(id) { const q = MP.players.get(id); if (q) q.flash = 0.25; }
+function pvpFlash(id, kx, kz) {
+  const q = MP.players.get(id); if (!q) return;
+  q.flash = 0.25;
+  // the struck player visibly jerks away right away; their real knockback catches up a moment later
+  if (Number.isFinite(kx) && Number.isFinite(kz)) q.ko = { x: kx * 0.8, z: kz * 0.8 };
+}
 function pvpReceive(dmg, name, kx, kz) {
   if (!settings.pvp || !isSurvival() || deadTimer > 0 || !(dmg > 0)) return;
   lastPvp = { name, t: performance.now() };
   damagePlayer(Math.min(20, dmg), false);
   // knocked back and up, the same push a mob gets
   kx = Number.isFinite(kx) ? kx : 0; kz = Number.isFinite(kz) ? kz : 0;
-  pvpKb.x = kx * 6; pvpKb.z = kz * 6; player.vy = 4.5; player.onGround = false;
+  pvpKb.x = kx * 7; pvpKb.z = kz * 7; player.vy = 4.5; player.onGround = false;
 }
 // You swing at another player you are looking at
 let pvpSwingAt = 0;
 function pvpSwing(q) {
   // show the red flash straight away instead of waiting for the host to answer
   const now = performance.now();
-  if (now - pvpSwingAt >= 350) { pvpSwingAt = now; pvpFlash(q.id); }
+  if (now - pvpSwingAt >= 350) { pvpSwingAt = now; const dx = q.x - player.x, dz = q.z - player.z, dd = Math.hypot(dx, dz) || 1; pvpFlash(q.id, dx / dd, dz / dd); }
   if (MP.role === 'host') pvpHost(MP.myId, q.id);
   else if (MP.hostConn) { try { MP.hostConn.send({ t: 'pvp', id: q.id }); } catch (e) {} }
 }
@@ -5313,7 +5318,7 @@ function mpClientMsg(m) {
   } else if (m.t === 'hit') {
     pvpReceive(num(m.d), String(m.n || 'Player').slice(0, 16), num(m.kx), num(m.kz));
   } else if (m.t === 'phit') {
-    if (String(m.id) !== MP.myId) pvpFlash(String(m.id));
+    if (String(m.id) !== MP.myId) pvpFlash(String(m.id), num(m.kx), num(m.kz));
   } else if (m.t === 'chat') {
     chatPost(String(m.n || 'Player').slice(0, 16), String(m.m || '').slice(0, 120));
   } else if (m.t === 'hs') {
@@ -5621,8 +5626,10 @@ function mpDrawPlayers(dt) {
     if (dt > 0) walkAnimStep(p.anim, Math.hypot(p.sx - px0, p.sz - pz0) / dt, dt);
     gl.bindVertexArray(pVao);
     if (p.flash > 0) { p.flash = Math.max(0, p.flash - dt); gl.uniform1f(uFlashLoc, 0.5); }
-    drawPlayerModel(p.sx, p.sy, p.sz, p.syaw + Math.PI, p.anim);
-    drawHeldWorld(p.sx, p.sy, p.sz, p.syaw + Math.PI, p.held | 0, p.anim);
+    let ox = 0, oz = 0;
+    if (p.ko) { const dk = Math.max(0, 1 - dt * 7); p.ko.x *= dk; p.ko.z *= dk; ox = p.ko.x; oz = p.ko.z; if (Math.abs(ox) + Math.abs(oz) < 0.01) p.ko = null; }
+    drawPlayerModel(p.sx + ox, p.sy, p.sz + oz, p.syaw + Math.PI, p.anim);
+    drawHeldWorld(p.sx + ox, p.sy, p.sz + oz, p.syaw + Math.PI, p.held | 0, p.anim);
     gl.uniform1f(uFlashLoc, 0);
   }
   gl.uniform1f(uYawLoc, 0);

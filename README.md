@@ -6,6 +6,9 @@ Features: terrain, caves, water and lava, redstone (dust, pressure plates, butto
 
 ## Changelog
 
+### v5.32.4
+- The player you hit now jerks away from you the instant you land the hit (on your screen and everyone else's), then their real knockback carries them back a little further. The knockback they feel is slightly stronger too.
+
 ### v5.32.3
 - The red hit flash on a player you hit now shows instantly instead of after a short delay (it no longer waits for the host to confirm the hit).
 
