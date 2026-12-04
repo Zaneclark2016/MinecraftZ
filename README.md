@@ -6,6 +6,9 @@ Features: terrain, caves, water and lava, redstone (dust, pressure plates, butto
 
 ## Changelog
 
+### v5.30.8
+- Footstep sound is quieter (about 6 dB lower).
+
 ### v5.30.7
 - Footstep sound replaced with the newest recording supplied (lightly noise-reduced, trimmed to start right at the step, about 0.35 seconds long, no EQ changes).
 
