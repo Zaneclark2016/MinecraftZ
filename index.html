@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.31.1</title>
+<title>MinecraftZ v5.32.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -248,6 +248,7 @@ if ("serviceWorker" in navigator) {
     <div class="row"><span>Who can join</span><select id="cVis"><option value="private" selected>Private (join by code)</option><option value="public">Public (listed on the Join page)</option><option value="solo">Solo (only you)</option></select></div>
     <div class="hint" id="cVisHint">Private and Public worlds are saved on MinecraftZ cloud, so friends can join any time. Public worlds appear in the Join list and anyone can build in them. Solo is saved only on this device.</div>
     <div class="row"><span>Mobs (Survival)</span><input type="checkbox" id="cMobs" checked></div>
+    <div class="row"><span>PvP (players can hurt each other)</span><input type="checkbox" id="cPvp"></div>
     
     <div class="hint" style="margin-top:10px"><b>Mods</b>: add new blocks and items to this world. Everyone who joins gets them too.</div>
     <div id="cModList"></div>
@@ -320,6 +321,7 @@ if ("serviceWorker" in navigator) {
     <div class="row"><span>Difficulty</span><select id="sDiff"><option value="peaceful">Peaceful</option><option value="normal">Normal</option><option value="hard">Hard</option></select></div>
     <div class="hint">Difficulty and mobs are set when the world is created and can't be changed here. Normal: each death lowers your max hearts (4, then 2, then 1), then you die for real and start over. Hard: one death erases everything. In a shared world, a reset only clears your own inventory and health.</div>
     <div class="row" id="rowMobs"><span>Mobs (Survival)</span><input type="checkbox" id="sMobs"></div>
+    <div class="row" id="rowPvp"><span>PvP (players can hurt each other)</span><input type="checkbox" id="sPvp"></div>
     
     <div class="row"><span>Render Distance</span><input type="range" id="sRender" min="2" max="8" step="1"><span class="val" id="vRender"></span></div>
     <div class="row"><span>Resolution (lower = faster)</span><input type="range" id="sScale" min="40" max="100" step="10"><span class="val" id="vScale"></span></div>
@@ -3595,6 +3597,7 @@ function syncSettingsUI() {
   $('sModeText').textContent = inGame ? modeLabel(settings.mode, brawlWorld) : 'Set when you create a world';
   $('sDiff').value = settings.difficulty; $('sDiff').disabled = true;
   $('sMobs').checked = settings.mobs;     $('sMobs').disabled = true;
+  $('sPvp').checked = !!settings.pvp;     $('sPvp').disabled = !inGame || MP.role === 'client' || settings.mode !== 'survival';
   $('sRender').value = settings.renderDist; $('vRender').textContent = settings.renderDist;
   $('sScale').value = settings.scale || 100; $('vScale').textContent = (settings.scale || 100) + '%';
   $('sFov').value = settings.fov;      $('vFov').textContent = settings.fov + '°';
@@ -4359,6 +4362,7 @@ function startWorld(entry, pre) {
   settings.mode = entry.mode;
   settings.difficulty = entry.difficulty || 'normal';
   settings.mobs = entry.mobs !== false;
+  settings.pvp = entry.pvp === true;
   cavesOn = entry.caves === true;
   brawlWorld = entry.brawl === true;
   hsVar = 0; hsRandom = entry.mode === 'hideandseek' && (entry.hsMap | 0) === 4;
@@ -4431,7 +4435,7 @@ async function createAndPlay() {
   const name = ($('cName').value.trim() || 'New World').slice(0, 32);
   const ps = parseSeed($('cSeed').value);
   const isB = $('cMode').value === 'brawl';
-  const entry = { id: newId(), name, seed: ps.seed, seedText: ps.text, mode: isB ? 'survival' : $('cMode').value, difficulty: isB ? 'normal' : $('cDiff').value, mobs: isB ? true : $('cMobs').checked, caves: isB ? false : $('cCaves').checked, dayLen: DAY_MIN, rid: newRid(), created: Date.now(), played: Date.now() };
+  const entry = { id: newId(), name, seed: ps.seed, seedText: ps.text, mode: isB ? 'survival' : $('cMode').value, difficulty: isB ? 'normal' : $('cDiff').value, mobs: isB ? true : $('cMobs').checked, pvp: isB ? false : $('cPvp').checked, caves: isB ? false : $('cCaves').checked, dayLen: DAY_MIN, rid: newRid(), created: Date.now(), played: Date.now() };
   if (isB) { entry.brawl = true; entry.best = 0; }
   else { const chosen = createMods.filter((q) => q.on).map((q) => q.mod); if (chosen.length) { const tb = modsBuildTable(chosen, null); entry.mods = chosen.filter((q) => !tb.bad.has(q.id)); entry.modIds = tb.ids; } }
   entry.hsMap = entry.mode === 'hideandseek' ? (+$('cHsMap').value | 0) : 0;
@@ -5018,7 +5022,7 @@ function mpHostMsg(conn, m) {
     MP.conns.set(conn.peer, conn);
     MP.players.set(conn.peer, { id: conn.peer, name, x: player.x, y: player.y, z: player.z, yaw: 0, pitch: 0, dim: netherMode ? 1 : 0 });
     conn.send({ t: 'welcome', seed: worldSeed, seedText: currentWorld ? currentWorld.seedText : String(worldSeed),
-               mode: settings.mode, difficulty: settings.difficulty, mobs: settings.mobs, caves: cavesOn, hs: hsMap, hv: hsVar, wt: worldTime, day: dayCount, dl: settings.dayLen, mods: modState.mods, modIds: modState.ids,
+               mode: settings.mode, difficulty: settings.difficulty, mobs: settings.mobs, pvp: !!settings.pvp, caves: cavesOn, hs: hsMap, hv: hsVar, wt: worldTime, day: dayCount, dl: settings.dayLen, mods: modState.mods, modIds: modState.ids,
                host: { name: myName(), x: player.x, y: player.y, z: player.z, dim: netherMode ? 1 : 0 }, netherMode: !!netherMode });
     if (!isCloud()) {
       for (const [k, mm] of overworldEdits) {
@@ -5063,12 +5067,45 @@ function mpHostMsg(conn, m) {
     for (const [id, c] of MP.conns) if (id !== conn.peer) { try { c.send(out); } catch (e) {} }
   } else if (m.t === 'hstag') {
     hsHostTag(conn.peer, String(m.id || ''));
+  } else if (m.t === 'pvp') {
+    pvpHost(conn.peer, String(m.id || ''));
   } else if (m.t === 'block') {
     if (!MP.conns.has(conn.peer)) return;
     mpApplyBlock(m);
     const out = { t: 'block', x: m.x | 0, y: m.y | 0, z: m.z | 0, id: m.id | 0, d: m.d === 1 ? 1 : 0 };
     for (const [id, c] of MP.conns) if (id !== conn.peer) { try { c.send(out); } catch (e) {} }
   }
+}
+
+// ----- PvP: the host decides every hit -----
+const pvpLast = new Map();           // attacker id -> time of their last accepted hit
+let lastPvp = { name: '', t: 0 };
+const pvpOn = () => !!settings.pvp && settings.mode === 'survival' && isSurvival() && inGame && (MP.role === 'host' || MP.role === 'client');
+function pvpHost(by, target) {
+  if (MP.role !== 'host' || !settings.pvp || settings.mode !== 'survival') return;
+  const now = performance.now();
+  if (now - (pvpLast.get(by) || 0) < 350) return;
+  const pos = (id) => id === MP.myId ? player : MP.players.get(id);
+  const a = pos(by), b = pos(target);
+  if (!a || !b || by === target) return;
+  if (((a.dim | 0) === 1) !== ((b.dim | 0) === 1) && by !== MP.myId && target !== MP.myId) return;
+  if (Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) > 7) return;
+  pvpLast.set(by, now);
+  const held = by === MP.myId ? heldId() : ((a.held | 0) || 0);
+  const dmg = ((ITEM_DEFS[held] && ITEM_DEFS[held].damage) || 2);
+  const name = by === MP.myId ? myName() : (a.name || 'Player');
+  if (target === MP.myId) pvpReceive(dmg, name);
+  else { const c = MP.conns.get(target); if (c) { try { c.send({ t: 'hit', d: dmg, n: name }); } catch (e) {} } }
+}
+function pvpReceive(dmg, name) {
+  if (!settings.pvp || !isSurvival() || deadTimer > 0 || !(dmg > 0)) return;
+  lastPvp = { name, t: performance.now() };
+  damagePlayer(Math.min(20, dmg), false);
+}
+// You swing at another player you are looking at
+function pvpSwing(q) {
+  if (MP.role === 'host') pvpHost(MP.myId, q.id);
+  else if (MP.hostConn) { try { MP.hostConn.send({ t: 'pvp', id: q.id }); } catch (e) {} }
 }
 
 // ----- Hide & Seek rounds (host runs the clock, clients follow) -----
@@ -5258,6 +5295,10 @@ function mpClientMsg(m) {
     mpApplySign(m);
   } else if (m.t === 'ttt') {
     tttApplyRemote(String(m.k), m.s);
+  } else if (m.t === 'pvp') {
+    settings.pvp = m.on === true; mpToast(settings.pvp ? 'PvP is now on' : 'PvP is now off');
+  } else if (m.t === 'hit') {
+    pvpReceive(num(m.d), String(m.n || 'Player').slice(0, 16));
   } else if (m.t === 'chat') {
     chatPost(String(m.n || 'Player').slice(0, 16), String(m.m || '').slice(0, 120));
   } else if (m.t === 'hs') {
@@ -5301,6 +5342,7 @@ function mpFinishJoin() {
   settings.mode = ['survival','hideandseek'].includes(wl.mode) ? wl.mode : 'creative';
   settings.difficulty = ['peaceful', 'normal', 'hard'].includes(wl.difficulty) ? wl.difficulty : 'normal';
   settings.mobs = wl.mobs !== false;
+  settings.pvp = wl.pvp === true;
   cavesOn = wl.caves === true;
   if (!isCloud()) modsApply(wl.mods, wl.modIds);
   hsVar = Number.isFinite(wl.hv) ? wl.hv | 0 : 0; hsRandom = false;
@@ -6170,6 +6212,14 @@ function toggleNoclip() {
 $('sWeather').checked = settings.weather !== false;
 $('sWeather').onchange = (e) => { settings.weather = e.target.checked; saveSettings(); };
 $('sSound').onchange = (e) => { settings.sound = e.target.checked; saveSettings(); };
+// PvP can be switched on or off by whoever owns the world; everyone in it is told
+$('sPvp').onchange = (e) => {
+  if (!inGame || MP.role === 'client') { e.target.checked = !!settings.pvp; return; }
+  settings.pvp = e.target.checked;
+  if (currentWorld) { currentWorld.pvp = settings.pvp; try { saveWorld(); } catch (er) {} }
+  for (const c of MP.conns.values()) { try { c.send({ t: 'pvp', on: settings.pvp }); } catch (er) {} }
+  mpToast(settings.pvp ? 'PvP is on' : 'PvP is off');
+};
 $('sTouch').value = settings.touch;
 $('sTouch').onchange = (e) => { settings.touch = e.target.value; saveSettings(); updateTouchMode(); };
 updateTouchMode();
@@ -6386,7 +6436,7 @@ function raycastTarget(rayOverride = null) {
   const eyeZ = rayOverride ? rayOverride.oz : player.z;
   const dir = rayOverride ? rayOverride.dir : getLookDir();
 
-  let hitCart = null, hitMob = null;
+  let hitCart = null, hitMob = null, hitPlayer = null;
   let bestEntDist = 5.5;
 
   for (const cart of minecarts) {
@@ -6397,7 +6447,14 @@ function raycastTarget(rayOverride = null) {
   for (const m of mobs) {
     const sc = m.sc || 1;
     const rw = m.hw ? m.hw + 0.1 : 0.4 * sc, rh = m.hh ? m.hh + 0.1 : 1.85 * sc;    const t = rayAABB(eyeX, eyeY, eyeZ, dir, m.x - rw, m.y, m.z - rw, m.x + rw, m.y + rh, m.z + rw, bestEntDist);
-    if (t >= 0 && t < bestEntDist) { bestEntDist = t; hitMob = m; hitCart = null; }
+    if (t >= 0 && t < bestEntDist) { bestEntDist = t; hitMob = m; hitCart = null; hitPlayer = null; }
+  }
+  if (pvpOn() && !ridingCart) {
+    for (const q of MP.players.values()) {
+      if ((q.dim === 1) !== !!netherMode || !Number.isFinite(q.x)) continue;
+      const t = rayAABB(eyeX, eyeY, eyeZ, dir, q.x - 0.35, q.y, q.z - 0.35, q.x + 0.35, q.y + 1.8, q.z + 0.35, Math.min(bestEntDist, 4.5));
+      if (t >= 0 && t < bestEntDist && t < 4.5) { bestEntDist = t; hitPlayer = q; hitMob = null; hitCart = null; }
+    }
   }
 
   let hitBlock = null;
@@ -6419,6 +6476,7 @@ function raycastTarget(rayOverride = null) {
     prevX = bx; prevY = by; prevZ = bz;
   }
 
+  if (hitPlayer && (!hitBlock || bestEntDist <= hitBlock.dist + 0.15)) return { type: 'player', player: hitPlayer };
   if (hitMob && (!hitBlock || bestEntDist <= hitBlock.dist + 0.15)) return { type: 'mob', mob: hitMob };
   if (hitCart && (!hitBlock || bestEntDist <= hitBlock.dist + 0.15)) return { type: 'cart', cart: hitCart };
   if (hitBlock) return { type: 'block', ...hitBlock };
@@ -6821,6 +6879,7 @@ function handleBreak(targetOverride) {
   if (!target) return;
   if (target.type === 'cart') { removeCart(target.cart); return; }
   if (target.type === 'mob') { attackMob(target.mob); return; }
+  if (target.type === 'player') { pvpSwing(target.player); return; }
   breakBlock(target.bx, target.by, target.bz);
 }
 
@@ -6838,6 +6897,11 @@ function updateMining(dt) {
   if (t.type === 'mob') {
     resetMining();
     if (attackCd <= 0) { attackMob(t.mob); attackCd = 0.45; }
+    return;
+  }
+  if (t.type === 'player') {
+    resetMining();
+    if (attackCd <= 0) { pvpSwing(t.player); attackCd = 0.45; if (!handState.swing) handState.swing = 0.0001; }
     return;
   }
   const key = t.type === 'cart' ? t.cart : `${t.bx},${t.by},${t.bz}`;
@@ -7061,6 +7125,7 @@ function die() {
     }
   }
   document.getElementById('deathTitle').textContent = deathOutcome === 'reset' ? 'You Died For Real' : 'You Died';
+  if (lastPvp.name && performance.now() - lastPvp.t < 6000) msg = 'You were slain by ' + lastPvp.name + '. ' + msg;
   document.getElementById('deathMsg').textContent = msg;
   document.getElementById('death').style.display = 'flex';
   renderHearts();
