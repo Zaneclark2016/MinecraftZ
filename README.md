@@ -6,6 +6,10 @@ Features: terrain, caves, water and lava, redstone (dust, pressure plates, butto
 
 ## Changelog
 
+### v5.32.2
+- PvP hits now behave like hitting a mob: the player you hit is knocked back and up, and everyone sees them flash red.
+- A hit with a bare hand does 1.5 hearts (3 health). Weapons still use their own damage, and other non-weapon items do 1 heart.
+
 ### v5.32.1
 - "Who can join" now defaults to Public (listed on the Join page) when you create a world, instead of Private. You can still pick Private or Solo.
 - A cloud world now remembers its PvP setting for people joining it.
