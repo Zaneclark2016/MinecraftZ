@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.30.9</title>
+<title>MinecraftZ v5.30.10</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -5410,7 +5410,7 @@ function playFootstep() {
     }
     const src = sfxCtx.createBufferSource(), g = sfxCtx.createGain();
     src.buffer = stepBuf; src.playbackRate.value = 0.9 + Math.random() * 0.2;
-    g.gain.value = 0.047 + Math.random() * 0.016;
+    g.gain.value = 0.084 + Math.random() * 0.028;
     src.connect(g); g.connect(sfxCtx.destination); src.start();
   } catch (e) {}
 }
