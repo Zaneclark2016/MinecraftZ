@@ -6,6 +6,9 @@ Features: terrain, caves, water and lava, redstone (dust, pressure plates, butto
 
 ## Changelog
 
+### v5.32.3
+- The red hit flash on a player you hit now shows instantly instead of after a short delay (it no longer waits for the host to confirm the hit).
+
 ### v5.32.2
 - PvP hits now behave like hitting a mob: the player you hit is knocked back and up, and everyone sees them flash red.
 - A hit with a bare hand does 1.5 hearts (3 health). Weapons still use their own damage, and other non-weapon items do 1 heart.
