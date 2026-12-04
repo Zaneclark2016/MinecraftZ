@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.30.8</title>
+<title>MinecraftZ v5.30.9</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -5410,7 +5410,7 @@ function playFootstep() {
     }
     const src = sfxCtx.createBufferSource(), g = sfxCtx.createGain();
     src.buffer = stepBuf; src.playbackRate.value = 0.9 + Math.random() * 0.2;
-    g.gain.value = 0.15 + Math.random() * 0.05;
+    g.gain.value = 0.047 + Math.random() * 0.016;
     src.connect(g); g.connect(sfxCtx.destination); src.start();
   } catch (e) {}
 }
@@ -8402,7 +8402,7 @@ function loop(now) {
   if (!selfAnim.init || dt <= 0 || Math.hypot(player.x - selfAnim.x, player.z - selfAnim.z) > 5) { selfAnim.x = player.x; selfAnim.z = player.z; selfAnim.init = true; }
   if (dt > 0) walkAnimStep(selfAnim, ridingCart ? 0 : Math.hypot(player.x - selfAnim.x, player.z - selfAnim.z) / dt, dt);
   selfAnim.x = player.x; selfAnim.z = player.z;
-  { const st = Math.floor(selfAnim.ph / Math.PI); if (selfAnim.st === undefined || Math.abs(st - selfAnim.st) > 3) selfAnim.st = st; if (st !== selfAnim.st) { selfAnim.st = st; if (selfAnim.amp > 0.35 && player.onGround && !ridingCart && !pFl.w && !pFl.l && !player.noclip && deadTimer <= 0 && inGame && screen === null) playFootstep(); } }
+  { const st = Math.floor(selfAnim.ph / Math.PI); if (selfAnim.st === undefined || Math.abs(st - selfAnim.st) > 3) selfAnim.st = st; if (st !== selfAnim.st) { selfAnim.st = st; if (selfAnim.amp > 0.35 && player.onGround && !ridingCart && !pFl.w && !pFl.l && !player.noclip && deadTimer <= 0 && inGame && screen === null && (getBlock(Math.floor(player.x), Math.floor(player.y - 0.1), Math.floor(player.z)) === 6 || getBlock(Math.floor(player.x), Math.floor(player.y - 0.1), Math.floor(player.z)) === 48)) playFootstep(); } }
   selfAnim.sit = !!ridingCart;
   if (camMode !== 'first' && deadTimer <= 0) {
     gl.bindVertexArray(pVao);

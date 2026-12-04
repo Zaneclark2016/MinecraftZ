@@ -6,6 +6,10 @@ Features: terrain, caves, water and lava, redstone (dust, pressure plates, butto
 
 ## Changelog
 
+### v5.30.9
+- Footsteps now only play when you walk on stone or cobblestone (other blocks are silent for now).
+- Footsteps are 10 dB quieter.
+
 ### v5.30.8
 - Footstep sound is quieter (about 6 dB lower).
 
