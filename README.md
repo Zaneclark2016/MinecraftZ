@@ -6,6 +6,9 @@ Features: terrain, caves, water and lava, redstone (dust, pressure plates, butto
 
 ## Changelog
 
+### v5.33.0
+- The death screen now tells you how you died, every time: slain by a zombie, shot by a skeleton, blown up by a creeper, bitten by a spider or wolf, slain by another player (with their name), tried to swim in lava, burned to death, drowned, hit the ground too hard, pricked by a cactus, struck by lightning, or killed by magic (mod effects). Also shown on the Brawl game over screen.
+
 ### v5.32.4
 - The player you hit now jerks away from you the instant you land the hit (on your screen and everyone else's), then their real knockback carries them back a little further. The knockback they feel is slightly stronger too.
 

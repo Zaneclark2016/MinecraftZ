@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.32.4</title>
+<title>MinecraftZ v5.33.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -1700,7 +1700,7 @@ function modRun(ev, ctx) {
     modBudget--;
     switch (a.t) {
       case 'heal': hp = Math.min(maxHp, hp + a.n); renderHearts(); break;
-      case 'damage': if (isSurvival()) damagePlayer(a.n, true); break;
+      case 'damage': if (isSurvival()) damagePlayer(a.n, true, 'were killed by magic'); break;
       case 'give': if (isSurvival()) { const left = addItem(a.id, a.n); renderHotbar(); if (left > 0) spawnDrop(player.x, player.y + 0.5, player.z, a.id, left); } break;
       case 'consume': for (let i = 0; i < a.n; i++) consumeHeld(); break;
       case 'message': mpToast(a.text); break;
@@ -5111,7 +5111,7 @@ function pvpFlash(id, kx, kz) {
 function pvpReceive(dmg, name, kx, kz) {
   if (!settings.pvp || !isSurvival() || deadTimer > 0 || !(dmg > 0)) return;
   lastPvp = { name, t: performance.now() };
-  damagePlayer(Math.min(20, dmg), false);
+  damagePlayer(Math.min(20, dmg), false, 'were slain by ' + name);
   // knocked back and up, the same push a mob gets
   kx = Number.isFinite(kx) ? kx : 0; kz = Number.isFinite(kz) ? kz : 0;
   pvpKb.x = kx * 7; pvpKb.z = kz * 7; player.vy = 4.5; player.onGround = false;
@@ -7089,8 +7089,20 @@ function touchingCactus() {
   for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) if (getBlock(x, y, z) === 12) return true;
   return false;
 }
-function damagePlayer(amount, ignoreArmor) {
+// What last hurt you, so the death screen can say how you died
+let deathCause = { text: '', t: 0 };
+function mobCause(m) {
+  const k = (m && (m.skin || m.type)) || 'monster';
+  if (k === 'skeleton' || k === 'archer') return 'were shot by a skeleton';
+  if (k === 'creeper' || k === 'bomber') return 'were blown up by a creeper';
+  if (k === 'spider') return 'were bitten by a spider';
+  if (k === 'wolf') return 'were bitten by a wolf';
+  if (k === 'zombie') return 'were slain by a zombie';
+  return 'were slain by a ' + String(k).replace(/_/g, ' ');
+}
+function damagePlayer(amount, ignoreArmor, cause) {
   if (!isSurvival() || deadTimer > 0 || amount <= 0) return;
+  if (cause) deathCause = { text: cause, t: performance.now() };
   let dmg = amount;
   if (!ignoreArmor) { const ap = armorPoints(); dmg = amount * (1 - Math.min(0.92, ap <= 10 ? ap * 0.08 : 0.8 + (ap - 10) * 0.03)); }
   hp = Math.max(0, hp - Math.max(1, Math.round(dmg)));
@@ -7104,6 +7116,8 @@ function damagePlayer(amount, ignoreArmor) {
 let deathOutcome = 'respawn', pendingReset = false;
 function die() {
   deadTimer = 3;
+  const howLine = deathCause.text && performance.now() - deathCause.t < 8000 ? 'You ' + deathCause.text + '. ' : '';
+  deathCause = { text: '', t: 0 };
   if (ridingCart) dismountCart();
   mouseHeld = false;
   resetMining();
@@ -7113,7 +7127,7 @@ function die() {
     if (newBest) brawl.best = done;
     deathOutcome = 'brawl';
     $('deathTitle').textContent = 'Game Over';
-    $('deathMsg').textContent = `You survived ${done} wave${done === 1 ? '' : 's'} with ${brawl.kills} kills.` + (newBest ? ' New best!' : ` Best: ${brawl.best}.`) + ' Starting over...';
+    $('deathMsg').textContent = howLine + `You survived ${done} wave${done === 1 ? '' : 's'} with ${brawl.kills} kills.` + (newBest ? ' New best!' : ` Best: ${brawl.best}.`) + ' Starting over...';
     $('death').style.display = 'flex';
     saveWorld();
     renderHearts();
@@ -7149,7 +7163,7 @@ function die() {
     }
   }
   document.getElementById('deathTitle').textContent = deathOutcome === 'reset' ? 'You Died For Real' : 'You Died';
-  if (lastPvp.name && performance.now() - lastPvp.t < 6000) msg = 'You were slain by ' + lastPvp.name + '. ' + msg;
+  msg = howLine + msg;
   document.getElementById('deathMsg').textContent = msg;
   document.getElementById('death').style.display = 'flex';
   renderHearts();
@@ -7173,21 +7187,21 @@ function updateSurvival(dt) {
     return;
   }
   if (!isSurvival()) return;
-  if (pFl.l) { burning = 3; lavaT -= dt; if (lavaT <= 0) { damagePlayer(3, true); lavaT = 0.5; } }
+  if (pFl.l) { burning = 3; lavaT -= dt; if (lavaT <= 0) { damagePlayer(3, true, 'tried to swim in lava'); lavaT = 0.5; } }
   else if (burning > 0) {
-    if (pFl.w) burning = 0; else { burning -= dt; burnT -= dt; if (burnT <= 0) { damagePlayer(1, true); burnT = 1; } }
+    if (pFl.w) burning = 0; else { burning -= dt; burnT -= dt; if (burnT <= 0) { damagePlayer(1, true, 'burned to death'); burnT = 1; } }
   }
-  if (pFl.head === 'w') { airLeft -= dt; if (airLeft <= 0) { airT -= dt; if (airT <= 0) { damagePlayer(2, true); airT = 1; } } }
+  if (pFl.head === 'w') { airLeft -= dt; if (airLeft <= 0) { airT -= dt; if (airT <= 0) { damagePlayer(2, true, 'drowned'); airT = 1; } } }
   else { airLeft = Math.min(10, airLeft + dt * 5); airT = 1; }
   if (pFl.w || pFl.l) player.impact = 0;
   if (player.impact && modSoftLanding()) player.impact = 0;
   if (player.impact) {
     const dmg = Math.floor(player.impact * player.impact / 48 - 3);
-    if (dmg > 0 && !player.noclip) damagePlayer(dmg, true);
+    if (dmg > 0 && !player.noclip) damagePlayer(dmg, true, 'hit the ground too hard');
     player.impact = 0;
   }
   cactusCd -= dt;
-  if (cactusCd <= 0 && !player.noclip && touchingCactus()) { damagePlayer(1, true); cactusCd = 0.5; }
+  if (cactusCd <= 0 && !player.noclip && touchingCactus()) { damagePlayer(1, true, 'were pricked to death by a cactus'); cactusCd = 0.5; }
   lastHurt += dt;
   if (hp < maxHp && lastHurt > 6) {
     regenTimer += dt;
@@ -7540,7 +7554,7 @@ function updateMobs(dt) {
           m.fuse -= dt; m.flash = (Math.floor(m.fuse * 10) % 2) ? 0.3 : 0;
           if (m.fuse <= 0) {
             if (pd < 3.6) {
-              damagePlayer(Math.round(9 * (1 + 0.04 * (Math.max(1, brawl.wave) - 1))), false);
+              damagePlayer(Math.round(9 * (1 + 0.04 * (Math.max(1, brawl.wave) - 1))), false, mobCause(m));
               const ex = player.x - m.x, ez = player.z - m.z, ed = Math.hypot(ex, ez) || 1;
               player.vx += ex / ed * 9; player.vz += ez / ed * 9; player.vy = 6;
             }
@@ -7559,7 +7573,7 @@ function updateMobs(dt) {
     }
     if (m.type !== 'archer' && m.type !== 'bomber' && chase && pd < 1.1 * (m.sc || 1) && Math.abs(player.y - m.y) < 1.5 && m.hitCd <= 0) {
       m.hitCd = m.type === 'runner' ? 0.8 : 1.0;
-      damagePlayer(m.dmg || (hard ? 6 : 4), false);
+      damagePlayer(m.dmg || (hard ? 6 : 4), false, mobCause(m));
     }
   }
   if (brawlWorld) {
@@ -7598,7 +7612,7 @@ function updateArrows(dt) {
     a.vy -= 8 * dt; a.x += a.vx * dt; a.y += a.vy * dt; a.z += a.vz * dt; a.age += dt;
     let dead = a.age > 4 || isSolidAt(a.x, a.y, a.z);
     if (!dead && deadTimer <= 0 && Math.abs(a.x - player.x) < 0.45 && Math.abs(a.z - player.z) < 0.45 && a.y > player.y - 0.1 && a.y < player.y + 1.85) {
-      damagePlayer(a.dmg, false); dead = true;
+      damagePlayer(a.dmg, false, a.cause || 'were shot by a skeleton'); dead = true;
     }
     if (dead) arrows.splice(i, 1);
   }
@@ -8042,7 +8056,7 @@ function wxStrike() {
   else { const a = Math.random() * 6.283, d = 20 + Math.random() * 55; sx = player.x + Math.cos(a) * d; sz = player.z + Math.sin(a) * d; }
   const sy = hit ? player.y : surfaceY(Math.floor(sx), Math.floor(sz));
   wx.bolt = { x: sx, y: sy, z: sz, age: 0, seed: Math.random() * 1000, hit };
-  if (hit) { damagePlayer(10, true); mpToast('You were struck by lightning!'); }
+  if (hit) { damagePlayer(10, true, 'were struck by lightning'); mpToast('You were struck by lightning!'); }
 }
 function weatherTick(dt, active) {
   const now = Date.now();
