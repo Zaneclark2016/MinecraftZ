@@ -6,6 +6,9 @@ Features: terrain, caves, water and lava, redstone (dust, pressure plates, butto
 
 ## Changelog
 
+### v5.31.1
+- The footstep for all non-stone blocks is replaced with the newly supplied recording (one step cut out of it, about 0.4 seconds, no other changes). Stone and cobblestone keep their own footstep.
+
 ### v5.31.0
 - Footsteps now play on every block. Stone and cobblestone keep the stone footstep; all other blocks use a new footstep sound from the supplied recording (trimmed to the step, about 0.5 seconds, no other changes).
 
