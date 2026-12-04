@@ -6,6 +6,9 @@ Features: terrain, caves, water and lava, redstone (dust, pressure plates, butto
 
 ## Changelog
 
+### v5.30.11
+- Footstep sound made less like a drum: cut the boomy low end (below about 350 Hz) and shortened the ringing tail so it ends as a quick, dull thud.
+
 ### v5.30.10
 - Footsteps are 5 dB louder.
 
