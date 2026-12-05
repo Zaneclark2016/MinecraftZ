@@ -177,7 +177,13 @@ export class World {
     this.ctx = ctx;
     this.sql = ctx.storage.sql;
     this.ver = Date.now();   // bumps on every edit/sign write; clients send ?v= so unchanged worlds cost no row reads
-    this.snap = null;
+    // Durable Object storage on the free plan has a daily limit on rows read, so the world is read from SQL once per wake-up and
+    // then kept in memory: writes go to SQL and to these maps, polls and player updates never touch SQL.
+    this.worldRow = null;
+    this.edits = null;       // Map "chunk\u0000index" -> { chunk, blockIndex, value }, loaded lazily
+    this.signs = null;       // Map coords -> { coords, value }
+    this.snap = null;        // cached { edits: [...], signs: [...] } built from the maps
+    this.players = new Map();   // live player positions only live in memory
     this.sql.exec(`
       CREATE TABLE IF NOT EXISTS world (id TEXT PRIMARY KEY, owner_hash TEXT NOT NULL, meta TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS invites (token_hash TEXT PRIMARY KEY, role TEXT NOT NULL);
@@ -193,6 +199,26 @@ export class World {
     try { this.sql.exec("ALTER TABLE players ADD COLUMN dim INTEGER NOT NULL DEFAULT 0"); } catch (e) {}
   }
 
+  loadWorld() {
+    if (!this.worldRow) {
+      const row = this.sql.exec("SELECT id, owner_hash, meta FROM world LIMIT 1").toArray()[0];
+      if (!row) return null;
+      this.worldRow = { id: row.id, owner_hash: row.owner_hash, meta: JSON.parse(row.meta) };
+    }
+    return this.worldRow;
+  }
+
+  loadContent() {
+    if (!this.edits) {
+      this.edits = new Map();
+      for (const r of this.sql.exec("SELECT chunk, block_index AS blockIndex, value FROM edits").toArray()) {
+        this.edits.set(r.chunk + "\u0000" + r.blockIndex, { chunk: r.chunk, blockIndex: r.blockIndex, value: r.value });
+      }
+      this.signs = new Map();
+      for (const r of this.sql.exec("SELECT coords, value FROM signs").toArray()) this.signs.set(r.coords, { coords: r.coords, value: r.value });
+    }
+  }
+
   async fetch(request) {
     const url = new URL(request.url);
     try {
@@ -202,12 +228,13 @@ export class World {
           "INSERT OR IGNORE INTO world (id, owner_hash, meta) VALUES (?, ?, ?)",
           body.id, body.ownerHash, JSON.stringify(body.meta)
         );
+        this.worldRow = null;
         return json({ ok: true });
       }
 
-      const world = this.sql.exec("SELECT id, owner_hash, meta FROM world LIMIT 1").one();
+      const world = this.loadWorld();
       if (!world) return json({ error: "World not found." }, 404);
-      const meta = JSON.parse(world.meta);
+      const meta = world.meta;
 
       if (url.pathname === "/join" && request.method === "POST") {
         const body = await request.json();
@@ -236,7 +263,7 @@ export class World {
         if (!role) return json({ error: "An invite is required to share player presence." }, 403);
         const body = await request.json();
         const id = String(body.id || "");
-        const name = String(body.name || "Player").replace(/[\\u0000-\\u001f]/g, "").slice(0, 16) || "Player";
+        const name = String(body.name || "Player").replace(/[\u0000-\u001f]/g, "").slice(0, 16) || "Player";
         const values = [body.x, body.y, body.z, body.yaw, body.pitch].map(Number);
         const dim = body.dim === 1 ? 1 : 0;
         if (!/^[A-Za-z0-9_-]{8,64}$/.test(id) ||
@@ -247,26 +274,20 @@ export class World {
           return json({ error: "Invalid player position." }, 400);
         }
         const now = Date.now();
-        this.sql.exec("DELETE FROM players WHERE seen_at < ?", now - 12000);
-        this.sql.exec(
-          "INSERT INTO players (player_id, name, x, y, z, yaw, pitch, seen_at, dim) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) " +
-          "ON CONFLICT(player_id) DO UPDATE SET name=excluded.name, x=excluded.x, y=excluded.y, z=excluded.z, yaw=excluded.yaw, pitch=excluded.pitch, seen_at=excluded.seen_at, dim=excluded.dim",
-          id, name, values[0], values[1], values[2], values[3], values[4], now, dim
-        );
-        const players = this.sql.exec(
-          "SELECT player_id AS id, name, x, y, z, yaw, pitch, dim FROM players WHERE seen_at >= ? ORDER BY seen_at DESC LIMIT 8",
-          now - 12000
-        ).toArray();
+        for (const [pid, q] of this.players) if (q.seen_at < now - 12000) this.players.delete(pid);
+        this.players.set(id, { id, name, x: values[0], y: values[1], z: values[2], yaw: values[3], pitch: values[4], dim, seen_at: now });
+        const players = [...this.players.values()].sort((a, b) => b.seen_at - a.seen_at).slice(0, 8)
+          .map((q) => ({ id: q.id, name: q.name, x: q.x, y: q.y, z: q.z, yaw: q.yaw, pitch: q.pitch, dim: q.dim }));
         return json({ ok: true, players });
       }
 
       if (url.pathname === "/world" && request.method === "GET") {
         if (meta.visibility !== "public" && !role) return json({ error: "This world is private. An invite is required." }, 403);
         if (url.searchParams.get("v") === String(this.ver)) return json({ unchanged: true, ver: this.ver, role: role || "visitor" });
-        if (!this.snap) this.snap = {
-          edits: this.sql.exec("SELECT chunk, block_index AS blockIndex, value FROM edits").toArray(),
-          signs: this.sql.exec("SELECT coords, value FROM signs").toArray()
-        };
+        if (!this.snap) {
+          this.loadContent();
+          this.snap = { edits: [...this.edits.values()], signs: [...this.signs.values()] };
+        }
         return json({ id: world.id, meta, role: role || "visitor", ver: this.ver, edits: this.snap.edits, signs: this.snap.signs });
       }
 
@@ -290,6 +311,7 @@ export class World {
             "INSERT INTO edits (chunk, block_index, value) VALUES (?, ?, ?) ON CONFLICT(chunk, block_index) DO UPDATE SET value = excluded.value",
             edit.chunk, edit.blockIndex, edit.value
           );
+          if (this.edits) this.edits.set(edit.chunk + "\u0000" + edit.blockIndex, { chunk: edit.chunk, blockIndex: edit.blockIndex, value: edit.value });
         }
         this.ver++; this.snap = null;
         return json({ ok: true, saved: body.edits.length });
@@ -306,6 +328,7 @@ export class World {
             "INSERT INTO signs (coords, value) VALUES (?, ?) ON CONFLICT(coords) DO UPDATE SET value = excluded.value",
             sign.coords, sign.value
           );
+          if (this.signs) this.signs.set(sign.coords, { coords: sign.coords, value: sign.value });
         }
         this.ver++; this.snap = null;
         return json({ ok: true, saved: body.signs.length });
