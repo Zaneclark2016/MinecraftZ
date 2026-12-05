@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.33.2</title>
+<title>MinecraftZ v5.34.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -404,7 +404,8 @@ const gl = canvas.getContext('webgl2', { antialias: false });
 if (!gl) alert('WebGL2 is required to run MinecraftZ.');
 
 // Texture Atlas (16x16 pixel tiles, painted procedurally)
-const T = 16, COLS = 8, ROWS = 24;   // rows 20-23 (tiles 160-191) are kept for mod textures
+const T = 16, COLS = 8, ROWS = 26;   // rows 20-23 (tiles 160-191) are kept for mod textures; rows 24-25 hold the 10 block-breaking crack stages
+const CRACK0 = 192, CRACK_N = 10;
 const TILE = {
   GRASS_TOP: 0, GRASS_SIDE: 1, DIRT: 2, GLASS: 3, LOG_SIDE: 4, LOG_TOP: 5, PLANKS: 6, STONE: 7,
   LEAVES: 8, LADDER_WOOD: 9, TIE: 10, RAIL: 11, CART_OUT: 12, CART_IN: 13, WHEEL: 14, BLACK: 15,
@@ -564,6 +565,27 @@ atlasCanvas.height = ROWS * T;
   paint(TILE.CART_IN, () => { const n = jit(6); return [46 + n, 52 + n, 60 + n]; });
   paint(TILE.WHEEL, () => { const n = jit(5); return [34 + n, 34 + n, 38 + n]; });
   paint(TILE.BLACK, () => [0, 0, 0]);
+  // Block-breaking cracks: 10 stages, each one adds more cracks to the last
+  {
+    let cs = 90210;
+    const cr = () => { cs = (cs * 1664525 + 1013904223) >>> 0; return cs / 4294967296; };
+    const order = [], seen = new Set();
+    const add = (x, y) => { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x > 15 || y > 15) return; const k = y * 16 + x; if (!seen.has(k)) { seen.add(k); order.push(k); } };
+    // each crack wanders out from near the middle toward an edge, so early stages are small and late ones reach the sides
+    const starts = 6;
+    for (let c = 0; c < starts; c++) {
+      let x = 6 + cr() * 4, y = 6 + cr() * 4, a = (c / starts) * Math.PI * 2 + cr() * 0.8;
+      for (let st = 0; st < 12; st++) { add(x, y); a += (cr() - 0.5) * 0.9; x += Math.cos(a) * 0.9; y += Math.sin(a) * 0.9; }
+    }
+    // order them by distance from the middle so the damage grows outward over the stages
+    const cx = 7.5, cy = 7.5;
+    order.sort((p, q) => Math.hypot((p % 16) - cx, Math.floor(p / 16) - cy) - Math.hypot((q % 16) - cx, Math.floor(q / 16) - cy) + (cr() - 0.5) * 2);
+    for (let k = 0; k < CRACK_N; k++) {
+      const n = Math.round(order.length * (k + 1) / CRACK_N * (0.35 + 0.65 * (k + 1) / CRACK_N));
+      const on = new Set(order.slice(0, n));
+      paint(CRACK0 + k, (x, y) => on.has(y * 16 + x) ? [0, 0, 0, 255] : [0, 0, 0, 0]);
+    }
+  }
 
   // Hotbar icons for non-cube items
   paint(TILE.LADDER_ICON, (x, y) => {
@@ -1426,7 +1448,7 @@ function modsReset() {
   MODEV = { use_item: new Map(), use_block: new Map(), step: new Map(), break: new Map(), place: new Map(), timer: [] };
   modFam = {}; modSoft = new Set(); modHasEv = false; modFx = {}; modStepKey = null;
   if (modState.painted) {
-    atlasCanvas.getContext('2d').clearRect(0, Math.floor(MOD_TILE_LO / COLS) * T, COLS * T, ROWS * T);
+    atlasCanvas.getContext('2d').clearRect(0, Math.floor(MOD_TILE_LO / COLS) * T, COLS * T, (MOD_TILE_N / COLS) * T);
     modState.painted = false;
     modUploadAtlas();
   }
@@ -3424,6 +3446,18 @@ gl.bindVertexArray(hlVao);
 gl.bindBuffer(gl.ARRAY_BUFFER, hlVbo);
 gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(hlVerts), gl.DYNAMIC_DRAW);
 setupAttribs();
+// Block-breaking overlay: one slightly larger cube per crack stage
+const crackVaos = [];
+for (let k = 0; k < CRACK_N; k++) {
+  const v = [];
+  pushBox(v, -0.003, -0.003, -0.003, 1.003, 1.003, 1.003, CRACK0 + k, CRACK0 + k, CRACK0 + k, 1);
+  const vao = gl.createVertexArray(), vbo = gl.createBuffer();
+  gl.bindVertexArray(vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
+  setupAttribs();
+  crackVaos.push({ vao, count: v.length / 7 });
+}
 // the outline hugs thin blocks (doors, trapdoors, chests, dust) instead of always being a full cube
 let hlKey = '';
 function hlFit(id) {
@@ -6909,8 +6943,9 @@ function handleBreak(targetOverride) {
 
 // Survival: hold to mine blocks, swing to attack
 let mineKey = null, mineProgress = 0, attackCd = 0, mobileMiningRay = null, mobileMiningPoint = null;
+let mineCrack = null;   // { x, y, z, stage } while a block is being broken, drawn as cracks on the block
 const mineBarEl = document.getElementById('mineBar');
-function resetMining() { mineKey = null; mineProgress = 0; mineBarEl.style.display = 'none'; }
+function resetMining() { mineKey = null; mineProgress = 0; mineCrack = null; mineBarEl.style.display = 'none'; }
 function updateMining(dt) {
   attackCd -= dt;
   const held = locked && screen === null && deadTimer <= 0 && isSurvival() && !ridingCart && (mouseHeld || keys['KeyQ']);
@@ -6932,8 +6967,7 @@ function updateMining(dt) {
   if (key !== mineKey) { mineKey = key; mineProgress = 0; }
   const need = t.type === 'cart' ? 0.5 : (HARDNESS[t.id] || 1);
   mineProgress += dt * (t.type === 'cart' ? 1 : mineSpeed(t.id));
-  mineBarEl.style.display = 'block';
-  mineBarEl.firstElementChild.style.width = Math.min(100, mineProgress / need * 100) + '%';
+  mineCrack = t.type === 'cart' ? null : { x: t.bx, y: t.by, z: t.bz, stage: Math.min(CRACK_N - 1, Math.floor(Math.min(0.999, mineProgress / need) * CRACK_N)) };
   if (mineProgress >= need) {
     if (t.type === 'cart') removeCart(t.cart); else breakBlock(t.bx, t.by, t.bz);
     resetMining();
@@ -8534,6 +8568,18 @@ function loop(now) {
       gl.uniform3f(uOffsetLoc, tgt.bx, tgt.by, tgt.bz);
       gl.drawArrays(gl.LINES, 0, 24);
     }
+  }
+  // cracks on the block you are breaking
+  if (mineCrack && !ridingCart) {
+    const cv = crackVaos[mineCrack.stage];
+    gl.bindVertexArray(cv.vao);
+    gl.uniform3f(uOffsetLoc, mineCrack.x, mineCrack.y, mineCrack.z);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+    gl.uniform1f(uAlphaLoc, 0.8);
+    gl.drawArrays(gl.TRIANGLES, 0, cv.count);
+    gl.uniform1f(uAlphaLoc, 1.0);
+    gl.depthMask(true); gl.disable(gl.BLEND);
   }
 
   mpDrawPlayers(dt);

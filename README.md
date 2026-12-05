@@ -6,6 +6,9 @@ Features: terrain, caves, water and lava, redstone (dust, pressure plates, butto
 
 ## Changelog
 
+### v5.34.0
+- Block breaking animation. The yellow mining bar is gone: while you hold a click on a block, cracks appear on the block and spread over 10 stages until it breaks (it still depends on the block's hardness and your tool).
+
 ### v5.33.2
 - Mobs can no longer spawn in spaces closed off from the surface. Hostile mobs and animals only appear where the column above is open air all the way up, so caves, houses, rooms with any roof (even glass, doors or water) and tree tops are never spawn spots. (Nether spawning is unchanged.)
 
