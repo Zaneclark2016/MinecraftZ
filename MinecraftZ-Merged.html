@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.34.0</title>
+<title>MinecraftZ v5.34.1</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -8574,7 +8574,7 @@ function loop(now) {
     const cv = crackVaos[mineCrack.stage];
     gl.bindVertexArray(cv.vao);
     gl.uniform3f(uOffsetLoc, mineCrack.x, mineCrack.y, mineCrack.z);
-    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);   // keep the canvas fully opaque so the blue page behind never shows through the cracks
     gl.depthMask(false);
     gl.uniform1f(uAlphaLoc, 0.8);
     gl.drawArrays(gl.TRIANGLES, 0, cv.count);

@@ -6,6 +6,9 @@ Features: terrain, caves, water and lava, redstone (dust, pressure plates, butto
 
 ## Changelog
 
+### v5.34.1
+- Fixed the block-breaking cracks showing up blue. They were slightly see-through to the sky-blue page behind the game; they are now solid dark gray.
+
 ### v5.34.0
 - Block breaking animation. The yellow mining bar is gone: while you hold a click on a block, cracks appear on the block and spread over 10 stages until it breaks (it still depends on the block's hardness and your tool).
 
