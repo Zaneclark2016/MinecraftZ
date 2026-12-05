@@ -6,6 +6,9 @@ Features: terrain, caves, water and lava, redstone (dust, pressure plates, butto
 
 ## Changelog
 
+### v5.36.1
+- Cloud worlds: saving many block changes at once (for example after a few TNT blasts) is now sent in batches instead of one huge request, which could be rejected by the server or fail with "Failed to fetch".
+
 ### v5.36.0
 - New TNT block (in the Creative inventory). Light it with Flint and Steel, with redstone power, or with another TNT blast; a 4 second fuse (it swells and flashes white) and then it blows a hole about 3.5 blocks wide. Other TNT in the blast chains.
 - Survival: the blast hurts you by distance and only where it can reach you in a straight line (walls protect you), knocks you back, and hurts mobs. Obsidian and fluids survive the blast. "You were blown up by TNT" shows on the death screen.
