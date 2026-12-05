@@ -6,6 +6,9 @@ Features: terrain, caves, water and lava, redstone (dust, pressure plates, butto
 
 ## Changelog
 
+### v5.35.1
+- Hide & Seek no longer shows the hotbar.
+
 ### v5.35.0
 - New "plop" sound when you pick up a dropped block or item. It follows the Sound setting.
 

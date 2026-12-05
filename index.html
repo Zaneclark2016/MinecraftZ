@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.35.0</title>
+<title>MinecraftZ v5.35.1</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -167,6 +167,7 @@
     display: none; position: fixed; inset: 0; z-index: 15; color: #fff; align-items: center; justify-content: center;
     background: linear-gradient(180deg, #1d2b3a 0%, #2c4a2a 100%); overflow: auto;
   }
+  body.hideseek #hotbar { display: none !important; }
   body:not(.ingame) #hud, body:not(.ingame) #crosshair, body:not(.ingame) #hotbar,
   body:not(.ingame) #hearts, body:not(.ingame) #prompt, body:not(.ingame) #mineBar, body:not(.ingame) #tags { display: none !important; }
   .row input[type=text] { width: 190px; background: #444; color: #fff; border: 1px solid #888; padding: 5px 7px; border-radius: 4px; font-family: inherit; }
@@ -3692,6 +3693,7 @@ let cursor = { id: 0, count: 0 };
 
 function refreshUI() {
   document.body.classList.toggle('ingame', inGame);
+  document.body.classList.toggle('hideseek', inGame && settings.mode === 'hideandseek');   // Hide & Seek has no hotbar
   overlay.style.display = (inGame && !locked && screen === null) ? 'flex' : 'none';
   $('mainMenu').style.display = (!inGame && screen === null) ? 'flex' : 'none';
   $('createPanel').style.display = (!inGame && screen === 'create') ? 'flex' : 'none';
