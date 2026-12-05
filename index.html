@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.33.1</title>
+<title>MinecraftZ v5.33.2</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -7440,6 +7440,17 @@ function canSeeSky(m) {
 
 let spawnTimer = 0;
 let animalTimer = 0;
+// Where a mob may appear in column (x, z): on the open surface only. Nothing but air may be above, so caves,
+// houses and anything with a roof (even glass, doors or water) are never spawn spots. Returns -1 if not allowed.
+function surfaceSpawnY(sx, sz) {
+  for (let y = CHUNK_HEIGHT - 1; y >= 1; y--) {
+    const id = getBlock(sx, y, sz);
+    if (id === 0) continue;
+    if (id === 10 || isFluid(id) || !BLOCK_MAP[id] || !BLOCK_MAP[id].solid) return -1;   // tree tops, water and thin stuff
+    return y + 1;
+  }
+  return -1;
+}
 function spawnAnimals(dt) {
   if (!settings.mobs || deadTimer > 0) return;
   animalTimer -= dt;
@@ -7451,8 +7462,7 @@ function spawnAnimals(dt) {
   const ang = Math.random() * Math.PI * 2, dist = 12 + Math.random() * 20;
   const sx = Math.floor(player.x + Math.cos(ang) * dist), sz = Math.floor(player.z + Math.sin(ang) * dist);
   if (!chunks.has(chunkKey(Math.floor(sx / CHUNK_SIZE), Math.floor(sz / CHUNK_SIZE)))) return;
-  let sy = -1;
-  for (let y = CHUNK_HEIGHT - 2; y >= 1; y--) if (isSolidAt(sx, y, sz)) { sy = y + 1; break; }
+  const sy = surfaceSpawnY(sx, sz);
   if (sy < 0 || getBlock(sx, sy - 1, sz) !== 1 || isSolidAt(sx, sy, sz) || isSolidAt(sx, sy + 1, sz) || isFluid(getBlock(sx, sy, sz))) return;
   const r = Math.random() * 12.4;
   const t = r < 3 ? 'pig' : r < 6 ? 'cow' : r < 9 ? 'sheep' : r < 12 ? 'chicken' : 'wolf';
@@ -7472,7 +7482,8 @@ function updateSpawning(dt) {
   const sx = Math.floor(player.x + Math.cos(ang) * dist), sz = Math.floor(player.z + Math.sin(ang) * dist);
   if (!chunks.has(chunkKey(Math.floor(sx / CHUNK_SIZE), Math.floor(sz / CHUNK_SIZE)))) return;
   let sy = -1;
-  for (let y = CHUNK_HEIGHT - 2; y >= 1; y--) if (isSolidAt(sx, y, sz)) { sy = y + 1; break; }
+  if (netherMode) { for (let y = CHUNK_HEIGHT - 2; y >= 1; y--) if (isSolidAt(sx, y, sz)) { sy = y + 1; break; } }
+  else sy = surfaceSpawnY(sx, sz);
   if (sy < 0 || isSolidAt(sx, sy, sz) || isSolidAt(sx, sy + 1, sz) || isFluid(getBlock(sx, sy, sz))) return;
   const r = Math.random();
   const type = netherMode

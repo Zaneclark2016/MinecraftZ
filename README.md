@@ -6,6 +6,9 @@ Features: terrain, caves, water and lava, redstone (dust, pressure plates, butto
 
 ## Changelog
 
+### v5.33.2
+- Mobs can no longer spawn in spaces closed off from the surface. Hostile mobs and animals only appear where the column above is open air all the way up, so caves, houses, rooms with any roof (even glass, doors or water) and tree tops are never spawn spots. (Nether spawning is unchanged.)
+
 ### v5.33.1
 - Creeper explosions now only hurt you inside the real blast sphere. Distance counts up and down as well as sideways (before, only sideways distance counted, so a creeper on the grass above a cave could hurt you through the ground), and the creeper no longer lights its fuse from far above or below you.
 - Solid blocks shield you: damage and knockback scale with how much of your body the blast can reach in a straight line (full damage in the open, none behind solid blocks, partly through a gap).
