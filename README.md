@@ -6,6 +6,9 @@ Features: terrain, caves, water and lava, redstone (dust, pressure plates, butto
 
 ## Changelog
 
+### v5.35.0
+- New "plop" sound when you pick up a dropped block or item. It follows the Sound setting.
+
 ### v5.34.2
 - Block-breaking cracks now spread evenly toward all four sides of the block face instead of bunching up on one side.
 

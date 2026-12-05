@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.34.2</title>
+<title>MinecraftZ v5.35.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -5516,6 +5516,28 @@ function playFootstep(kind) {
     src.connect(g); g.connect(sfxCtx.destination); src.start();
   } catch (e) {}
 }
+// a soft "plop" for picking up a dropped block: a short sine blip whose pitch rises quickly, like a bubble popping
+let lastPlop = 0;
+function playPlop() {
+  if (settings.sound === false) return;
+  try {
+    if (!sfxCtx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; sfxCtx = new AC(); }
+    if (sfxCtx.state === 'suspended') sfxCtx.resume();
+    const now = sfxCtx.currentTime;
+    if (now - lastPlop < 0.05) return;
+    lastPlop = now;
+    const o = sfxCtx.createOscillator(), g = sfxCtx.createGain();
+    const f = 330 + Math.random() * 90;
+    o.type = 'sine';
+    o.frequency.setValueAtTime(f, now);
+    o.frequency.exponentialRampToValueAtTime(f * 2.3, now + 0.07);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(0.14, now + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
+    o.connect(g); g.connect(sfxCtx.destination);
+    o.start(now); o.stop(now + 0.12);
+  } catch (e) {}
+}
 function walkAnimStep(anim, speed, dt) {
   const target = Math.min(1, speed / 3.5);
   anim.amp += (target - anim.amp) * Math.min(1, dt * 10);
@@ -7021,6 +7043,7 @@ function updateDrops(dt) {
       const dist = Math.hypot(dx, dy, dz);
       if (dist < 0.8) {
         const left = addItem(d.id, d.count);
+        if (left < d.count) playPlop();
         if (left <= 0) drops.splice(i, 1); else d.count = left;
         renderHotbar();
         if (screen === 'inv') renderInv();
