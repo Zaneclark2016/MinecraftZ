@@ -6,6 +6,10 @@ Features: terrain, caves, water and lava, redstone (dust, pressure plates, butto
 
 ## Changelog
 
+### v5.33.1
+- Creeper explosions now only hurt you inside the real blast sphere. Distance counts up and down as well as sideways (before, only sideways distance counted, so a creeper on the grass above a cave could hurt you through the ground), and the creeper no longer lights its fuse from far above or below you.
+- Solid blocks shield you: damage and knockback scale with how much of your body the blast can reach in a straight line (full damage in the open, none behind solid blocks, partly through a gap).
+
 ### v5.33.0
 - The death screen now tells you how you died, every time: slain by a zombie, shot by a skeleton, blown up by a creeper, bitten by a spider or wolf, slain by another player (with their name), tried to swim in lava, burned to death, drowned, hit the ground too hard, pricked by a cactus, struck by lightning, or killed by magic (mod effects). Also shown on the Brawl game over screen.
 
