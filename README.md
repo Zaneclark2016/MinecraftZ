@@ -6,6 +6,13 @@ Features: terrain, caves, water and lava, redstone (dust, pressure plates, butto
 
 ## Changelog
 
+### v5.37.0
+- Added from the v5.22.0 remix: a Resources panel in Survival (Iron, Gold and Diamond counts with +/- pop-ups, a locked label until your pickaxe can mine them, and a progress bar toward your next pickaxe goal) and a Resource Store (press B or the Store button) where you spend iron, gold and diamonds on tools, armor and supplies.
+- Mining now needs the right pickaxe in Survival: iron by hand, copper and redstone with any pickaxe, gold with an iron pickaxe, diamonds and obsidian with a diamond pickaxe. Blocks you can't mine yet don't break and tell you what you need.
+- Buying or crafting a better pickaxe shows an UNLOCKED banner.
+- Ore boulders (iron, copper, redstone, gold, diamond) now sit on the surface, most of them iron, so resources are visible from the start. Underground gold and diamonds are more common and found higher up.
+- Not taken from the remix: its older Tic-Tac-Toe, old day-length setting and other older code. Your current versions of those stay.
+
 ### v5.36.1
 - Cloud worlds: saving many block changes at once (for example after a few TNT blasts) is now sent in batches instead of one huge request, which could be rejected by the server or fail with "Failed to fetch".
 
