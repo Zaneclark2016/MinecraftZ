@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.34.1</title>
+<title>MinecraftZ v5.34.2</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -571,11 +571,11 @@ atlasCanvas.height = ROWS * T;
     const cr = () => { cs = (cs * 1664525 + 1013904223) >>> 0; return cs / 4294967296; };
     const order = [], seen = new Set();
     const add = (x, y) => { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x > 15 || y > 15) return; const k = y * 16 + x; if (!seen.has(k)) { seen.add(k); order.push(k); } };
-    // each crack wanders out from near the middle toward an edge, so early stages are small and late ones reach the sides
-    const starts = 6;
+    // eight cracks, evenly spaced around the middle (two toward each side), each wandering out toward the edge, so every side of the face gets the same amount of damage
+    const starts = 8;
     for (let c = 0; c < starts; c++) {
-      let x = 6 + cr() * 4, y = 6 + cr() * 4, a = (c / starts) * Math.PI * 2 + cr() * 0.8;
-      for (let st = 0; st < 12; st++) { add(x, y); a += (cr() - 0.5) * 0.9; x += Math.cos(a) * 0.9; y += Math.sin(a) * 0.9; }
+      let x = 7 + cr() * 2, y = 7 + cr() * 2, a = (c / starts) * Math.PI * 2 + Math.PI / 8 + (cr() - 0.5) * 0.3;
+      for (let st = 0; st < 12; st++) { add(x, y); a += (cr() - 0.5) * 0.6; x += Math.cos(a) * 0.9; y += Math.sin(a) * 0.9; }
     }
     // order them by distance from the middle so the damage grows outward over the stages
     const cx = 7.5, cy = 7.5;

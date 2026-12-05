@@ -6,6 +6,9 @@ Features: terrain, caves, water and lava, redstone (dust, pressure plates, butto
 
 ## Changelog
 
+### v5.34.2
+- Block-breaking cracks now spread evenly toward all four sides of the block face instead of bunching up on one side.
+
 ### v5.34.1
 - Fixed the block-breaking cracks showing up blue. They were slightly see-through to the sky-blue page behind the game; they are now solid dark gray.
 
