@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.37.0</title>
+<title>MinecraftZ v5.37.1</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -268,10 +268,10 @@ if ("serviceWorker" in navigator) {
   <div><button class="btn primary" id="resumeBtn">Resume</button><button class="btn" id="pauseFriends">Friends</button><button class="btn" id="settingsBtn">Settings</button><button class="btn" id="quitBtn">Save &amp; Quit</button></div>
   <p>
   <b>WASD</b> Move | <b>Space</b> Jump / Climb Up | <b>Shift</b> Climb Down<br>
-  <b>Right-Click</b> / <b>E</b> Place Block, Ride Minecart, Equip Armor<br>
+  <b>Right-Click</b> / <b>E</b> Place Block, Use, Ride Minecart, Equip Armor<br>
   <b>Left-Click</b> (hold in Survival) / <b>Q</b> Break Block or Attack<br>
   <b>C</b> or <b>I</b> Inventory &amp; Crafting | <b>B</b> Resource Store (Survival) | <b>1-9</b> / Wheel Hotbar<br>
-  <b>F</b> Dismount Minecart | <b>N</b> Noclip (Creative)</p>
+  <b>F</b> Get out of a Minecart (E no longer does) | <b>N</b> Noclip (Creative)</p>
 </div>
 <div id="mainMenu">
   <div class="panel" style="width:min(94vw,580px)">
@@ -6805,11 +6805,7 @@ function handleUseOrPlace(viaKey, targetOverride) {
     }
   }
 
-  if (ridingCart) {
-    dismountCart();
-    return;
-  }
-
+  // Riding a cart no longer drops you out on E or right-click: those still use levers, buttons, doors and so on. Only F (or the touch Exit button) gets you out.
   const target = targetOverride !== undefined ? targetOverride : raycastTarget();
 
   // Coupler: click the front cart, then the cart behind it (same cart twice = uncouple)
@@ -6832,19 +6828,19 @@ function handleUseOrPlace(viaKey, targetOverride) {
 
   // 1. Directly looking at a minecart -> Mount it! (a furnace cart opens its menu with right-click; E rides)
   if (target && target.type === 'cart') {
-    if (target.cart.type === 'furnace' && !viaKey) openCartGui(target.cart); else mountCart(target.cart);
+    if (target.cart.type === 'furnace' && !viaKey) openCartGui(target.cart); else if (!ridingCart) mountCart(target.cart);   // while riding you can still feed another furnace cart, but you don't hop into it
     return;
   }
 
   // 2. Also check if a minecart is sitting right on the targeted track block
   if (target && target.type === 'block') {
-    const nearbyCart = minecarts.find(c =>
+    const nearbyCart = minecarts.find(c => c !== ridingCart &&
       Math.abs(c.x - (target.bx + 0.5)) < 0.75 &&
       Math.abs(c.y - target.by) < 0.8 &&
       Math.abs(c.z - (target.bz + 0.5)) < 0.75
     );
     if (nearbyCart) {
-      if (nearbyCart.type === 'furnace' && !viaKey) openCartGui(nearbyCart); else mountCart(nearbyCart);
+      if (nearbyCart.type === 'furnace' && !viaKey) openCartGui(nearbyCart); else if (!ridingCart) mountCart(nearbyCart);
       return;
     }
   }

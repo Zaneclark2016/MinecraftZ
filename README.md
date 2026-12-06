@@ -6,6 +6,9 @@ Features: terrain, caves, water and lava, redstone (dust, pressure plates, butto
 
 ## Changelog
 
+### v5.37.1
+- Riding a minecart: E and right-click no longer get you out. They now use levers, buttons, doors and so on while you stay in the cart. Only F (or the touch Exit button) gets you out. While riding you can still right-click another furnace minecart to feed it, but E and right-click don't move you into a different cart.
+
 ### v5.37.0
 - Added from the v5.22.0 remix: a Resources panel in Survival (Iron, Gold and Diamond counts with +/- pop-ups, a locked label until your pickaxe can mine them, and a progress bar toward your next pickaxe goal) and a Resource Store (press B or the Store button) where you spend iron, gold and diamonds on tools, armor and supplies.
 - Mining now needs the right pickaxe in Survival: iron by hand, copper and redstone with any pickaxe, gold with an iron pickaxe, diamonds and obsidian with a diamond pickaxe. Blocks you can't mine yet don't break and tell you what you need.
