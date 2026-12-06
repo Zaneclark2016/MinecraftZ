@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.38.2</title>
+<title>MinecraftZ v5.39.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -3516,7 +3516,110 @@ const minecarts = [];
 let ridingCart = null;
 function makeCart(x, y, z, type) {
   return { x, y, z, vx: 0, vy: 0, vz: 0, type: type || 'cart', sl: [{ id: 0, count: 0 }, { id: 0, count: 0 }, { id: 0, count: 0 }],
-           burn: 0, burnMax: 0, cook: 0, run: false, hx: 1, hz: 0, lx: 1, lz: 0, front: null };
+           burn: 0, burnMax: 0, cook: 0, run: false, hx: 1, hz: 0, lx: 1, lz: 0, front: null,
+           id: Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6), own: '', ep: 1, remote: false, claimUntil: 0, tx: x, ty: y, tz: z, fid: '' };
+}
+// ----- minecart sync (multiplayer) -----
+// Every cart has one owner who simulates it; everyone else sees a smoothed copy ("remote"). Whoever rides, pushes or opens a cart takes it over (ep goes up).
+// Clients send the carts they own to the host, and the host broadcasts all carts to everyone.
+const cartDead = new Map();
+let cartSentLast = false, cartBcastLast = false;
+const cartById = (id) => { for (const c of minecarts) if (c.id === id) return c; return null; };
+function cartDropSilent(c) {
+  const i = minecarts.indexOf(c); if (i !== -1) minecarts.splice(i, 1);
+  for (const q of minecarts) if (q.front === c) q.front = null;
+  if (guiCart === c) closeScreen();
+  if (coupPending === c) coupPending = null;
+  if (ridingCart === c) dismountCart();
+}
+function claimCart(c) {
+  if (!c || !c.remote) return;
+  c.remote = false; c.own = ''; c.ep++; c.claimUntil = performance.now() + 1500;
+}
+const r3 = (v) => Math.round(v * 1000) / 1000;
+function cartPack(c) {
+  const f = c.type === 'furnace';
+  return [c.id, c.remote ? c.own : MP.myId, c.ep, r3(c.x), r3(c.y), r3(c.z), r3(c.vx), r3(c.vz), f ? 1 : 0, r3(c.burn), c.run ? 1 : 0,
+          c.front ? c.front.id : '', f ? c.sl.flatMap(q => [q.id | 0, q.count | 0]) : 0, r3(c.burnMax), r3(c.cook), r3(c.hx), r3(c.hz)];
+}
+function cartUnpack(a) {
+  if (!Array.isArray(a) || typeof a[0] !== 'string' || a[0].length > 24 || typeof a[1] !== 'string') return null;
+  const e = { id: a[0], own: a[1].slice(0, 80), ep: num(a[2]) | 0, x: num(a[3]), y: num(a[4]), z: num(a[5]), vx: num(a[6]), vz: num(a[7]), f: a[8] === 1, burn: num(a[9]), run: a[10] === 1,
+              fr: typeof a[11] === 'string' ? a[11].slice(0, 24) : '', sl: Array.isArray(a[12]) ? a[12] : null, bm: num(a[13]), cook: num(a[14]), hx: num(a[15]) || 1, hz: num(a[16]) };
+  if (Math.abs(e.x) > 5000000 || Math.abs(e.z) > 5000000 || e.y < -64 || e.y > 600) return null;
+  return e;
+}
+function cartSet(c, e, snap) {
+  c.tx = e.x; c.ty = e.y; c.tz = e.z; c.vx = e.vx; c.vz = e.vz;
+  c.type = e.f ? 'furnace' : 'cart'; c.burn = e.burn; c.burnMax = e.bm; c.run = e.run; c.cook = e.cook; c.hx = e.hx; c.hz = e.hz; c.fid = e.fr;
+  if (e.sl) for (let i = 0; i < 3; i++) { c.sl[i].id = num(e.sl[i * 2]) | 0; c.sl[i].count = num(e.sl[i * 2 + 1]) | 0; }
+  if (snap) { c.x = e.x; c.y = e.y; c.z = e.z; }
+}
+function cartMakeGhost(e, own) {
+  const c = makeCart(e.x, e.y, e.z, e.f ? 'furnace' : 'cart');
+  c.id = e.id; c.remote = true; c.own = own; c.ep = e.ep; cartSet(c, e, true);
+  minecarts.push(c); return c;
+}
+function cartResolveFronts() { for (const c of minecarts) if (c.remote) { const f = c.fid ? cartById(c.fid) : null; c.front = f && f !== c ? f : null; } }
+function cartTombstone(id) { cartDead.set(id, performance.now() + 6000); }
+function cartDeadNow(id) { const t = cartDead.get(id); if (t === undefined) return false; if (t < performance.now()) { cartDead.delete(id); return false; } return true; }
+function cartRemoved(c) {   // a cart was removed on purpose here: tell everyone
+  cartTombstone(c.id);
+  const m = { t: 'cartdel', id: c.id };
+  if (MP.role === 'host') for (const cn of MP.conns.values()) { try { cn.send(m); } catch (e) {} }
+  else if (MP.role === 'client' && MP.hostConn && MP.hostConn.open) { try { MP.hostConn.send(m); } catch (e) {} }
+}
+function cartsLeaveRoom() {   // leaving the multiplayer session: a client forgets other people's carts, a host keeps them
+  for (const c of [...minecarts]) if (c.remote) { if (MP.role === 'client') cartDropSilent(c); else { c.remote = false; c.own = ''; c.ep++; } }
+  cartDead.clear(); cartSentLast = cartBcastLast = false;
+}
+function mpCartsHostTick() {
+  for (const c of minecarts) if (c.remote && !MP.players.has(c.own)) { c.remote = false; c.own = ''; c.ep++; }   // its owner left: the host takes it over
+  if (!minecarts.length && !cartBcastLast) return;
+  cartBcastLast = minecarts.length > 0;
+  const msg = { t: 'carts', a: minecarts.map(cartPack) };
+  for (const cn of MP.conns.values()) { try { cn.send(msg); } catch (e) {} }
+}
+function mpCartsClientTick() {
+  const own = minecarts.filter(c => !c.remote);
+  if (!own.length && !cartSentLast) return;
+  cartSentLast = own.length > 0;
+  try { MP.hostConn.send({ t: 'carts', a: own.map(cartPack) }); } catch (e) {}
+}
+function mpCartsFromClient(S, m) {   // host: a client sent the carts it owns
+  const ids = new Set();
+  for (const a of (Array.isArray(m.a) ? m.a.slice(0, 200) : [])) {
+    const e = cartUnpack(a); if (!e || cartDeadNow(e.id)) continue;
+    ids.add(e.id);
+    const c = cartById(e.id);
+    if (!c) { cartMakeGhost(e, S); continue; }
+    if (e.ep > c.ep) {
+      if (c === ridingCart) continue;
+      c.remote = true; c.own = S; c.ep = e.ep; c.noClaim = performance.now() + 2500; cartSet(c, e, false);
+    } else if (e.ep === c.ep && c.remote && c.own === S) cartSet(c, e, false);
+  }
+  for (const c of [...minecarts]) if (c.remote && c.own === S && !ids.has(c.id)) cartDropSilent(c);
+  cartResolveFronts();
+}
+function mpCartsFromHost(m) {   // client: the host sent every cart
+  const seen = new Set(), now = performance.now();
+  for (const a of (Array.isArray(m.a) ? m.a.slice(0, 400) : [])) {
+    const e = cartUnpack(a); if (!e || cartDeadNow(e.id)) continue;
+    seen.add(e.id);
+    if (e.own === MP.myId) continue;   // mine: I am the one who knows where it is
+    const c = cartById(e.id);
+    if (!c) { cartMakeGhost(e, e.own); continue; }
+    if (c.remote) { if (e.ep >= c.ep) { c.own = e.own; c.ep = e.ep; cartSet(c, e, false); } }
+    else if (e.ep > c.ep && c !== ridingCart && now > c.claimUntil) { c.remote = true; c.own = e.own; c.ep = e.ep; c.noClaim = now + 2500; cartSet(c, e, false); }
+  }
+  for (const c of [...minecarts]) if (c.remote && !seen.has(c.id)) cartDropSilent(c);
+  cartResolveFronts();
+}
+function mpCartDel(conn, m) {
+  const id = String(m.id || '').slice(0, 24); if (!id) return;
+  cartTombstone(id);
+  const c = cartById(id); if (c) cartDropSilent(c);
+  if (conn && MP.role === 'host') for (const [pid, cn] of MP.conns) if (pid !== conn.peer) { try { cn.send({ t: 'cartdel', id }); } catch (e) {} }
 }
 const FUEL = { 5: 7, 20: 3, 4: 12, 87: 30, 14: 5, 7: 3 };
 const SMELT = { 4: 87, 13: 3, 48: 6, 51: 49, 88: 89, 105: 106, 107: 108, 109: 110, 111: 112 };
@@ -4227,7 +4330,7 @@ function renderCraftUI(redraw) {
   area.appendChild(side);
   invExtra.appendChild(area);
 }
-function openCartGui(c) { guiCart = c; openScreen('inv'); }
+function openCartGui(c) { claimCart(c); guiCart = c; openScreen('inv'); }
 function toggleDoor(bx, by, bz) {
   const id = getBlock(bx, by, bz), ly = id >= 129 ? by - 1 : by;
   const lo = getBlock(bx, ly, bz), hi = getBlock(bx, ly + 1, bz);
@@ -4769,7 +4872,7 @@ function cloudPresence(pid, v) {
   if (!e) { e = { id: 'c' + pid, name: 'Player', x: 0, y: 0, z: 0, yaw: 0, pitch: 0, t: 0, seen: 0 }; cloudPlayers.set(pid, e); }
   if (e.t !== v.t) { e.t = v.t; e.seen = performance.now(); }
   e.name = String(v.n || 'Player').slice(0, 16);
-  e.x = num(v.x); e.y = num(v.y); e.z = num(v.z); e.yaw = num(v.yaw); e.pitch = num(v.pitch); e.dim = v.d === 1 ? 1 : 0; e.cart = v.c === 2 ? 2 : v.c === 1 ? 1 : 0;
+  e.x = num(v.x); e.y = num(v.y); e.z = num(v.z); e.yaw = num(v.yaw); e.pitch = num(v.pitch); e.dim = v.d === 1 ? 1 : 0; e.cart = v.c === 2 ? 2 : v.c === 1 ? 1 : 0; e.cloud = true;
 }
 function cloudVisiblePlayers() {
   if (MP.players.size) return MP.players.values();
@@ -5077,6 +5180,7 @@ function mpStart() {
 }
 
 function mpStop() {
+  cartsLeaveRoom();
   MP.gen++;
   clearTimeout(MP.retry);
   clearInterval(MP.timer);
@@ -5092,6 +5196,7 @@ function mpStop() {
 
 function mpRestart(gen, delay) {
   if (gen !== MP.gen) return;
+  cartsLeaveRoom();
   clearTimeout(MP.retry);  clearInterval(MP.timer);
   const g = ++MP.gen;
   try { if (MP.peer) MP.peer.destroy(); } catch (e) {}
@@ -5220,6 +5325,10 @@ function mpHostMsg(conn, m) {
   } else if (m.t === 'pos') {
     const p = MP.players.get(conn.peer);
     if (p) { p.x = num(m.x); p.y = num(m.y); p.z = num(m.z); p.yaw = num(m.yaw); p.pitch = num(m.pitch); p.dim = m.d === 1 ? 1 : 0; p.held = num(m.h) | 0; p.cart = m.c === 2 ? 2 : m.c === 1 ? 1 : 0; }
+  } else if (m.t === 'carts') {
+    if (MP.conns.has(conn.peer)) mpCartsFromClient(conn.peer, m);
+  } else if (m.t === 'cartdel') {
+    if (MP.conns.has(conn.peer)) mpCartDel(conn, m);
   } else if (m.t === 'sign') {
     if (!MP.conns.has(conn.peer)) return;
     mpApplySign(m);
@@ -5463,12 +5572,14 @@ function mpHostTick() {
   for (const p of MP.players.values()) list.push({ id: p.id, name: p.name, x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, dim: p.dim === 1 ? 1 : 0, h: p.held | 0, c: p.cart | 0 });
   const msg = { t: 'players', list, wt: worldTime, day: dayCount, dl: settings.dayLen };
   for (const c of MP.conns.values()) { try { c.send(msg); } catch (e) {} }
+  mpCartsHostTick();
 }
 
 // ----- client side -----
 function mpClientTick() {
   if (MP.role !== 'client' || !MP.hostConn || !MP.hostConn.open) return;
   MP.hostConn.send({ t: 'pos', x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch, d: netherMode ? 1 : 0, h: heldId() || 0, c: (ridingCart ? (ridingCart.type === 'furnace' ? 2 : 1) : 0) });
+  mpCartsClientTick();
 }
 
 function surfaceY(x, z) {
@@ -5496,6 +5607,10 @@ function mpClientMsg(m) {
     mpApplySign(m);
   } else if (m.t === 'tnt') {
     mpApplyTnt(m);
+  } else if (m.t === 'carts') {
+    mpCartsFromHost(m);
+  } else if (m.t === 'cartdel') {
+    mpCartDel(null, m);
   } else if (m.t === 'ttt') {
     tttApplyRemote(String(m.k), m.s);
   } else if (m.t === 'pvp') {
@@ -5835,7 +5950,7 @@ function mpDrawPlayers(dt) {
     if (p.flash > 0) { p.flash = Math.max(0, p.flash - dt); gl.uniform1f(uFlashLoc, 0.5); }
     let ox = 0, oz = 0;
     if (p.ko) { const dk = Math.max(0, 1 - dt * 7); p.ko.x *= dk; p.ko.z *= dk; ox = p.ko.x; oz = p.ko.z; if (Math.abs(ox) + Math.abs(oz) < 0.01) p.ko = null; }
-    if (p.cart) {   // riding a minecart: draw the cart under them and sit them in it
+    if (p.cart && p.cloud) {   // cloud-only players (no direct link): their cart isn't synced, so draw one under them
       const cy = p.sy - 0.15;
       if (p.cart === 2) { const fm = furnaceModels[1]; gl.bindVertexArray(fm.vao); gl.uniform3f(uOffsetLoc, p.sx + ox, cy, p.sz + oz); gl.drawArrays(gl.TRIANGLES, 0, fm.count); }
       else { gl.bindVertexArray(cartVao); gl.uniform3f(uOffsetLoc, p.sx + ox, cy, p.sz + oz); gl.drawArrays(gl.TRIANGLES, 0, cartVertCount); }
@@ -6727,6 +6842,7 @@ function raycastTarget(rayOverride = null) {
 }
 
 function mountCart(cart) {
+  claimCart(cart);
   ridingCart = cart;
   player.noclip = false;
   player.vx = player.vy = player.vz = 0;
@@ -6824,6 +6940,7 @@ function handleUseOrPlace(viaKey, targetOverride) {
     let cc = target && target.type === 'cart' ? target.cart : null;
     if (!cc && target && target.type === 'block') cc = minecarts.find(c => Math.abs(c.x - (target.bx + 0.5)) < 0.75 && Math.abs(c.y - target.by) < 0.8 && Math.abs(c.z - (target.bz + 0.5)) < 0.75) || null;
     if (cc) {
+      claimCart(cc);
       if (!coupPending || !minecarts.includes(coupPending)) { coupPending = cc; mpToast('Coupler: now click the cart that follows behind it'); }
       else if (coupPending === cc) { if (cc.front) { cc.front = null; mpToast('Uncoupled'); } else mpToast('Coupler cancelled'); coupPending = null; }
       else {
@@ -7114,6 +7231,7 @@ function breakBlock(bx, by, bz) {
 }
 
 function removeCart(cart) {
+  cartRemoved(cart);
   const idx = minecarts.indexOf(cart);
   if (idx !== -1) minecarts.splice(idx, 1);
   for (const c of minecarts) if (c.front === cart) c.front = null;
@@ -8390,7 +8508,7 @@ function renderStore() {
 // Minecart Physics & Track Following
 function updateFurnaces(dt) {
   for (const c of minecarts) {
-    if (c.type !== 'furnace') continue;
+    if (c.type !== 'furnace' || c.remote) continue;
     const inS = c.sl[0], fS = c.sl[1], oS = c.sl[2];
     const res = inS.id ? SMELT[inS.id] : undefined;
     const canCook = res !== undefined && (oS.id === 0 || (oS.id === res && oS.count < 64));
@@ -8433,6 +8551,16 @@ function updateFurnaces(dt) {
 }
 function updateMinecarts(dt) {
   for (const cart of minecarts) {
+    if (cart.remote) {
+      const near = Math.hypot(cart.x - player.x, cart.z - player.z) < 0.85 && Math.abs(cart.y - player.y) < 1.2 && !ridingCart && deadTimer <= 0 && !player.noclip && performance.now() > (cart.noClaim || 0);
+      if (near) claimCart(cart);   // walking into someone else's cart pushes it, so you take it over
+      else {
+        const kk = Math.min(1, dt * 12);
+        if (Math.abs(cart.tx - cart.x) + Math.abs(cart.tz - cart.z) > 6) { cart.x = cart.tx; cart.y = cart.ty; cart.z = cart.tz; }
+        else { cart.x += (cart.tx - cart.x) * kk; cart.y += (cart.ty - cart.y) * kk; cart.z += (cart.tz - cart.z) * kk; }
+        continue;
+      }
+    }
     const bx = Math.floor(cart.x);
     const bz = Math.floor(cart.z);
     let by = Math.floor(cart.y + 0.1);

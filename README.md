@@ -6,6 +6,10 @@ Features: terrain, caves, water and lava, redstone (dust, pressure plates, butto
 
 ## Changelog
 
+### v5.39.0
+- Multiplayer: minecarts are now shared. Everyone sees every minecart (including furnace carts, their fuel and the couplings between them), whether or not someone is riding it, and sees them move. Each cart is driven by one player; whoever rides, pushes, couples or opens a cart takes it over, and anyone can break any cart. If the player driving a cart leaves, the host takes it over. Carts a client places are kept in the host's world.
+- Players connected only through the cloud (not directly to each other) still can't see each other's carts, only the rider pose.
+
 ### v5.38.2
 - Multiplayer: you can now see other players' minecarts while they ride them. They sit in the cart (a furnace cart shows as a furnace cart) and it moves with them. This also works in cloud worlds; to see it there, the cloud worker in the `cloudflare` folder needs to be redeployed with the updated `worker.js`. Note that carts nobody is riding are still only in each player's own copy of the world.
 
