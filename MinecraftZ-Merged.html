@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.38.1</title>
+<title>MinecraftZ v5.38.2</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -4769,7 +4769,7 @@ function cloudPresence(pid, v) {
   if (!e) { e = { id: 'c' + pid, name: 'Player', x: 0, y: 0, z: 0, yaw: 0, pitch: 0, t: 0, seen: 0 }; cloudPlayers.set(pid, e); }
   if (e.t !== v.t) { e.t = v.t; e.seen = performance.now(); }
   e.name = String(v.n || 'Player').slice(0, 16);
-  e.x = num(v.x); e.y = num(v.y); e.z = num(v.z); e.yaw = num(v.yaw); e.pitch = num(v.pitch); e.dim = v.d === 1 ? 1 : 0;
+  e.x = num(v.x); e.y = num(v.y); e.z = num(v.z); e.yaw = num(v.yaw); e.pitch = num(v.pitch); e.dim = v.d === 1 ? 1 : 0; e.cart = v.c === 2 ? 2 : v.c === 1 ? 1 : 0;
 }
 function cloudVisiblePlayers() {
   if (MP.players.size) return MP.players.values();
@@ -4786,11 +4786,11 @@ function cloudSendPresence(dt) {
   const w = currentWorld;
   cloudReq(CLOUD_API, '/api/worlds/' + w.cid + '/players', 'POST', {
     id: settings.pid, name: myName(), x: player.x, y: player.y, z: player.z,
-    yaw: player.yaw, pitch: player.pitch, dim: netherMode ? 1 : 0
+    yaw: player.yaw, pitch: player.pitch, dim: netherMode ? 1 : 0, cart: (ridingCart ? (ridingCart.type === 'furnace' ? 2 : 1) : 0)
   }, w.ownerToken || w.cloudToken).then(d => {
     const stamp = Date.now();
     for (const p of (d.players || [])) if (p.id !== settings.pid) {
-      cloudPresence(p.id, { n: p.name, x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, d: p.dim, t: stamp });
+      cloudPresence(p.id, { n: p.name, x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, d: p.dim, c: p.cart, t: stamp });
     }
   }).catch(() => {});
 }
@@ -5219,7 +5219,7 @@ function mpHostMsg(conn, m) {
     mpToast(name + ' joined');
   } else if (m.t === 'pos') {
     const p = MP.players.get(conn.peer);
-    if (p) { p.x = num(m.x); p.y = num(m.y); p.z = num(m.z); p.yaw = num(m.yaw); p.pitch = num(m.pitch); p.dim = m.d === 1 ? 1 : 0; p.held = num(m.h) | 0; }
+    if (p) { p.x = num(m.x); p.y = num(m.y); p.z = num(m.z); p.yaw = num(m.yaw); p.pitch = num(m.pitch); p.dim = m.d === 1 ? 1 : 0; p.held = num(m.h) | 0; p.cart = m.c === 2 ? 2 : m.c === 1 ? 1 : 0; }
   } else if (m.t === 'sign') {
     if (!MP.conns.has(conn.peer)) return;
     mpApplySign(m);
@@ -5459,8 +5459,8 @@ $('hsBtn').addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPro
 
 function mpHostTick() {
   if (MP.role !== 'host' || !MP.conns.size) return;
-  const list = [{ id: MP.myId, name: myName(), x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch, dim: netherMode ? 1 : 0, h: heldId() || 0 }];
-  for (const p of MP.players.values()) list.push({ id: p.id, name: p.name, x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, dim: p.dim === 1 ? 1 : 0, h: p.held | 0 });
+  const list = [{ id: MP.myId, name: myName(), x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch, dim: netherMode ? 1 : 0, h: heldId() || 0, c: (ridingCart ? (ridingCart.type === 'furnace' ? 2 : 1) : 0) }];
+  for (const p of MP.players.values()) list.push({ id: p.id, name: p.name, x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, dim: p.dim === 1 ? 1 : 0, h: p.held | 0, c: p.cart | 0 });
   const msg = { t: 'players', list, wt: worldTime, day: dayCount, dl: settings.dayLen };
   for (const c of MP.conns.values()) { try { c.send(msg); } catch (e) {} }
 }
@@ -5468,7 +5468,7 @@ function mpHostTick() {
 // ----- client side -----
 function mpClientTick() {
   if (MP.role !== 'client' || !MP.hostConn || !MP.hostConn.open) return;
-  MP.hostConn.send({ t: 'pos', x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch, d: netherMode ? 1 : 0, h: heldId() || 0 });
+  MP.hostConn.send({ t: 'pos', x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch, d: netherMode ? 1 : 0, h: heldId() || 0, c: (ridingCart ? (ridingCart.type === 'furnace' ? 2 : 1) : 0) });
 }
 
 function surfaceY(x, z) {
@@ -5516,7 +5516,7 @@ function mpClientMsg(m) {
       let p = MP.players.get(q.id);
       if (!p) { p = { id: q.id }; MP.players.set(q.id, p); if (MP.role === 'client') mpToast(String(q.name || 'Player').slice(0, 16) + ' is here'); }
       p.name = String(q.name || 'Player').slice(0, 16);
-      p.x = num(q.x); p.y = num(q.y); p.z = num(q.z); p.yaw = num(q.yaw); p.pitch = num(q.pitch); p.dim = q.dim === 1 ? 1 : 0; p.held = num(q.h) | 0;
+      p.x = num(q.x); p.y = num(q.y); p.z = num(q.z); p.yaw = num(q.yaw); p.pitch = num(q.pitch); p.dim = q.dim === 1 ? 1 : 0; p.held = num(q.h) | 0; p.cart = q.c === 2 ? 2 : q.c === 1 ? 1 : 0;
     }
     for (const [id, p] of [...MP.players]) if (!seen.has(id)) { MP.players.delete(id); mpToast(p.name + ' left'); }
     if (Number.isFinite(m.dl) && m.dl > 0 && !isCloud()) netDayLen = m.dl;
@@ -5835,7 +5835,14 @@ function mpDrawPlayers(dt) {
     if (p.flash > 0) { p.flash = Math.max(0, p.flash - dt); gl.uniform1f(uFlashLoc, 0.5); }
     let ox = 0, oz = 0;
     if (p.ko) { const dk = Math.max(0, 1 - dt * 7); p.ko.x *= dk; p.ko.z *= dk; ox = p.ko.x; oz = p.ko.z; if (Math.abs(ox) + Math.abs(oz) < 0.01) p.ko = null; }
-    drawPlayerModel(p.sx + ox, p.sy, p.sz + oz, p.syaw + Math.PI, p.anim);
+    if (p.cart) {   // riding a minecart: draw the cart under them and sit them in it
+      const cy = p.sy - 0.15;
+      if (p.cart === 2) { const fm = furnaceModels[1]; gl.bindVertexArray(fm.vao); gl.uniform3f(uOffsetLoc, p.sx + ox, cy, p.sz + oz); gl.drawArrays(gl.TRIANGLES, 0, fm.count); }
+      else { gl.bindVertexArray(cartVao); gl.uniform3f(uOffsetLoc, p.sx + ox, cy, p.sz + oz); gl.drawArrays(gl.TRIANGLES, 0, cartVertCount); }
+      gl.bindVertexArray(pVao);
+    }
+    p.anim.sit = !!p.cart;
+    drawPlayerModel(p.sx + ox, p.cart ? p.sy - 0.1 : p.sy, p.sz + oz, p.syaw + Math.PI, p.anim);
     drawHeldWorld(p.sx + ox, p.sy, p.sz + oz, p.syaw + Math.PI, p.held | 0, p.anim);
     gl.uniform1f(uFlashLoc, 0);
   }

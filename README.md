@@ -6,6 +6,9 @@ Features: terrain, caves, water and lava, redstone (dust, pressure plates, butto
 
 ## Changelog
 
+### v5.38.2
+- Multiplayer: you can now see other players' minecarts while they ride them. They sit in the cart (a furnace cart shows as a furnace cart) and it moves with them. This also works in cloud worlds; to see it there, the cloud worker in the `cloudflare` folder needs to be redeployed with the updated `worker.js`. Note that carts nobody is riding are still only in each player's own copy of the world.
+
 ### v5.38.1
 - Pressure plates now trigger when you simply walk onto or stand on them. Before, they only fired if you jumped over them, because a standing player's feet sit a hair below the plate's block. They release when you step off.
 

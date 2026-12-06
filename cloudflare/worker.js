@@ -266,6 +266,7 @@ export class World {
         const name = String(body.name || "Player").replace(/[\u0000-\u001f]/g, "").slice(0, 16) || "Player";
         const values = [body.x, body.y, body.z, body.yaw, body.pitch].map(Number);
         const dim = body.dim === 1 ? 1 : 0;
+        const cart = body.cart === 2 ? 2 : body.cart === 1 ? 1 : 0;
         if (!/^[A-Za-z0-9_-]{8,64}$/.test(id) ||
             !values.every(Number.isFinite) ||
             Math.abs(values[0]) > 5000000 || values[1] < 0 || values[1] > 512 ||
@@ -275,9 +276,9 @@ export class World {
         }
         const now = Date.now();
         for (const [pid, q] of this.players) if (q.seen_at < now - 12000) this.players.delete(pid);
-        this.players.set(id, { id, name, x: values[0], y: values[1], z: values[2], yaw: values[3], pitch: values[4], dim, seen_at: now });
+        this.players.set(id, { id, name, x: values[0], y: values[1], z: values[2], yaw: values[3], pitch: values[4], dim, cart, seen_at: now });
         const players = [...this.players.values()].sort((a, b) => b.seen_at - a.seen_at).slice(0, 8)
-          .map((q) => ({ id: q.id, name: q.name, x: q.x, y: q.y, z: q.z, yaw: q.yaw, pitch: q.pitch, dim: q.dim }));
+          .map((q) => ({ id: q.id, name: q.name, x: q.x, y: q.y, z: q.z, yaw: q.yaw, pitch: q.pitch, dim: q.dim, cart: q.cart | 0 }));
         return json({ ok: true, players });
       }
 
