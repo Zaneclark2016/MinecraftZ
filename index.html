@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.37.1</title>
+<title>MinecraftZ v5.38.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -269,7 +269,8 @@ if ("serviceWorker" in navigator) {
   <p>
   <b>WASD</b> Move | <b>Space</b> Jump / Climb Up | <b>Shift</b> Climb Down<br>
   <b>Right-Click</b> / <b>E</b> Place Block, Use, Ride Minecart, Equip Armor<br>
-  <b>Left-Click</b> (hold in Survival) / <b>Q</b> Break Block or Attack<br>
+  <b>Left-Click</b> (hold in Survival) Break Block or Attack<br>
+  <b>Q</b> Drop one item (Survival) | <b>Ctrl+Q</b> Drop the whole stack | <b>Q</b> breaks blocks in Creative<br>
   <b>C</b> or <b>I</b> Inventory &amp; Crafting | <b>B</b> Resource Store (Survival) | <b>1-9</b> / Wheel Hotbar<br>
   <b>F</b> Get out of a Minecart (E no longer does) | <b>N</b> Noclip (Creative)</p>
 </div>
@@ -6398,7 +6399,10 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyE') handleUseOrPlace(true);
   if (e.code === 'KeyT') { e.preventDefault(); openChat(); return; }
   if (e.code === 'KeyH') { hsToggle(); return; }
-  if (e.code === 'KeyQ' && !isSurvival()) handleBreak();
+  if (e.code === 'KeyQ') {
+    if (isSurvival()) { e.preventDefault(); if (!e.repeat) dropHeld(e.ctrlKey); }   // Q drops one, Ctrl+Q drops the whole stack
+    else handleBreak();
+  }
   if (e.code === 'KeyF') {
     if (ridingCart) dismountCart();
   }
@@ -7136,7 +7140,7 @@ const mineBarEl = document.getElementById('mineBar');
 function resetMining() { mineKey = null; mineProgress = 0; mineCrack = null; mineBarEl.style.display = 'none'; }
 function updateMining(dt) {
   attackCd -= dt;
-  const held = locked && screen === null && deadTimer <= 0 && isSurvival() && !ridingCart && (mouseHeld || keys['KeyQ']);
+  const held = locked && screen === null && deadTimer <= 0 && isSurvival() && !ridingCart && mouseHeld;
   if (!held) { resetMining(); mineDenyKey = null; return; }
   if (mobileMiningPoint) mobileMiningRay = getTouchRay(mobileMiningPoint.x, mobileMiningPoint.y);
   const t = raycastTarget(mobileMiningRay);
@@ -7190,6 +7194,21 @@ function spawnDrop(x, y, z, id, count) {
   drops.push({ x, y, z, id, count, vx: (Math.random() - 0.5) * 2.5, vy: 3.5, vz: (Math.random() - 0.5) * 2.5, age: 0 });
 }
 
+// Throw the held item: Q drops one, Ctrl+Q the whole stack. Thrown items sit for a moment before you can pick them up again.
+function dropHeld(all) {
+  if (!isSurvival() || deadTimer > 0 || !locked || screen !== null) return;
+  const s = inv[selectedSlot];
+  if (!s || !s.id || s.count <= 0) return;
+  const n = all ? s.count : 1, ld = getLookDir();
+  spawnDrop(player.x + ld.x * 0.4, player.y + 1.4, player.z + ld.z * 0.4, s.id, n);
+  const d = drops[drops.length - 1];
+  d.vx = ld.x * 5; d.vz = ld.z * 5; d.vy = 2 + ld.y * 4; d.hold = 1.6;
+  s.count -= n;
+  if (s.count <= 0) { s.id = 0; s.count = 0; }
+  if (!handState.swing) handState.swing = 0.0001;
+  renderHotbar();
+}
+
 function updateDrops(dt) {
   for (let i = drops.length - 1; i >= 0; i--) {
     const d = drops[i];
@@ -7210,7 +7229,7 @@ function updateDrops(dt) {
     if (!isSolidAt(nx, d.y + 0.1, d.z)) d.x = nx; else d.vx = 0;
     if (!isSolidAt(d.x, d.y + 0.1, nz)) d.z = nz; else d.vz = 0;
 
-    if (isSurvival() && deadTimer <= 0 && d.age > 0.6) {
+    if (isSurvival() && deadTimer <= 0 && d.age > (d.hold || 0.6)) {
       const dx = player.x - d.x, dy = (player.y + 0.9) - d.y, dz = player.z - d.z;
       const dist = Math.hypot(dx, dy, dz);
       if (dist < 0.8) {

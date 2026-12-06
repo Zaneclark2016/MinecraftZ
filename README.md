@@ -6,6 +6,9 @@ Features: terrain, caves, water and lava, redstone (dust, pressure plates, butto
 
 ## Changelog
 
+### v5.38.0
+- Survival: press Q to drop one of the item you're holding, or Ctrl+Q to drop the whole stack. Dropped items fly out in front of you and can't be picked up again for about a second and a half. In Survival, Q no longer mines (hold Left-Click instead). In Creative, Q still breaks blocks.
+
 ### v5.37.1
 - Riding a minecart: E and right-click no longer get you out. They now use levers, buttons, doors and so on while you stay in the cart. Only F (or the touch Exit button) gets you out. While riding you can still right-click another furnace minecart to feed it, but E and right-click don't move you into a different cart.
 
