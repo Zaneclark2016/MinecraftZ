@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.38.0</title>
+<title>MinecraftZ v5.38.1</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -1711,7 +1711,7 @@ function modTick(dt) {
   }
   if (modHasPlates) {
     modEntities((ex, ey, ez) => {
-      const bx = Math.floor(ex), by = Math.floor(ey + 0.001), bz = Math.floor(ez), id = getBlock(bx, by, bz);
+      const bx = Math.floor(ex), by = Math.floor(ey + 0.08), bz = Math.floor(ez), id = getBlock(bx, by, bz);
       const m = id >= MOD_ID_LO ? MODB[id] : null;
       if (m && m.kind === 'plate' && !m.on && m.rs === 'pressure') setBlock(bx, by, bz, m.onId);
     });
@@ -1723,7 +1723,7 @@ function modTick(dt) {
     if (m.kind === 'button') { if (t >= a.until) setBlock(a.x, a.y, a.z, id - 1); }
     else {
       let on = false;
-      modEntities((ex, ey, ez) => { if (Math.floor(ex) === a.x && Math.floor(ey + 0.001) === a.y && Math.floor(ez) === a.z) on = true; });
+      modEntities((ex, ey, ez) => { if (Math.floor(ex) === a.x && Math.floor(ey + 0.08) === a.y && Math.floor(ez) === a.z) on = true; });
       if (on) a.occ = t; else if (t - a.occ > 0.25) setBlock(a.x, a.y, a.z, m.off);
     }
   }

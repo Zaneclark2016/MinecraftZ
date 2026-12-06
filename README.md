@@ -6,6 +6,9 @@ Features: terrain, caves, water and lava, redstone (dust, pressure plates, butto
 
 ## Changelog
 
+### v5.38.1
+- Pressure plates now trigger when you simply walk onto or stand on them. Before, they only fired if you jumped over them, because a standing player's feet sit a hair below the plate's block. They release when you step off.
+
 ### v5.38.0
 - Survival: press Q to drop one of the item you're holding, or Ctrl+Q to drop the whole stack. Dropped items fly out in front of you and can't be picked up again for about a second and a half. In Survival, Q no longer mines (hold Left-Click instead). In Creative, Q still breaks blocks.
 
