@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.39.0</title>
+<title>MinecraftZ v5.40.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -85,6 +85,9 @@
   .row .val { width: 44px; text-align: right; color: #ffd166; }
   .row.off { opacity: 0.4; }
   #fluidTint { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.15s; }
+  #sleepOv { position: fixed; inset: 0; pointer-events: none; display: none; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 22vh; gap: 12px; background: rgba(4, 6, 18, 0); z-index: 5; }
+  #sleepTxt { color: #fff; font: bold 18px system-ui, sans-serif; text-shadow: 0 2px 6px #000; text-align: center; }
+  #sleepLeave { pointer-events: auto; }
   #airBar { position: fixed; bottom: 124px; left: 50%; transform: translateX(-50%); width: 400px; text-align: right; color: #8cd4ff; font-size: 16px; letter-spacing: 1px; pointer-events: none; text-shadow: 0 0 2px #000; }
   #hearts { position: fixed; bottom: 100px; left: 50%; transform: translateX(-50%); display: none; gap: 1px; align-items: center; pointer-events: none; width: 400px; }
   #hearts .h { font-size: 20px; line-height: 20px; color: #3a1a1a; text-shadow: 0 0 2px #000; }
@@ -409,7 +412,7 @@ if ("serviceWorker" in navigator) {
   </div>
 </div>
 <img id="cursorItem" alt="">
-<div id="hearts"></div><div id="fluidTint"></div><div id="airBar"></div>
+<div id="hearts"></div><div id="fluidTint"></div><div id="sleepOv"><div id="sleepTxt"></div><button id="sleepLeave" class="btn" type="button">Leave Bed</button></div><div id="airBar"></div>
 <div id="tags"></div><div id="signLayer"></div>
 <div id="toasts"></div><div id="cloudDot"></div>
 <div id="mineBar"><div></div></div>
@@ -488,7 +491,8 @@ const TILE = {
   DOOR_LOW: 138, DOOR_UP: 139, DOOR_ICON: 140, TRAP: 141, TRAP_ICON: 142, CHEST_TOP: 143, CHEST_SIDE: 144, CHEST_FRONT: 145,
   DUST_OFF: 146, DUST_ON: 147, DUST_ICON: 148, LEVER_ICON: 149, RS_ORE: 150, LAMP_OFF: 151, LAMP_ON: 152,
   S_SWORD: 153, S_PICK: 154, S_AXE: 155,
-  TNT_TOP: 156, TNT_SIDE: 157, GUNPOWDER_ICON: 158
+  TNT_TOP: 156, TNT_SIDE: 157, GUNPOWDER_ICON: 158,
+  BED_RED: 202, BED_WHITE: 203, BED_ICON: 204   // v5.40: beds (row 25, after the crack stages)
 };
 // Fluids: 90 water source, 91-97 flowing water (distance from the source), 98 falling water;
 // 100 lava source, 101-103 flowing lava, 104 falling lava
@@ -673,6 +677,28 @@ atlasCanvas.height = ROWS * T;
       if (a * a + b * b > 1 && c * c + d * d > 1) return [0, 0, 0, 0];
       const n = tr() * 16, hi = y < 10 ? 14 : 0;
       return [92 + n + hi, 94 + n + hi, 100 + n + hi];
+    });
+  }
+
+  // Beds (v5.40): red blanket, white sheet/pillow, and the hotbar icon. Own noise so no other texture changes.
+  {
+    let bs = 9191;
+    const br = () => { bs = (bs * 1664525 + 1013904223) >>> 0; return (bs / 4294967296 - 0.5) * 2; };
+    paint(TILE.BED_RED, (x, y) => {
+      const n = br() * 8, fold = (y === 5 || y === 11) ? -26 : 0, edge = (x === 0 || x === 15 || y === 0 || y === 15) ? -18 : 0;
+      return [176 + n + fold + edge, 34 + n * 0.5 + fold * 0.4, 40 + n * 0.5 + fold * 0.4];
+    });
+    paint(TILE.BED_WHITE, (x, y) => {
+      const n = br() * 5, edge = (x === 0 || x === 15 || y === 0 || y === 15) ? -24 : 0;
+      return [232 + n + edge, 232 + n + edge, 236 + n + edge];
+    });
+    paint(TILE.BED_ICON, (x, y) => {
+      const n = br() * 6;
+      if (y >= 12 && (x === 1 || x === 2 || x === 13 || x === 14)) return [120 + n, 84 + n, 50 + n];   // legs
+      if (y >= 9 && y <= 11 && x >= 1 && x <= 14) return [150 + n, 108 + n, 66 + n];                 // wooden frame
+      if (y >= 6 && y <= 8 && x >= 1 && x <= 4) return [236 + n, 236 + n, 240 + n];                   // pillow
+      if (y >= 6 && y <= 8 && x >= 5 && x <= 14) return [182 + n, 36 + n, 42 + n];                   // blanket
+      return [0, 0, 0, 0];
     });
   }
 
@@ -1210,6 +1236,18 @@ BLOCK_MAP[137] = { id: 137, name: 'Trapdoor', top: TILE.TRAP, side: TILE.TRAP, b
 BLOCK_MAP[146] = { id: 146, name: 'Chest', top: TILE.CHEST_TOP, side: TILE.CHEST_SIDE, bot: TILE.CHEST_TOP, icon: TILE.CHEST_FRONT, solid: false, transparent: true, hidden: true };
 for (let i = 121; i <= 136; i++) { const o = (i >= 129 ? i - 129 : i - 121) & 1; const t = i >= 129 ? TILE.DOOR_UP : TILE.DOOR_LOW; BLOCK_MAP[i] = { id: i, name: 'Door', top: t, side: t, bot: t, icon: TILE.DOOR_ICON, solid: !o, transparent: true, hidden: true }; }
 for (let i = 138; i <= 145; i++) BLOCK_MAP[i] = { id: i, name: 'Trapdoor', top: TILE.TRAP, side: TILE.TRAP, bot: TILE.TRAP, icon: TILE.TRAP_ICON, solid: false, transparent: true, hidden: true };
+// Beds (v5.40): item 189. Each bed is two cells: the foot and the head (where the pillow is).
+// BED_DIR[f] points from the foot to the head. Foot states 18,19,44,99 and head states 119,167,168,169 (f = 0..3).
+const BED_FOOT = [18, 19, 44, 99], BED_HEAD = [119, 167, 168, 169], BED_DIR = [[0, -1], [0, 1], [-1, 0], [1, 0]], BED_TOP = 0.5625;
+const BED_LUT = new Int8Array(256).fill(-1);   // id -> f (foot) or 4 + f (head), -1 = not a bed
+BED_FOOT.forEach((id, f) => { BED_LUT[id] = f; }); BED_HEAD.forEach((id, f) => { BED_LUT[id] = 4 + f; });
+const isBed = (id) => id > 0 && id < 256 && BED_LUT[id] >= 0;
+const isBedHead = (id) => isBed(id) && BED_LUT[id] >= 4;
+BLOCK_MAP[189] = { id: 189, name: 'Bed', top: TILE.BED_RED, side: TILE.BED_RED, bot: TILE.PLANKS, icon: TILE.BED_ICON, solid: false, transparent: true, hidden: true };
+for (const id of BED_FOOT.concat(BED_HEAD)) BLOCK_MAP[id] = Object.assign({}, BLOCK_MAP[189], { id });
+// the other half of a bed (x, y, z of it), and the head cell + facing of any bed half
+function bedOther(x, y, z, id) { const s = BED_LUT[id], d = BED_DIR[s & 3], k = s >= 4 ? -1 : 1; return [x + d[0] * k, y, z + d[1] * k]; }
+function bedHeadOf(x, y, z, id) { const s = BED_LUT[id], d = BED_DIR[s & 3]; return s >= 4 ? [x, y, z, s & 3] : [x + d[0], y, z + d[1], s & 3]; }
 for (let i = 147; i <= 150; i++) BLOCK_MAP[i] = { id: i, name: 'Chest', top: TILE.CHEST_TOP, side: TILE.CHEST_SIDE, bot: TILE.CHEST_TOP, icon: TILE.CHEST_FRONT, solid: true, transparent: true, hidden: true };
 // slab footprint [x0,z0,x1,z1] of a door/trapdoor edge. f = facing (0 -z edge,1 +z,2 -x,3 +x); open swings it to the side
 function slabBox(f, open) {
@@ -1990,7 +2028,7 @@ const ITEM_DEFS = {
   166: { id: 166, name: 'Gunpowder', icon: TILE.GUNPOWDER_ICON }
 };
 const ALL_ITEM_IDS = [...ITEMS.map(i => i.id), 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 105, 106, 107, 108, 109, 110, 111, 112, 115, 116, 117, 118];
-ALL_ITEM_IDS.push(120, 137, 146, 151, 186, 188, 190, 162, 163, 164, 166);
+ALL_ITEM_IDS.push(120, 137, 146, 151, 186, 188, 190, 162, 163, 164, 166, 189);
 function itemInfo(id) { return ITEM_DEFS[id] || BLOCK_MAP[id]; }
 function stackMax(id) { return ITEM_DEFS[id] && ITEM_DEFS[id].tool || ITEM_DEFS[id] && ITEM_DEFS[id].armor ? 1 : 64; }
 
@@ -3462,6 +3500,28 @@ function buildChunkMesh(ch) {
           else { const b = slabBox(st >> 1, 0); pushBox(verts, x + b[0], y, z + b[1], x + b[2], y + 1, z + b[3], TILE.TRAP, TILE.TRAP, TILE.TRAP, lb); }
           continue;
         }
+        if (isBed(id)) {
+          // u runs along the bed (0 = foot side of this cell, 1 = head side), w across it
+          const s = BED_LUT[id], d = BED_DIR[s & 3], head = s >= 4;
+          const bb = (u0, u1, w0, w1, y0, y1, t, tt) => {
+            let X0, X1, Z0, Z1;
+            if (d[0] === 1) { X0 = u0; X1 = u1; Z0 = w0; Z1 = w1; }
+            else if (d[0] === -1) { X0 = 1 - u1; X1 = 1 - u0; Z0 = w0; Z1 = w1; }
+            else if (d[1] === 1) { Z0 = u0; Z1 = u1; X0 = w0; X1 = w1; }
+            else { Z0 = 1 - u1; Z1 = 1 - u0; X0 = w0; X1 = w1; }
+            pushBox(verts, x + X0, y + y0, z + Z0, x + X1, y + y1, z + Z1, tt === undefined ? t : tt, t, t, lb);
+          };
+          const L = 0.1875, P = TILE.PLANKS;
+          if (head) { bb(1 - L, 1, 0, L, 0, L, P); bb(1 - L, 1, 1 - L, 1, 0, L, P); }
+          else { bb(0, L, 0, L, 0, L, P); bb(0, L, 1 - L, 1, 0, L, P); }
+          bb(0, 1, 0, 1, L, 0.375, P);                                   // wooden frame
+          if (head) {
+            bb(0, 0.45, 0, 1, 0.375, BED_TOP, TILE.BED_RED);           // blanket
+            bb(0.45, 1, 0, 1, 0.375, BED_TOP, TILE.BED_WHITE);         // sheet
+            bb(0.55, 0.94, 0.12, 0.88, BED_TOP, 0.6875, TILE.BED_WHITE);   // pillow
+          } else bb(0, 1, 0, 1, 0.375, BED_TOP, TILE.BED_RED);
+          continue;
+        }
         if (isChest(id)) {
           const x0 = x + 0.0625, y0 = y, z0 = z + 0.0625, x1 = x + 0.9375, y1 = y + 0.875, z1 = z + 0.9375, fr = [3, 2, 5, 4][id - 147];
           for (let fc = 0; fc < 6; fc++) pushFace(verts, fc, x0, y0, z0, x1, y1, z1, fc === fr ? TILE.CHEST_FRONT : fc < 2 ? TILE.CHEST_TOP : TILE.CHEST_SIDE, lb);
@@ -3707,6 +3767,7 @@ function hlFit(id) {
   if (isDoor(id)) { const st = id - (id >= 129 ? 129 : 121), q = slabBox(st >> 1, st & 1); b = [q[0], 0, q[1], q[2], 1, q[3]]; }
   else if (isTrap(id)) { const st = id - 138; if (st & 1) { const q = slabBox(st >> 1, 0); b = [q[0], 0, q[1], q[2], 1, q[3]]; } else b = [0, 0, 0, 1, 0.1875, 1]; }
   else if (isChest(id)) b = [0.0625, 0, 0.0625, 0.9375, 0.875, 0.9375];
+  else if (isBed(id)) b = [0, 0, 0, 1, BED_TOP, 1];
   else if (isDust(id)) b = [0, 0, 0, 1, 0.06, 1];
   else if (id >= MOD_ID_LO && MODB[id] && MODB[id].kind === 'plate') b = [0.0625, 0, 0.0625, 0.9375, MODB[id].on ? 0.03 : 0.0625, 0.9375];
   else if (id >= MOD_ID_LO && MODB[id] && MODB[id].kind === 'button') b = modBtnBox(MODB[id].ori, MODB[id].on);
@@ -3737,6 +3798,106 @@ player.y = terrainHeight(8, 8) + 3;
 
 // ---------- Shared game state ----------
 const mobs = [];
+// ---------- Beds and sleeping (v5.40) ----------
+let bedSpawn = null;            // { x, y, z } of your bed's head cell: where you come back after dying
+let sleeping = null;            // { x, y, z, f, t } while you are lying in a bed (head cell)
+const cloudSleep = new Map();   // cloud worlds: player id -> the night they went to bed in
+function eyeHeightY() { return ridingCart ? ridingCart.y + 1.15 : sleeping ? player.y + 0.32 : player.y + 1.62; }
+const bedNight = () => worldTime >= 0.5 ? dayCount : dayCount - 1;   // which night it is (a night runs from dusk to the next dawn)
+const bedTimeOk = () => isSurvival() && !brawlWorld && !netherMode && daylight() < 0.3;
+// where to draw a sleeper: feet toward the foot end, head on the pillow
+function bedLiePose(hx, hy, hz, f) {
+  const d = BED_DIR[f];
+  return { x: hx + 0.5 - d[0] * 1.42, y: hy + BED_TOP - 0.04, z: hz + 0.5 - d[1] * 1.42, yaw: Math.atan2(-d[0], -d[1]) };
+}
+function bedMonsters(x, y, z) {
+  return mobs.some((m) => m.kind === 'hostile' && m.hp > 0 && Math.abs(m.x - x) < 8 && Math.abs(m.z - z) < 8 && Math.abs(m.y - y) < 5);
+}
+function useBed(x, y, z, id) {
+  if (sleeping || ridingCart || deadTimer > 0) return;
+  const [hx, hy, hz, f] = bedHeadOf(x, y, z, id);
+  if (netherMode) { mpToast("Beds don't work in the Nether"); return; }
+  if (!isSurvival() || brawlWorld) { mpToast('Beds only work in Survival'); return; }
+  if (!bedSpawn || bedSpawn.x !== hx || bedSpawn.y !== hy || bedSpawn.z !== hz) { bedSpawn = { x: hx, y: hy, z: hz }; worldDirty = true; mpToast('Respawn point set'); }
+  if (!bedTimeOk()) { mpToast('You can only sleep at night'); return; }
+  if (bedMonsters(hx + 0.5, hy, hz + 0.5)) { mpToast('You may not rest now, there are monsters nearby'); return; }
+  const d = BED_DIR[f];
+  sleeping = { x: hx, y: hy, z: hz, f, t: 0, back: { x: player.x, y: player.y, z: player.z } };
+  player.x = hx + 0.5; player.z = hz + 0.5; player.y = hy + BED_TOP + 0.01;
+  player.vx = player.vy = player.vz = 0;
+  player.yaw = Math.atan2(d[0], d[1]); player.pitch = 0.35;   // looking down the bed toward your feet, a little upward
+  for (const k in keys) keys[k] = false;
+  if (isCloud() && currentWorld.cloudRole !== 'visitor') { cloudSleep.set(settings.pid, bedNight()); cloudPending.set('signs/~s_' + settings.pid, { d: bedNight() }); cloudDirty = true; cloudFlush(); }
+}
+function wakeUp(msg) {
+  if (!sleeping) return;
+  const sl = sleeping;
+  sleeping = null;
+  // stand up beside the bed if there is room, otherwise on top of it
+  const spots = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  let placed = false;
+  for (const c of spots) {
+    for (const cell of [[sl.x, sl.z], [sl.x - BED_DIR[sl.f][0], sl.z - BED_DIR[sl.f][1]]]) {
+      const nx = cell[0] + c[0], nz = cell[1] + c[1];
+      if (!isSolidAt(nx, sl.y, nz) && !isSolidAt(nx, sl.y + 1, nz) && !isBed(getBlock(nx, sl.y, nz)) && isSolidAt(nx, sl.y - 1, nz)) { player.x = nx + 0.5; player.z = nz + 0.5; player.y = sl.y; placed = true; break; }
+    }
+    if (placed) break;
+  }
+  if (!placed) { player.x = sl.x + 0.5; player.z = sl.z + 0.5; player.y = sl.y + BED_TOP + 0.01; }
+  player.vx = player.vy = player.vz = 0;
+  if (isCloud() && currentWorld && currentWorld.cloudRole !== 'visitor') { cloudSleep.delete(settings.pid); cloudPending.set('signs/~s_' + settings.pid, null); cloudDirty = true; cloudFlush(); }
+  if (msg) mpToast(msg);
+}
+// everyone who is here (in the overworld) has to be in bed before the night is skipped
+function bedSleepers() {
+  let inBed = sleeping ? 1 : 0, total = 1;
+  if (isCloud()) {
+    const now = performance.now(), night = bedNight();
+    for (const [pid, e] of cloudPlayers) { if (now - e.seen > 9000 || e.dim === 1) continue; total++; if (cloudSleep.get(pid) === night) inBed++; }
+  } else if (MP.role !== 'none') {
+    for (const q of MP.players.values()) { if (q.dim === 1) continue; total++; if (q.sleep) inBed++; }
+  }
+  return { inBed, total };
+}
+function skipNight() {
+  if (isCloud()) {
+    const D = DAY_MIN * 60000, tt = (Date.now() - currentWorld.epoch + (currentWorld.skipMs || 0)) / D + 0.08;
+    const fl = Math.floor(tt), target = (tt - fl > 0.5 ? fl + 1 : fl) + 0.03;
+    if (target <= tt) return;
+    currentWorld.skipMs = (currentWorld.skipMs || 0) + (target - tt) * D;
+    if (currentWorld.cloudRole !== 'visitor') { cloudPending.set('signs/~z', { o: Math.round(currentWorld.skipMs) }); cloudDirty = true; cloudFlush(); }
+    tickClock();
+    return;
+  }
+  if (worldTime > 0.5) dayCount++;
+  worldTime = 0.03;
+  if (MP.role === 'host') mpHostTick();
+}
+function updateSleep(dt) {
+  const ov = $('sleepOv');
+  if (!sleeping) { if (ov.style.display !== 'none') ov.style.display = 'none'; return; }
+  sleeping.t += dt;
+  player.x = sleeping.x + 0.5; player.z = sleeping.z + 0.5; player.y = sleeping.y + BED_TOP + 0.01;
+  player.vx = player.vy = player.vz = 0;
+  if (!inGame || deadTimer > 0) { wakeUp(''); return; }
+  if (!isBedHead(getBlock(sleeping.x, sleeping.y, sleeping.z))) { wakeUp('Your bed was broken'); return; }
+  if (!bedTimeOk()) { wakeUp(daylight() > 0.5 ? 'Good morning!' : ''); return; }
+  const moving = keys['KeyW'] || keys['KeyA'] || keys['KeyS'] || keys['KeyD'] || keys['Space'] || keys['ShiftLeft'] || Math.abs(touchMove.x) + Math.abs(touchMove.y) > 0.3;
+  if (moving && sleeping.t > 0.4) { wakeUp(''); return; }
+  const { inBed, total } = bedSleepers();
+  if (sleeping.t >= 2.5 && inBed >= total) {
+    if (isCloud() || !(MP.role === 'client' || guestSession)) skipNight();   // a joined player waits for the host to skip it
+  }
+  ov.style.display = 'flex';
+  ov.style.background = 'rgba(4, 6, 18, ' + Math.min(0.88, sleeping.t / 2.5 * 0.88).toFixed(3) + ')';
+  const who = total > 1 ? inBed + ' of ' + total + ' players in bed' + (inBed < total ? ' - everyone has to sleep to skip the night' : '') : 'Sleeping...';
+  const tip = touchMode ? '' : '  (move or press Shift to get up)';
+  const txt = who + tip;
+  if ($('sleepTxt').textContent !== txt) $('sleepTxt').textContent = txt;
+}
+document.getElementById('sleepLeave').addEventListener('click', (e) => { e.stopPropagation(); wakeUp(''); });
+document.getElementById('sleepLeave').addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); wakeUp(''); }, { passive: false });
+
 const villagers = [];
 const villagerChunks = new Set();
 const drops = [];
@@ -3846,6 +4007,7 @@ function newWorld() {
     signs.clear(); chests.clear();
     worldTime = 0.08; dayCount = 1;
   }
+  bedSpawn = null; sleeping = null;
   player.x = 8.5; player.z = 8.5;
   player.y = terrainHeight(8, 8) + 3;
   player.vx = player.vy = player.vz = 0;
@@ -4180,7 +4342,8 @@ for (const [m, sw, pk, ax, hm, ch] of [
   shaped(hm, 1, ['MMM', 'M.M'], key);
   shaped(ch, 1, ['M.M', 'MMM', 'MMM'], key);
 }
-shaped(165, 1, ['GSG', 'SGS', 'GSG'], { G: 166, S: 13 });   // TNT: 5 gunpowder + 4 sand
+shaped(165, 1, ['GSG', 'SGS', 'GSG'], { G: 166, S: 13 });
+for (const w of [55, 56, 57, 58]) shaped(189, 1, ['WWW', 'PPP'], { W: w, P: 5 });   // Bed: 3 wool (one colour) over 3 planks   // TNT: 5 gunpowder + 4 sand
 shaped(162, 1, ['M', 'M', 'S'], { M: 6, S: 20 }); shaped(163, 1, ['MMM', '.S.', '.S.'], { M: 6, S: 20 }); shaped(164, 1, ['MM', 'MS', '.S'], { M: 6, S: 20 });   // stone tools
 for (const r of RECIPES) {
   if (r.less) { r.cells = r.less.slice(); r.w = Math.min(3, r.cells.length); r.rows = null; }
@@ -4554,7 +4717,8 @@ function saveWorld() {
       overworldEdits: serializeEditMap(netherMode ? overworldEdits : edits),
       netherEdits: serializeEditMap(netherMode ? edits : netherEdits),
       portalReturn: portalReturn ? { ...portalReturn } : null,
-      player: deadTimer > 0 ? { x: 8.5, y: terrainHeight(8, 8) + 3, z: 8.5, yaw: player.yaw, pitch: player.pitch }
+      bed: bedSpawn ? [bedSpawn.x, bedSpawn.y, bedSpawn.z] : null,
+      player: deadTimer > 0 ? (bedSpawn && !netherMode ? { x: bedSpawn.x + 0.5, y: bedSpawn.y + BED_TOP + 0.01, z: bedSpawn.z + 0.5, yaw: player.yaw, pitch: player.pitch } : { x: 8.5, y: terrainHeight(8, 8) + 3, z: 8.5, yaw: player.yaw, pitch: player.pitch })
                             : { x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch },
       hp: deadTimer > 0 ? maxHp : hp, maxHp, deaths, worldTime, dayCount,
       inv: inv.map(s => [s.id, s.count]),
@@ -4613,6 +4777,7 @@ function loadSaveInto(entry) {
     hp = Math.max(1, Math.min(maxHp, d.hp || maxHp));
     worldTime = d.worldTime || 0.08;
     dayCount = d.dayCount || 1;
+    bedSpawn = Array.isArray(d.bed) && d.bed.length === 3 && d.bed.every(Number.isInteger) ? { x: d.bed[0], y: d.bed[1], z: d.bed[2] } : null;
     (d.inv || []).forEach((p, i) => { if (i < 36 && p[0] && ITEMS_OK(p[0])) inv[i] = { id: p[0], count: p[1] }; });
     (d.known || []).forEach((id) => { if (ITEMS_OK(id)) known.add(id); });
     for (const k of ['head', 'chest']) armor[k] = ITEMS_OK(d.armor && d.armor[k]) ? d.armor[k] : 0;
@@ -4663,6 +4828,7 @@ function startWorld(entry, pre) {
   pendingReset = false; deadTimer = 0;
   $('death').style.display = 'none';
   maxHp = 20; deaths = 0; hp = 20; worldTime = 0.08; dayCount = 1;
+  bedSpawn = null; sleeping = null; cloudSleep.clear();
   for (let i = 0; i < 36; i++) inv[i] = emptySlot();
   armor.head = 0; armor.chest = 0; selectedSlot = 0;
   for (let i = 0; i < 9; i++) creativeBar[i] = { id: i + 1, count: 1 };
@@ -4695,6 +4861,7 @@ function startWorld(entry, pre) {
 }
 
 function quitToMenu() {
+  if (sleeping) wakeUp('');
   saveWorld();
   if (isCloud()) { cloudFlush(true); cloudPersistPend(currentWorld); cloudPending.clear(); }
   cloudStop();
@@ -4897,7 +5064,7 @@ function cloudSendPresence(dt) {
     }
   }).catch(() => {});
 }
-function cloudSetSign(k,v){if(String(k).startsWith('~t_')){const q=/^(-?\d+)_(\d+)_(-?\d+)$/.exec(String(k).slice(3));if(q&&v&&typeof v==='object')tttApplyRemote(q[1]+','+q[2]+','+q[3],v);return;}if(String(k).startsWith('~k_')){const q=/^(-?\d+)_(\d+)_(-?\d+)$/.exec(String(k).slice(3));if(q){const key=q[1]+','+q[2]+','+q[3];if(v&&typeof v==='object')chests.set(key,chestParse(v.k));else chests.delete(key);if(guiChest===key&&screen==='inv')renderInv();}return;}if(String(k).startsWith('~p_')){cloudPresence(String(k).slice(3),v);return;}if(String(k).startsWith('~c_')){cloudChat(String(k).slice(3),v);return;}const m=/^(-?\d+)_(\d+)_(-?\d+)$/.exec(k);if(!m)return;const key=m[1]+','+m[2]+','+m[3];if(v===null||typeof v!=='object')signs.delete(key);else signs.set(key,{text:cleanSign(v.t),face:v.f===1?1:0});markChunkDirty(Math.floor(+m[1]/CHUNK_SIZE),Math.floor(+m[3]/CHUNK_SIZE));}
+function cloudSetSign(k,v){if(String(k)==='~z'){if(v&&typeof v==='object'&&Number.isFinite(v.o)&&v.o>=0&&currentWorld)currentWorld.skipMs=Math.max(currentWorld.skipMs||0,v.o);return;}if(String(k).startsWith('~s_')){const sp=String(k).slice(3);if(v&&typeof v==='object'&&Number.isFinite(v.d))cloudSleep.set(sp,v.d);else cloudSleep.delete(sp);return;}if(String(k).startsWith('~t_')){const q=/^(-?\d+)_(\d+)_(-?\d+)$/.exec(String(k).slice(3));if(q&&v&&typeof v==='object')tttApplyRemote(q[1]+','+q[2]+','+q[3],v);return;}if(String(k).startsWith('~k_')){const q=/^(-?\d+)_(\d+)_(-?\d+)$/.exec(String(k).slice(3));if(q){const key=q[1]+','+q[2]+','+q[3];if(v&&typeof v==='object')chests.set(key,chestParse(v.k));else chests.delete(key);if(guiChest===key&&screen==='inv')renderInv();}return;}if(String(k).startsWith('~p_')){cloudPresence(String(k).slice(3),v);return;}if(String(k).startsWith('~c_')){cloudChat(String(k).slice(3),v);return;}const m=/^(-?\d+)_(\d+)_(-?\d+)$/.exec(k);if(!m)return;const key=m[1]+','+m[2]+','+m[3];if(v===null||typeof v!=='object')signs.delete(key);else signs.set(key,{text:cleanSign(v.t),face:v.f===1?1:0});markChunkDirty(Math.floor(+m[1]/CHUNK_SIZE),Math.floor(+m[3]/CHUNK_SIZE));}
 function cloudApply(path,data){const p=String(path).split('/').filter(Boolean);if(!p.length){if(data&&typeof data==='object'){if(data.edits)cloudApply('/edits',data.edits);if(data.signs)cloudApply('/signs',data.signs);}}else if(p[0]==='edits'){if(p.length===1&&Array.isArray(data))for(const e of data)cloudSetCell(e.chunk,e.blockIndex,e.value);else if(p.length===1&&data&&typeof data==='object')for(const k in data)cloudApply('/edits/'+k,data[k]);else if(p.length===2&&data&&typeof data==='object')for(const i in data)cloudSetCell(p[1],i,data[i]);else if(p.length===3&&data!==null)cloudSetCell(p[1],p[2],data);}else if(p[0]==='signs'){if(p.length===1&&Array.isArray(data))for(const e of data){let v=null;try{v=JSON.parse(e.value);}catch(x){}cloudSetSign(e.coords,v);}else if(p.length===1&&data&&typeof data==='object')for(const k in data)cloudSetSign(k,data[k]);else if(p.length===2){let v=data;if(typeof v==='string'){try{v=JSON.parse(v);}catch(e){v=null;}}cloudSetSign(p[1],v);}}}
 function cloudApplySnapshot(d){if(!d)return;if(Array.isArray(d.edits))cloudApply('/edits',d.edits);if(Array.isArray(d.signs))cloudApply('/signs',d.signs);}
 async function cloudPoll(){if(!isCloud()||cloudPollBusy)return;const w=currentWorld;cloudPollBusy=true;try{const d=await cloudReq(CLOUD_API,'/api/worlds/'+w.cid+(w.cloudVer?'?v='+w.cloudVer:''),'GET',undefined,w.cloudToken);if(d&&d.ver)w.cloudVer=d.ver;if(currentWorld===w&&!(d&&d.unchanged))cloudApplySnapshot(d);}catch(e){if(currentWorld===w)$('cloudDot').textContent='Cloud: '+e.message;}finally{cloudPollBusy=false;}}
@@ -5324,7 +5491,7 @@ function mpHostMsg(conn, m) {
     mpToast(name + ' joined');
   } else if (m.t === 'pos') {
     const p = MP.players.get(conn.peer);
-    if (p) { p.x = num(m.x); p.y = num(m.y); p.z = num(m.z); p.yaw = num(m.yaw); p.pitch = num(m.pitch); p.dim = m.d === 1 ? 1 : 0; p.held = num(m.h) | 0; p.cart = m.c === 2 ? 2 : m.c === 1 ? 1 : 0; }
+    if (p) { p.x = num(m.x); p.y = num(m.y); p.z = num(m.z); p.yaw = num(m.yaw); p.pitch = num(m.pitch); p.dim = m.d === 1 ? 1 : 0; p.held = num(m.h) | 0; p.cart = m.c === 2 ? 2 : m.c === 1 ? 1 : 0; p.sleep = m.s === 1; }
   } else if (m.t === 'carts') {
     if (MP.conns.has(conn.peer)) mpCartsFromClient(conn.peer, m);
   } else if (m.t === 'cartdel') {
@@ -5568,8 +5735,8 @@ $('hsBtn').addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPro
 
 function mpHostTick() {
   if (MP.role !== 'host' || !MP.conns.size) return;
-  const list = [{ id: MP.myId, name: myName(), x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch, dim: netherMode ? 1 : 0, h: heldId() || 0, c: (ridingCart ? (ridingCart.type === 'furnace' ? 2 : 1) : 0) }];
-  for (const p of MP.players.values()) list.push({ id: p.id, name: p.name, x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, dim: p.dim === 1 ? 1 : 0, h: p.held | 0, c: p.cart | 0 });
+  const list = [{ id: MP.myId, name: myName(), x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch, dim: netherMode ? 1 : 0, h: heldId() || 0, c: (ridingCart ? (ridingCart.type === 'furnace' ? 2 : 1) : 0), s: sleeping ? 1 : 0 }];
+  for (const p of MP.players.values()) list.push({ id: p.id, name: p.name, x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, dim: p.dim === 1 ? 1 : 0, h: p.held | 0, c: p.cart | 0, s: p.sleep ? 1 : 0 });
   const msg = { t: 'players', list, wt: worldTime, day: dayCount, dl: settings.dayLen };
   for (const c of MP.conns.values()) { try { c.send(msg); } catch (e) {} }
   mpCartsHostTick();
@@ -5578,7 +5745,7 @@ function mpHostTick() {
 // ----- client side -----
 function mpClientTick() {
   if (MP.role !== 'client' || !MP.hostConn || !MP.hostConn.open) return;
-  MP.hostConn.send({ t: 'pos', x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch, d: netherMode ? 1 : 0, h: heldId() || 0, c: (ridingCart ? (ridingCart.type === 'furnace' ? 2 : 1) : 0) });
+  MP.hostConn.send({ t: 'pos', x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch, d: netherMode ? 1 : 0, h: heldId() || 0, c: (ridingCart ? (ridingCart.type === 'furnace' ? 2 : 1) : 0), s: sleeping ? 1 : 0 });
   mpCartsClientTick();
 }
 
@@ -5631,7 +5798,7 @@ function mpClientMsg(m) {
       let p = MP.players.get(q.id);
       if (!p) { p = { id: q.id }; MP.players.set(q.id, p); if (MP.role === 'client') mpToast(String(q.name || 'Player').slice(0, 16) + ' is here'); }
       p.name = String(q.name || 'Player').slice(0, 16);
-      p.x = num(q.x); p.y = num(q.y); p.z = num(q.z); p.yaw = num(q.yaw); p.pitch = num(q.pitch); p.dim = q.dim === 1 ? 1 : 0; p.held = num(q.h) | 0; p.cart = q.c === 2 ? 2 : q.c === 1 ? 1 : 0;
+      p.x = num(q.x); p.y = num(q.y); p.z = num(q.z); p.yaw = num(q.yaw); p.pitch = num(q.pitch); p.dim = q.dim === 1 ? 1 : 0; p.held = num(q.h) | 0; p.cart = q.c === 2 ? 2 : q.c === 1 ? 1 : 0; p.sleep = q.s === 1;
     }
     for (const [id, p] of [...MP.players]) if (!seen.has(id)) { MP.players.delete(id); mpToast(p.name + ' left'); }
     if (Number.isFinite(m.dl) && m.dl > 0 && !isCloud()) netDayLen = m.dl;
@@ -5652,6 +5819,7 @@ function mpClientMsg(m) {
 
 // Replace our copy of the world with the host's and stand next to them
 function mpFinishJoin() {
+  if (sleeping) wakeUp(''); bedSpawn = null;
   const w = MP.pending;
   MP.pending = null;
   if (!w) return;
@@ -5812,6 +5980,12 @@ function walkAnimStep(anim, speed, dt) {
 function drawPlayerModel(ox, oy, oz, yaw, anim) {
   gl.uniform3f(uOffsetLoc, ox, oy, oz);
   gl.uniform1f(uYawLoc, yaw);
+  if (anim && anim.lie) {   // asleep in a bed: the whole body tipped onto its back (feet at the offset, head toward -z before the yaw)
+    gl.uniform1f(uPivotYLoc, 0); gl.uniform1f(uSwingLoc, -Math.PI / 2);
+    gl.drawArrays(gl.TRIANGLES, 0, pVertCount);
+    gl.uniform1f(uSwingLoc, 0);
+    return;
+  }
   const sit = !!(anim && anim.sit);
   const s = anim ? Math.sin(anim.ph) * anim.amp * 0.85 : 0;
   if (!sit && Math.abs(s) < 0.002 && !(anim && anim.amp > 0.02)) { gl.uniform1f(uSwingLoc, 0); gl.drawArrays(gl.TRIANGLES, 0, pVertCount); return; }
@@ -5957,6 +6131,13 @@ function mpDrawPlayers(dt) {
       gl.bindVertexArray(pVao);
     }
     p.anim.sit = !!p.cart;
+    if (p.sleep) {
+      const hb = getBlock(Math.floor(p.x), Math.floor(p.y - 0.3), Math.floor(p.z));
+      const L = bedLiePose(Math.floor(p.x), Math.floor(p.y - 0.3), Math.floor(p.z), isBedHead(hb) ? BED_LUT[hb] & 3 : 0);
+      p.anim.lie = true; drawPlayerModel(L.x, L.y, L.z, L.yaw, p.anim); p.anim.lie = false;
+      gl.uniform1f(uFlashLoc, 0);
+      continue;
+    }
     drawPlayerModel(p.sx + ox, p.cart ? p.sy - 0.1 : p.sy, p.sz + oz, p.syaw + Math.PI, p.anim);
     drawHeldWorld(p.sx + ox, p.sy, p.sz + oz, p.syaw + Math.PI, p.held | 0, p.anim);
     gl.uniform1f(uFlashLoc, 0);
@@ -5977,7 +6158,7 @@ function mpUpdateTags(proj, view) {
     let el = tagEls.get(p.id);
     if (!el) { el = document.createElement('div'); el.className = 'tag'; tagsEl.appendChild(el); tagEls.set(p.id, el); }
     if (el.textContent !== p.name) el.textContent = p.name;
-    const x = p.sx, y = p.sy + 2.15, z = p.sz;
+    const x = p.sx, y = p.sy + (p.sleep ? 0.9 : 2.15), z = p.sz;   // a player asleep in bed is lying down
     const vx = view[0] * x + view[4] * y + view[8] * z + view[12];
     const vy = view[1] * x + view[5] * y + view[9] * z + view[13];
     const vz = view[2] * x + view[6] * y + view[10] * z + view[14];
@@ -6724,7 +6905,7 @@ function getLookDir() {
 
 // Build a world-space ray through the exact screen position touched on mobile.
 function getTouchRay(screenX, screenY) {
-  const eyeY = ridingCart ? (ridingCart.y + 1.15) : (player.y + 1.62);
+  const eyeY = eyeHeightY();
   let ox = player.x, oy = eyeY, oz = player.z;
   let yaw = player.yaw, pitch = player.pitch;
   if (settings.view !== 'first') {
@@ -6790,7 +6971,7 @@ function rayAABB(ox, oy, oz, d, minX, minY, minZ, maxX, maxY, maxZ, maxDist) {
 
 function raycastTarget(rayOverride = null) {
   const eyeX = rayOverride ? rayOverride.ox : player.x;
-  const eyeY = rayOverride ? rayOverride.oy : (ridingCart ? (ridingCart.y + 1.15) : (player.y + 1.62));
+  const eyeY = rayOverride ? rayOverride.oy : eyeHeightY();
   const eyeZ = rayOverride ? rayOverride.oz : player.z;
   const dir = rayOverride ? rayOverride.dir : getLookDir();
 
@@ -6905,6 +7086,7 @@ function lightNetherPortalFromFrame(bx, by, bz) {
 }
 
 function handleUseOrPlace(viaKey, targetOverride) {
+  if (sleeping) return;
   if (!handState.swing) handState.swing = 0.0001;
   if (deadTimer > 0 || hsFrozen()) return;
   if (hsTryTag()) return;
@@ -6979,6 +7161,7 @@ function handleUseOrPlace(viaKey, targetOverride) {
     if (isDoor(tid)) { toggleDoor(target.bx, target.by, target.bz); return; }
     if (isTrap(tid)) { setBlock(target.bx, target.by, target.bz, 138 + ((tid - 138) ^ 1)); return; }
     if (isChest(tid)) { openChest(target.bx, target.by, target.bz); return; }
+    if (isBed(tid)) { useBed(target.bx, target.by, target.bz, tid); return; }
     if (isLever(tid)) { setBlock(target.bx, target.by, target.bz, 152 + ((tid - 152) ^ 1)); return; }
     if (tid >= MOD_ID_LO && MODB[tid] && MODB[tid].kind === 'button') { if (!MODB[tid].on) setBlock(target.bx, target.by, target.bz, tid + 1); return; }
     if (MODEV.use_block.size && modFire('use_block', tid, { x: target.bx, y: target.by, z: target.bz })) return;
@@ -7079,6 +7262,17 @@ function handleUseOrPlace(viaKey, targetOverride) {
     openSignEditor(px, py, pz);
     return;
   }
+  if (item.id === 189) {
+    const lk = getLookDir(), f = Math.abs(lk.x) > Math.abs(lk.z) ? (lk.x > 0 ? 3 : 2) : (lk.z > 0 ? 1 : 0);
+    const hx = px + BED_DIR[f][0], hz = pz + BED_DIR[f][1];
+    if (getBlock(px, py, pz) !== 0 || getBlock(hx, py, hz) !== 0) { mpToast('Not enough room for a bed (it is 2 blocks long)'); return; }
+    if (!isSolidAt(px, py - 1, pz) || !isSolidAt(hx, py - 1, hz)) { mpToast('A bed needs solid ground under both halves'); return; }
+    const inCell = (cx, cz) => player.x + 0.3 > cx && player.x - 0.3 < cx + 1 && player.z + 0.3 > cz && player.z - 0.3 < cz + 1 && player.y < py + BED_TOP && player.y + 1.75 > py;
+    if (inCell(px, pz) || inCell(hx, hz)) { mpToast('Step out of the way to place the bed'); return; }
+    setBlock(px, py, pz, BED_FOOT[f]); setBlock(hx, py, hz, BED_HEAD[f]);
+    consumeHeld();
+    return;
+  }
   if (item.id === 120 || item.id === 137 || item.id === 146) {
     const lk = getLookDir(), f = Math.abs(lk.x) > Math.abs(lk.z) ? (lk.x > 0 ? 2 : 3) : (lk.z > 0 ? 0 : 1);
     const inMe = Math.floor(player.x) === px && Math.floor(player.z) === pz && player.y < py + 2 && player.y + 1.75 > py;
@@ -7156,12 +7350,14 @@ for (let i = 170; i <= 185; i++) DROP_OF[i] = 188;
 for (let i = 121; i <= 136; i++) DROP_OF[i] = 120;
 for (let i = 138; i <= 145; i++) DROP_OF[i] = 137;
 for (let i = 147; i <= 150; i++) DROP_OF[i] = 146;
+for (const i of BED_FOOT.concat(BED_HEAD)) DROP_OF[i] = 189;   // breaking either half gives one bed (the other half just disappears)
 // Seconds to break by hand
 const HARDNESS = { 1: 0.6, 2: 0.5, 3: 0.4, 4: 2.0, 5: 1.5, 6: 4.0, 7: 0.4, 45: 0.4, 46: 0.4, 47: 0.4, 8: 0.3, 10: 0.25, 11: 0.1, 12: 0.5, 13: 0.5, 14: 0.5, 15: 6.0, 16: 7.0, 17: 9.0, 61: 5.0, 48: 3.0, 49: 3.0, 50: 0.7, 51: 0.7, 52: 0.3, 53: 15.0, 54: 1.2, 55: 0.5, 56: 0.5, 57: 0.5, 58: 0.5, 59: 1.5, 60: 0.5, 114: 0.5 };
 for (let i = 121; i <= 145; i++) HARDNESS[i] = 1.0;
 for (let i = 147; i <= 150; i++) HARDNESS[i] = 1.5;
 for (let i = 152; i <= 161; i++) HARDNESS[i] = 0.4;
 for (let i = 170; i <= 185; i++) HARDNESS[i] = 0.1;
+for (const i of BED_FOOT.concat(BED_HEAD)) HARDNESS[i] = 0.3;
 HARDNESS[165] = 0.1; HARDNESS[186] = 0.5; HARDNESS[187] = 0.5; HARDNESS[190] = 5.0;
 const STONEY = new Set([6, 48, 49, 59]);   // pickaxes break these quickly
 const ORE_DROP = { 15: 26, 16: 27, 17: 28, 61: 62, 190: 188 };
@@ -7211,11 +7407,12 @@ function mineSpeed(id) {
 }
 
 function breakBlock(bx, by, bz) {
-  if (brawlWorld) return;
+  if (brawlWorld || sleeping) return;
   const id = getBlock(bx, by, bz);
   if (!id || by < 1) return;
   if (isSurvival() && !canMineBlock(id)) { mpToast(mineNeedMsg(id)); return; }
   if (isDoor(id)) { const oy = id >= 129 ? by - 1 : by + 1; if (isDoor(getBlock(bx, oy, bz))) setBlock(bx, oy, bz, 0); }
+  if (isBed(id)) { const o = bedOther(bx, by, bz, id); if (isBed(getBlock(o[0], o[1], o[2]))) setBlock(o[0], o[1], o[2], 0); }
   if (isChest(id)) { const ct = chests.get(bx + ',' + by + ',' + bz); if (ct) for (const sl of ct) if (sl.id) spawnDrop(bx + 0.5, by + 0.35, bz + 0.5, sl.id, sl.count); }
   setBlock(bx, by, bz, 0);
   if (isSurvival() && ORE_DROP[id]) {
@@ -7265,7 +7462,7 @@ const mineBarEl = document.getElementById('mineBar');
 function resetMining() { mineKey = null; mineProgress = 0; mineCrack = null; mineBarEl.style.display = 'none'; }
 function updateMining(dt) {
   attackCd -= dt;
-  const held = locked && screen === null && deadTimer <= 0 && isSurvival() && !ridingCart && mouseHeld;
+  const held = locked && screen === null && deadTimer <= 0 && isSurvival() && !ridingCart && !sleeping && mouseHeld;
   if (!held) { resetMining(); mineDenyKey = null; return; }
   if (mobileMiningPoint) mobileMiningRay = getTouchRay(mobileMiningPoint.x, mobileMiningPoint.y);
   const t = raycastTarget(mobileMiningRay);
@@ -7402,6 +7599,7 @@ function checkBoxSolid(x, y, z, hw, h) {
         if (isSolidAt(bx, by, bz)) return true;
         const tid = getBlock(bx, by, bz);
         if (tid >= 138 && tid <= 145 && !((tid - 138) & 1) && y + 0.01 < by + 0.1875 && y + h > by) return true;
+        if (isBed(tid) && y + 0.01 < by + BED_TOP && y + h > by) return true;
       }
     }
   }
@@ -7439,7 +7637,7 @@ function tickClock() {
   if (!isSurvival() || brawlWorld) { worldTime = 0.25; return; }
   if (isCloud()) {
     if (!Number.isFinite(currentWorld.epoch)) currentWorld.epoch = Date.now();   // a joined cloud world with no start time used to make the clock NaN and the screen black
-    const t = (now - currentWorld.epoch) / (DAY_MIN * 60000) + 0.08;
+    const t = (now - currentWorld.epoch + (currentWorld.skipMs || 0)) / (DAY_MIN * 60000) + 0.08;   // skipMs: nights everyone slept through (v5.40)
     dayCount = 1 + Math.floor(t); worldTime = t - Math.floor(t);
     return;
   }
@@ -7475,6 +7673,7 @@ function mobCause(m) {
 }
 function damagePlayer(amount, ignoreArmor, cause) {
   if (!isSurvival() || deadTimer > 0 || amount <= 0) return;
+  if (sleeping) wakeUp('You were woken up!');
   if (cause) deathCause = { text: cause, t: performance.now() };
   let dmg = amount;
   if (!ignoreArmor) { const ap = armorPoints(); dmg = amount * (1 - Math.min(0.92, ap <= 10 ? ap * 0.08 : 0.8 + (ap - 10) * 0.03)); }
@@ -7546,6 +7745,11 @@ function respawn() {
   if (deathOutcome === 'reset') { newWorld(); return; }
   player.x = 8.5; player.z = 8.5;
   player.y = terrainHeight(8, 8) + 3;
+  if (bedSpawn && !netherMode) {
+    pregenAround(bedSpawn.x, bedSpawn.z);
+    if (isBedHead(getBlock(bedSpawn.x, bedSpawn.y, bedSpawn.z))) { player.x = bedSpawn.x + 0.5; player.z = bedSpawn.z + 0.5; player.y = bedSpawn.y + BED_TOP + 0.01; }
+    else { bedSpawn = null; setTimeout(() => mpToast('Your bed was missing, so you woke up at the world spawn'), 300); }
+  }
   player.vx = player.vy = player.vz = 0;
   hp = maxHp; lastHurt = 99; burning = 0; airLeft = 10;
   mobs.length = 0;
@@ -7876,6 +8080,7 @@ function explodeTnt(q) {
       continue;
     }
     if (isDoor(bid)) { const oy = bid >= 129 ? by - 1 : by + 1; if (isDoor(getBlock(bx, oy, bz))) setBlock(bx, oy, bz, 0); }
+    if (isBed(bid)) { const o = bedOther(bx, by, bz, bid); if (isBed(getBlock(o[0], o[1], o[2]))) setBlock(o[0], o[1], o[2], 0); }
     if (isChest(bid) && !q.remote && isSurvival()) { const ct = chests.get(bx + ',' + by + ',' + bz); if (ct) for (const sl of ct) if (sl.id) spawnDrop(bx + 0.5, by + 0.35, bz + 0.5, sl.id, sl.count); }
     setBlock(bx, by, bz, 0);
   }
@@ -8975,7 +9180,7 @@ function loop(now) {
 
   // Player movement
   pFl.w = pFl.l = false; pFl.head = null;
-  if (locked && !ridingCart && deadTimer <= 0 && !hsFrozen()) {
+  if (locked && !ridingCart && !sleeping && deadTimer <= 0 && !hsFrozen()) {
     const fwdX = -Math.sin(player.yaw);
     const fwdZ = -Math.cos(player.yaw);
     const rightX = Math.cos(player.yaw);
@@ -9049,6 +9254,7 @@ function loop(now) {
 
   checkPortalTravel(dt);
   tickClock();
+  updateSleep(dt);
   const simulate = locked || ((screen === 'inv' || screen === 'chat') && isShared());
   if (!simulate && screen === 'inv' && guiCart) { updateFurnaces(dt); updateCartInfo(); }   // solo worlds pause while the inventory is open
   if (simulate) {
@@ -9108,7 +9314,7 @@ function loop(now) {
   gl.clearColor(sky[0], sky[1], sky[2], 1.0);
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
-  const eyeY = ridingCart ? (ridingCart.y + 1.15) : (player.y + 1.62);
+  const eyeY = eyeHeightY();
   const proj = perspective(settings.fov * Math.PI / 180, canvas.width / canvas.height, 0.1, 220.0);
   let view;
   const camMode = settings.view;
@@ -9281,7 +9487,12 @@ function loop(now) {
   selfAnim.x = player.x; selfAnim.z = player.z;
   { const st = Math.floor(selfAnim.ph / Math.PI); if (selfAnim.st === undefined || Math.abs(st - selfAnim.st) > 3) selfAnim.st = st; if (st !== selfAnim.st) { selfAnim.st = st; if (selfAnim.amp > 0.35 && player.onGround && !ridingCart && !pFl.w && !pFl.l && !player.noclip && deadTimer <= 0 && inGame && screen === null) { const fb = getBlock(Math.floor(player.x), Math.floor(player.y - 0.1), Math.floor(player.z)); if (fb) playFootstep(fb === 6 || fb === 48 ? 'stone' : 'soft'); } } }
   selfAnim.sit = !!ridingCart;
-  if (camMode !== 'first' && deadTimer <= 0) {
+  if (camMode !== 'first' && deadTimer <= 0 && sleeping) {
+    gl.bindVertexArray(pVao);
+    const L = bedLiePose(sleeping.x, sleeping.y, sleeping.z, sleeping.f);
+    selfAnim.lie = true; drawPlayerModel(L.x, L.y, L.z, L.yaw, selfAnim); selfAnim.lie = false;
+    gl.uniform1f(uYawLoc, 0);
+  } else if (camMode !== 'first' && deadTimer <= 0) {
     gl.bindVertexArray(pVao);
     const by = ridingCart ? ridingCart.y + 0.05 : player.y;
     drawPlayerModel(player.x, by, player.z, player.yaw + Math.PI, selfAnim);
@@ -9290,7 +9501,7 @@ function loop(now) {
   }
   mpUpdateTags(proj, view);
   drawWeather(proj, view, dt);
-  if (camMode === 'first' && !specT && deadTimer <= 0 && !ridingCart) drawHand(dt, view);
+  if (camMode === 'first' && !specT && deadTimer <= 0 && !ridingCart && !sleeping) drawHand(dt, view);
 
   requestAnimationFrame(loop);
 }

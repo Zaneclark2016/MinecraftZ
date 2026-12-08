@@ -2,9 +2,15 @@
 
 A Minecraft-style voxel game that runs in one HTML file (WebGL2). Open `index.html` in a browser to play or visit the Github Pages website in the about section.
 
-Features: terrain, caves, water and lava, redstone (dust, pressure plates, buttons, power blocks), minecarts and rails, nether portals, multiplayer and cloud worlds with accounts, a mod system (paste JSON mods on the Mods page), and a built-in Tic-Tac-Toe table.
+Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates, buttons, power blocks), minecarts and rails, nether portals, multiplayer and cloud worlds with accounts, a mod system (paste JSON mods on the Mods page), and a built-in Tic-Tac-Toe table.
 
 ## Changelog
+
+### v5.40.0
+- Beds! Craft one from 3 wool of the same colour on top of 3 planks (crafting grid, like Minecraft). A bed is 2 blocks long: place it on solid ground and it stretches away from you, pillow at the far end. Breaking either half drops one bed.
+- Right-click / E a bed to set your respawn point there ("Respawn point set"). After dying you wake up on your bed instead of the world spawn; if the bed was broken you go back to the world spawn. Your bed is saved with the world.
+- At night (Survival), using a bed lies you down and the screen fades. After a few seconds the night is skipped to the next morning ("Good morning!"). You can't sleep in the daytime, in the Nether, or with hostile mobs within 8 blocks. Taking damage wakes you up; move, press Shift or tap Leave Bed to get up.
+- Multiplayer and cloud worlds: everyone online in the overworld has to be in bed to skip the night; the sleep screen shows how many are in bed. Other players see you lying in the bed. Works in cloud worlds without redeploying the worker.
 
 ### v5.39.0
 - Multiplayer: minecarts are now shared. Everyone sees every minecart (including furnace carts, their fuel and the couplings between them), whether or not someone is riding it, and sees them move. Each cart is driven by one player; whoever rides, pushes, couples or opens a cart takes it over, and anyone can break any cart. If the player driving a cart leaves, the host takes it over. Carts a client places are kept in the host's world.
