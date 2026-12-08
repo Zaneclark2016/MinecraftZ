@@ -6,6 +6,16 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.41.0
+- Recipes made more realistic (closer to real Minecraft):
+  - New item: **Flint** - mining Gravel drops it 30% of the time. **Flint and Steel** = Iron Ingot + Flint.
+  - **Obsidian** = Water Bucket + Lava Bucket (both buckets come back empty). Used to be Diamond + 2 Stone.
+  - **Ice** = a Water Bucket on its own (bucket comes back). **Snow** = 1 Ice -> 2 Snow. **Clay** = 2 Dirt + Sand + Water Bucket -> 4 Clay. **Bricks** = 4 Clay (2x2).
+  - **Wool** now drops from sheep (1-2, random colour). Dye wool another colour: + Redstone Dust = red, + Ice = blue, + Leaves = green, + Sand = yellow. The Store also sells 3 Red Wool for 2 iron (for worlds with mobs off).
+  - **Track** = 6 Iron Ingots + Stick -> 16. **Minecart** = 5 Iron Ingots. **Torch** = Charcoal on a Stick -> 4 (Planks on a Stick still works but only gives 2).
+  - **Redstone Lamp** = 4 Redstone Dust around Glass. **Cobblestone** 1 Stone -> 1, **Sandstone** 4 Sand -> 1 (no more making blocks out of nothing).
+  - Any filled bucket used in a recipe leaves the empty bucket in the grid.
+
 ### v5.40.1
 - No more ores on the surface: the ore boulders sitting on the grass (added with the remix merge) are gone, and the top 3 blocks of any column, including cave mouths open to the sky, never contain ore. Ores only generate underground now; underground amounts are unchanged.
 - Already-explored land regenerates without the boulders. If you had mined one, the spot where it was may be a small hole.

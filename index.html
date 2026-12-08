@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.40.1</title>
+<title>MinecraftZ v5.41.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -492,7 +492,8 @@ const TILE = {
   DUST_OFF: 146, DUST_ON: 147, DUST_ICON: 148, LEVER_ICON: 149, RS_ORE: 150, LAMP_OFF: 151, LAMP_ON: 152,
   S_SWORD: 153, S_PICK: 154, S_AXE: 155,
   TNT_TOP: 156, TNT_SIDE: 157, GUNPOWDER_ICON: 158,
-  BED_RED: 202, BED_WHITE: 203, BED_ICON: 204   // v5.40: beds (row 25, after the crack stages)
+  BED_RED: 202, BED_WHITE: 203, BED_ICON: 204,  // v5.40: beds (row 25, after the crack stages)
+  FLINT: 205                                     // v5.41: flint (from gravel)
 };
 // Fluids: 90 water source, 91-97 flowing water (distance from the source), 98 falling water;
 // 100 lava source, 101-103 flowing lava, 104 falling lava
@@ -699,6 +700,14 @@ atlasCanvas.height = ROWS * T;
       if (y >= 6 && y <= 8 && x >= 1 && x <= 4) return [236 + n, 236 + n, 240 + n];                   // pillow
       if (y >= 6 && y <= 8 && x >= 5 && x <= 14) return [182 + n, 36 + n, 42 + n];                   // blanket
       return [0, 0, 0, 0];
+    });
+    // Flint: a dark chipped stone shard
+    paint(TILE.FLINT, (x, y) => {
+      const cx = x - 7.5, cy = y - 8;
+      const inside = Math.abs(cx) * 1.15 + Math.abs(cy) * 0.8 < 6.2 && y > 1 && y < 15 && !(y < 6 && x > 10);
+      if (!inside) return [0, 0, 0, 0];
+      const n = br() * 7, hi = (x + y < 13 && x + y > 9) ? 34 : 0, edge = Math.abs(cx) * 1.15 + Math.abs(cy) * 0.8 > 5.2 ? -18 : 0;
+      return [58 + n + hi + edge, 58 + n + hi + edge, 66 + n + hi + edge];
     });
   }
 
@@ -2025,10 +2034,11 @@ const ITEM_DEFS = {
   116: { id: 116, name: "Explorer's Medal", icon: TILE.DIAMOND_ICON },
   117: { id: 117, name: 'Ancient Gold Coin', icon: TILE.GOLD_ICON },
   118: { id: 118, name: 'Royal Netherite Relic', icon: TILE.NETH_ICON },
-  166: { id: 166, name: 'Gunpowder', icon: TILE.GUNPOWDER_ICON }
+  166: { id: 166, name: 'Gunpowder', icon: TILE.GUNPOWDER_ICON },
+  256: { id: 256, name: 'Flint', icon: TILE.FLINT }   // v5.41: an item only (never a block), so it can sit above the 0-255 block ids
 };
 const ALL_ITEM_IDS = [...ITEMS.map(i => i.id), 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 105, 106, 107, 108, 109, 110, 111, 112, 115, 116, 117, 118];
-ALL_ITEM_IDS.push(120, 137, 146, 151, 186, 188, 190, 162, 163, 164, 166, 189);
+ALL_ITEM_IDS.push(120, 137, 146, 151, 186, 188, 190, 162, 163, 164, 166, 189, 256);
 function itemInfo(id) { return ITEM_DEFS[id] || BLOCK_MAP[id]; }
 function stackMax(id) { return ITEM_DEFS[id] && ITEM_DEFS[id].tool || ITEM_DEFS[id] && ITEM_DEFS[id].armor ? 1 : 64; }
 
@@ -4282,29 +4292,33 @@ const shapeless = (out, n, ids) => RECIPES.push({ out, n, less: ids });
 shapeless(5, 4, [4]);
 shaped(20, 4, ['P', 'P'], { P: 5 });
 shaped(7, 3, ['S.S', 'SSS', 'S.S'], { S: 20 });
-shaped(8, 6, ['C.C', 'CSC', 'C.C'], { C: 6, S: 20 });
-shaped(9, 1, ['C.C', 'CCC'], { C: 6 });
+shaped(8, 16, ['I.I', 'ISI', 'I.I'], { I: 26, S: 20 });   // Track: 6 iron + a stick (like Minecraft)
+shaped(9, 1, ['I.I', 'III'], { I: 26 });   // Minecart: 5 iron
 shapeless(3, 2, [13, 13]);
-shaped(11, 4, ['P', 'S'], { P: 5, S: 20 });
+shaped(11, 4, ['C', 'S'], { C: 87, S: 20 });   // Torch: charcoal on a stick
+shaped(11, 2, ['P', 'S'], { P: 5, S: 20 });    // (a weaker wooden torch for the very start, before you have charcoal)
 shaped(14, 3, ['PPP', 'PPP', '.S.'], { P: 5, S: 20 });
 shaped(120, 3, ['PP', 'PP', 'PP'], { P: 5 });
 shaped(137, 2, ['PPP', 'PPP'], { P: 5 });
 shaped(146, 1, ['PPP', 'P.P', 'PPP'], { P: 5 });
 shaped(151, 1, ['S', 'C'], { S: 20, C: 6 });
-shaped(186, 1, ['.R.', 'RPR', '.R.'], { R: 188, P: 5 });
-shapeless(48, 2, [6]);
-shapeless(49, 2, [6, 6, 6, 2, 2]);
+shaped(186, 1, ['.R.', 'RGR', '.R.'], { R: 188, G: 3 });   // Redstone Lamp: redstone around glass
+shapeless(48, 1, [6]);
+shaped(49, 1, ['CC', 'CC'], { C: 51 });   // Bricks: 4 clay
 shapeless(50, 2, [6, 13]);
-shapeless(51, 2, [2, 2, 13]);
-shapeless(52, 2, [3, 13, 13]);
-shapeless(53, 2, [28, 6, 6]);
+shapeless(51, 4, [2, 2, 13, 83]);   // Clay: wet dirt and sand (the water bucket comes back empty)
+shapeless(52, 2, [60]);   // Snow: crushed ice
+shapeless(53, 1, [83, 84]);   // Obsidian: water meets lava (both buckets come back empty)
 shaped(54, 1, ['PPP', 'SSS', 'PPP'], { P: 5, S: 20 });
-shapeless(55, 1, [10, 10, 10, 10, 2]);
-shapeless(56, 1, [10, 10, 10, 10, 3]);
-shapeless(57, 1, [10, 10, 10, 10, 4]);
-shapeless(58, 1, [10, 10, 10, 10, 13]);
-shaped(59, 2, ['SS', 'SS'], { S: 13 });
-shaped(60, 2, ['GG', 'GG'], { G: 3 });
+// Wool comes from sheep now. Dye any wool another colour:
+for (const w of [55, 56, 57, 58]) {
+  if (w !== 55) shapeless(55, 1, [w, 188]);   // red: redstone dust
+  if (w !== 56) shapeless(56, 1, [w, 60]);    // blue: ice
+  if (w !== 57) shapeless(57, 1, [w, 10]);    // green: leaves
+  if (w !== 58) shapeless(58, 1, [w, 13]);    // yellow: sand
+}
+shaped(59, 1, ['SS', 'SS'], { S: 13 });
+shapeless(60, 1, [83]);   // Ice: freeze a water bucket (the bucket comes back empty)
 shapeless(1, 1, [2, 10]);
 shapeless(64, 1, [28, 27, 27, 53]);
 shaped(82, 1, ['M.M', '.M.'], { M: 26 });
@@ -4319,8 +4333,9 @@ for (const [m, sw, pk, ax, hm, ch] of [
   shaped(hm, 1, ['MMM', 'M.M'], key);
   shaped(ch, 1, ['M.M', 'MMM', 'MMM'], key);
 }
-shaped(165, 1, ['GSG', 'SGS', 'GSG'], { G: 166, S: 13 });
-for (const w of [55, 56, 57, 58]) shaped(189, 1, ['WWW', 'PPP'], { W: w, P: 5 });   // Bed: 3 wool (one colour) over 3 planks   // TNT: 5 gunpowder + 4 sand
+shaped(165, 1, ['GSG', 'SGS', 'GSG'], { G: 166, S: 13 });   // TNT: 5 gunpowder + 4 sand
+shapeless(115, 1, [26, 256]);   // Flint and Steel: iron ingot + flint
+for (const w of [55, 56, 57, 58]) shaped(189, 1, ['WWW', 'PPP'], { W: w, P: 5 });   // Bed: 3 wool (one colour) over 3 planks
 shaped(162, 1, ['M', 'M', 'S'], { M: 6, S: 20 }); shaped(163, 1, ['MMM', '.S.', '.S.'], { M: 6, S: 20 }); shaped(164, 1, ['MM', 'MS', '.S'], { M: 6, S: 20 });   // stone tools
 for (const r of RECIPES) {
   if (r.less) { r.cells = r.less.slice(); r.w = Math.min(3, r.cells.length); r.rows = null; }
@@ -4352,7 +4367,10 @@ function takeCraftOutput() {
     if (cursor.id !== rec.out || stackMax(rec.out) <= 1 || cursor.count + rec.n > stackMax(rec.out)) return;
     cursor.count += rec.n;
   } else cursor = { id: rec.out, count: rec.n };
-  for (const s of craftGrid) if (s.count > 0) { s.count--; if (s.count <= 0) { s.id = 0; s.count = 0; } }
+  for (const s of craftGrid) if (s.count > 0) {
+    if (s.id === 83 || s.id === 84) { s.id = 82; s.count = 1; continue; }   // a filled bucket used in a recipe leaves the empty bucket behind
+    s.count--; if (s.count <= 0) { s.id = 0; s.count = 0; }
+  }
 }
 function returnCraftGrid() {
   for (const s of craftGrid) {
@@ -7401,7 +7419,7 @@ function breakBlock(bx, by, bz) {
   }
   if (isSurvival() && id === 53 && !(PICKS[heldId()] && PICKS[heldId()].tier >= 3)) { mpToast('You need a diamond pickaxe to get anything from obsidian'); return; }
   if (isSurvival() && id === 10 && Math.random() < 0.07) spawnDrop(bx + 0.5, by + 0.35, bz + 0.5, 88, 1);
-  if (isSurvival() && DROP_OF[id]) spawnDrop(bx + 0.5, by + 0.35, bz + 0.5, DROP_OF[id], 1);
+  if (isSurvival() && DROP_OF[id]) spawnDrop(bx + 0.5, by + 0.35, bz + 0.5, id === 50 && Math.random() < 0.3 ? 256 : DROP_OF[id], 1);   // gravel: 30% flint
 }
 
 function removeCart(cart) {
@@ -7957,7 +7975,7 @@ function makeMobOfType(t, x, y, z) {
   return m;
 }
 const MOB_DROPS = {
-  pig: [[105, 1, 2, 1]], cow: [[107, 1, 2, 1], [63, 1, 1, 0.6]], sheep: [[111, 1, 2, 1]], chicken: [[109, 1, 1, 1], [20, 1, 2, 0.5]],
+  pig: [[105, 1, 2, 1]], cow: [[107, 1, 2, 1], [63, 1, 1, 0.6]], sheep: [[111, 1, 2, 1], [[55, 56, 57, 58], 1, 2, 1]], chicken: [[109, 1, 1, 1], [20, 1, 2, 0.5]],
   wolf: [], skeleton: [[20, 1, 2, 0.8], [26, 1, 1, 0.08]], creeper: [[87, 1, 2, 0.7], [166, 1, 2, 0.85]], spider: [[20, 1, 1, 0.5]]
 };
 function attackMob(m) {
@@ -8096,7 +8114,7 @@ function killMob(m) {
   if (brawlWorld) { brawlKill(m); return; }
   const DR = MOB_DROPS[m.skin || m.type];
   if (DR) {
-    if (isSurvival()) for (const [id, lo, hi, ch] of DR) if (Math.random() < ch) spawnDrop(m.x, m.y + 0.6, m.z, id, lo + Math.floor(Math.random() * (hi - lo + 1)));
+    if (isSurvival()) for (const [id, lo, hi, ch] of DR) if (Math.random() < ch) spawnDrop(m.x, m.y + 0.6, m.z, Array.isArray(id) ? id[Math.floor(Math.random() * id.length)] : id, lo + Math.floor(Math.random() * (hi - lo + 1)));
     return;
   }
   if (isSurvival()) {
@@ -8609,6 +8627,7 @@ const STORE_CATALOG = [
     { id: 82,  qty: 1,  cost: { iron: 6 },             note: 'Carry water or lava' },
     { id: 115, qty: 1,  cost: { iron: 8 },             note: 'Light fires and portals' },
     { id: 146, qty: 1,  cost: { iron: 4 },             note: 'Store your loot' },
+    { id: 55,  qty: 3,  cost: { iron: 2 },             note: 'Wool for a bed' },
     { id: 3,   qty: 16, cost: { iron: 4 },             note: 'Build windows' },
     { id: 8,   qty: 16, cost: { iron: 10 },            note: 'Lay a rail line' },
     { id: 9,   qty: 1,  cost: { iron: 8 },             note: 'Ride the rails' },
