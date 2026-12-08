@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.40.0</title>
+<title>MinecraftZ v5.40.1</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -2433,30 +2433,7 @@ function caveGrids(cx, cz) {
     red: caveGrid(16, 0.3, 0.3, 0.3, cx, cz, 15), gold: caveGrid(11, 0.3, 0.3, 0.3, cx, cz, 20), dia: caveGrid(12, 0.3, 0.3, 0.3, cx, cz, 13) };
 }
 
-// v5.22: ore boulders sitting on the surface, so every resource is visible from the start.
-// One 8x8 cell may hold one boulder; iron is the most common and extra common near the spawn point.
-function outcropAt(wx, wz) {
-  if (Math.hypot(wx - 8, wz - 8) < 4) return null;                       // keep the spawn spot clear
-  const ci = Math.floor(wx / 8), cj = Math.floor(wz / 8);
-  const r = hash2(ci * 12.9 + 700.1, cj * 7.7 - 331.3);
-  const near = Math.hypot(ci * 8 + 4 - 8, cj * 8 + 4 - 8) < 32;
-  const pI = near ? 0.45 : 0.24;
-  let ore;
-  if (r < pI) ore = 15;                // iron
-  else if (r < pI + 0.05) ore = 61;    // copper
-  else if (r < pI + 0.10) ore = 190;   // redstone
-  else if (r < pI + 0.18) ore = 16;    // gold
-  else if (r < pI + 0.24) ore = 17;    // diamond
-  else return null;
-  const ox = 1 + Math.floor(hash2(ci * 3.3 + 11.1, cj * 5.9 - 47.7) * 6);
-  const oz = 1 + Math.floor(hash2(ci * 9.1 - 5.5, cj * 2.3 + 88.8) * 6);
-  const dx = wx - (ci * 8 + ox), dz = wz - (cj * 8 + oz);
-  if (Math.abs(dx) > 1 || Math.abs(dz) > 1) return null;
-  const centre = dx === 0 && dz === 0, arm = (dx === 0) !== (dz === 0);
-  const roll = hash2(wx * 1.7 + 21.3, wz * 2.9 - 9.9);
-  if (!centre && !arm && roll < 0.5) return null;                         // ragged corners
-  return { ore, extra: centre ? 2 : (arm && roll > 0.45 ? 1 : 0) };
-}
+// v5.40.1: the surface ore boulders (outcrops) from v5.22 were removed: ores only generate underground now.
 
 function carveColumn(data, x, z, wx, wz, h, G) {
   for (let y = 2; y <= h; y++) {
@@ -2480,6 +2457,13 @@ function carveColumn(data, x, z, wx, wz, h, G) {
       else if (y <= 20 && vn3g(G.gold, wx, y, wz) > ORE_T.gold) data[idx] = 16;
       else if (y <= 13 && vn3g(G.dia, wx, y, wz) > ORE_T.diamond) data[idx] = 17;
     }
+  }
+  // v5.40.1: no ore at the top of a column, even where a cave mouth opens to the sky: the first 3 solid blocks become stone
+  for (let y = h, n = 0; y >= 2 && n < 3; y--) {
+    const idx = (y * CHUNK_SIZE + z) * CHUNK_SIZE + x, b = data[idx];
+    if (b === 0) continue;
+    if (b === 15 || b === 16 || b === 17 || b === 61 || b === 190) data[idx] = 6;
+    n++;
   }
 }
 function chunkKey(cx, cz) { return `${cx},${cz}`; }
@@ -2849,13 +2833,6 @@ function generateChunkData(cx, cz) {
         continue;
       }
       if (cavesOn) carveColumn(data, x, z, wx, wz, h, caveG);
-      if (!hsMap && !brawlWorld) {
-        const oc = outcropAt(wx, wz), si = (h * CHUNK_SIZE + z) * CHUNK_SIZE + x;
-        if (oc && data[si] !== 0 && data[si] !== 90 && h + 4 < CHUNK_HEIGHT) {
-          data[si] = oc.ore;
-          for (let e = 1; e <= oc.extra; e++) { const ei = ((h + e) * CHUNK_SIZE + z) * CHUNK_SIZE + x; if (data[ei] === 0) data[ei] = oc.ore; }
-        }
-      }
       if (desert) {
         // Sparse cacti, 1 to 3 blocks tall
         if (da >= 4 && data[(h * CHUNK_SIZE + z) * CHUNK_SIZE + x] === 13 && hash2(wx * 5.7 + 3, wz * 2.9 + 7) > 0.988) {

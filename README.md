@@ -6,6 +6,10 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.40.1
+- No more ores on the surface: the ore boulders sitting on the grass (added with the remix merge) are gone, and the top 3 blocks of any column, including cave mouths open to the sky, never contain ore. Ores only generate underground now; underground amounts are unchanged.
+- Already-explored land regenerates without the boulders. If you had mined one, the spot where it was may be a small hole.
+
 ### v5.40.0
 - Beds! Craft one from 3 wool of the same colour on top of 3 planks (crafting grid, like Minecraft). A bed is 2 blocks long: place it on solid ground and it stretches away from you, pillow at the far end. Breaking either half drops one bed.
 - Right-click / E a bed to set your respawn point there ("Respawn point set"). After dying you wake up on your bed instead of the world spawn; if the bed was broken you go back to the world spawn. Your bed is saved with the world.
