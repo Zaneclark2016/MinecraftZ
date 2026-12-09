@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.44.0</title>
+<title>MinecraftZ v5.44.1</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -1559,7 +1559,7 @@ function modUploadAtlas() {
 // ---- loading mods into the game (always before the world's chunks are built) ----
 function modsReset() {
   for (const id of modState.reg) { delete BLOCK_MAP[id]; delete ITEM_DEFS[id]; delete DROP_OF[id]; delete HARDNESS[id]; }
-  for (let i = ALL_ITEM_IDS.length - 1; i >= 0; i--) if (ALL_ITEM_IDS[i] >= MOD_ID_LO) ALL_ITEM_IDS.splice(i, 1);
+  for (let i = ALL_ITEM_IDS.length - 1; i >= 0; i--) if (ALL_ITEM_IDS[i] >= MOD_ID_LO && ALL_ITEM_IDS[i] < 256) ALL_ITEM_IDS.splice(i, 1);   // item-only ids above 255 (flint, elytra) are not mod ids
   for (let i = RECIPES.length - 1; i >= 0; i--) if (RECIPES[i].mod) RECIPES.splice(i, 1);
   modState.reg = []; modState.mods = []; modState.ids = {}; modState.warn = [];
   MODB = {}; modActive.clear(); modHasPlates = false;
@@ -7239,6 +7239,7 @@ function handleUseOrPlace(viaKey, targetOverride) {
 
   // 3. Armor: equip it (swap with what is worn)
   if (item.armor) {
+    if (item.id === 257 && !isSurvival()) { armor.chest = armor.chest === 257 ? 0 : 257; mpToast(armor.chest ? 'Elytra on' : 'Elytra off'); return; }   // Creative: right-click toggles, nothing is used up
     if (!isSurvival()) return;
     const old = armor[item.armor];
     armor[item.armor] = item.id;

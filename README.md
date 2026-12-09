@@ -6,6 +6,9 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.44.1
+- Elytra now shows up in the Creative inventory (it, and Flint, were being wiped from the Creative list when a world loaded). In Creative, right-click the elytra to put it on or take it off; it is not used up.
+
 ### v5.44.0
 - **Elytra**: new wearable wings that go in the chestplate slot (no armor points).
   - Craft: 6 Leather + 1 Diamond + 1 Stick (`LDL/LSL/L.L`).
