@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.43.0</title>
+<title>MinecraftZ v5.43.1</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -4331,20 +4331,6 @@ shapeless(5, 4, [4]);
 shaped(20, 4, ['P', 'P'], { P: 5 });
 shaped(7, 3, ['S.S', 'SSS', 'S.S'], { S: 20 });
 shaped(8, 16, ['I.I', 'ISI', 'I.I'], { I: 26, S: 20 });   // Track: 6 iron + a stick (like Minecraft)
-// Tools and armor from ingots (like Minecraft): pickaxe, axe, sword, helmet, chestplate
-const gear = (m, pick, axe, sword, helm, chest) => {
-  shaped(pick, 1, ['MMM', '.S.', '.S.'], { M: m, S: 20 });
-  if (axe) shaped(axe, 1, ['MM.', 'MS.', '.S.'], { M: m, S: 20 });
-  shaped(sword, 1, ['M', 'M', 'S'], { M: m, S: 20 });
-  shaped(helm, 1, ['MMM', 'M.M'], { M: m });
-  shaped(chest, 1, ['M.M', 'MMM', 'MMM'], { M: m });
-};
-gear(26, 29, 33, 30, 31, 32);      // iron
-gear(27, 37, 38, 34, 35, 36);      // gold
-gear(28, 42, 43, 39, 40, 41);      // diamond
-gear(53, 75, 76, 72, 73, 74);      // obsidian
-gear(64, 80, 81, 77, 78, 79);      // netherite ingots
-shapeless(64, 1, [26, 26, 26, 26, 27, 27, 28, 28, 28]);   // Netherite Ingot
 shaped(9, 1, ['I.I', 'III'], { I: 26 });   // Minecart: 5 iron
 shapeless(3, 2, [13, 13]);
 shaped(11, 4, ['C', 'S'], { C: 87, S: 20 });   // Torch: charcoal on a stick
