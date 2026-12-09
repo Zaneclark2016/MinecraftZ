@@ -6,6 +6,12 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.44.0
+- **Elytra**: new wearable wings that go in the chestplate slot (no armor points).
+  - Craft: 6 Leather + 1 Diamond + 1 Stick (`LDL/LSL/L.L`).
+  - Wear them, jump, then press **Space again in the air** to start gliding. Look down to speed up, look up to slow down (and climb a little as you bleed speed). **Shift**, landing, water or a ladder stops it. No fall damage from a glide, and bumping into things slows you down.
+  - In third person you glide in a flat, lying-down pose. Other players do not see your wings or glide pose yet.
+
 ### v5.43.1
 - Fixed my own mistake in v5.43.0: it added duplicate crafting recipes for iron/gold/diamond/obsidian/netherite gear and the Netherite Ingot, which already existed. Duplicates removed; the original recipes are unchanged.
 

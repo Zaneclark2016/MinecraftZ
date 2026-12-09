@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.43.1</title>
+<title>MinecraftZ v5.44.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -464,7 +464,8 @@ const TILE = {
   S_SWORD: 153, S_PICK: 154, S_AXE: 155,
   TNT_TOP: 156, TNT_SIDE: 157, GUNPOWDER_ICON: 158,
   BED_RED: 202, BED_WHITE: 203, BED_ICON: 204,  // v5.40: beds (row 25, after the crack stages)
-  FLINT: 205                                     // v5.41: flint (from gravel)
+  FLINT: 205,                                    // v5.41: flint (from gravel)
+  ELYTRA: 206                                    // v5.44: elytra
 };
 // Fluids: 90 water source, 91-97 flowing water (distance from the source), 98 falling water;
 // 100 lava source, 101-103 flowing lava, 104 falling lava
@@ -673,6 +674,14 @@ atlasCanvas.height = ROWS * T;
       return [0, 0, 0, 0];
     });
     // Flint: a dark chipped stone shard
+    paint(TILE.ELYTRA, (x, y) => {   // two folded, membrane-like wings meeting at a shoulder clasp
+      const ax = x < 8 ? 7 - x : x - 8;                       // distance from the centre line (0..7)
+      const top = 2 + ax * 0.2, bot = 14 - ax * 0.85;          // the wing narrows toward the tips
+      if (y < top || y > bot || ax > 7) return [0, 0, 0, 0];
+      const n = br() * 10, rib = ((ax * 2 + y) % 5 === 0) ? -26 : 0, edge = (y - top < 1 || bot - y < 1) ? -22 : 0;
+      if (ax < 1 && y > 1 && y < 5) return [180 + n, 150 + n, 70];   // clasp
+      return [128 + n + rib + edge, 120 + n + rib + edge, 150 + n * 1.2 + rib + edge];
+    });
     paint(TILE.FLINT, (x, y) => {
       const cx = x - 7.5, cy = y - 8;
       const inside = Math.abs(cx) * 1.15 + Math.abs(cy) * 0.8 < 6.2 && y > 1 && y < 15 && !(y < 6 && x > 10);
@@ -2006,10 +2015,11 @@ const ITEM_DEFS = {
   117: { id: 117, name: 'Ancient Gold Coin', icon: TILE.GOLD_ICON },
   118: { id: 118, name: 'Royal Netherite Relic', icon: TILE.NETH_ICON },
   166: { id: 166, name: 'Gunpowder', icon: TILE.GUNPOWDER_ICON },
-  256: { id: 256, name: 'Flint', icon: TILE.FLINT }   // v5.41: an item only (never a block), so it can sit above the 0-255 block ids
+  256: { id: 256, name: 'Flint', icon: TILE.FLINT },
+  257: { id: 257, name: 'Elytra', icon: TILE.ELYTRA, armor: 'chest', points: 0 }   // v5.41: an item only (never a block), so it can sit above the 0-255 block ids
 };
 const ALL_ITEM_IDS = [...ITEMS.map(i => i.id), 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 105, 106, 107, 108, 109, 110, 111, 112, 115, 116, 117, 118];
-ALL_ITEM_IDS.push(120, 137, 146, 151, 186, 188, 190, 162, 163, 164, 166, 189, 256);
+ALL_ITEM_IDS.push(120, 137, 146, 151, 186, 188, 190, 162, 163, 164, 166, 189, 256, 257);
 function itemInfo(id) { return ITEM_DEFS[id] || BLOCK_MAP[id]; }
 function stackMax(id) { return ITEM_DEFS[id] && ITEM_DEFS[id].tool || ITEM_DEFS[id] && ITEM_DEFS[id].armor ? 1 : 64; }
 
@@ -3758,6 +3768,7 @@ player.y = terrainHeight(8, 8) + 3;
 const mobs = [];
 // ---------- Beds and sleeping (v5.40) ----------
 let bedSpawn = null;            // { x, y, z } of your bed's head cell: where you come back after dying
+let glideSpaceWas = false, glideToldOnce = false; const gPrev = { x: 0, y: 0, z: 0 };
 let sleeping = null;            // { x, y, z, f, t } while you are lying in a bed (head cell)
 const cloudSleep = new Map();   // cloud worlds: player id -> the night they went to bed in
 function eyeHeightY() { return ridingCart ? ridingCart.y + 1.15 : sleeping ? player.y + 0.32 : player.y + 1.62; }
@@ -4372,7 +4383,8 @@ for (const [m, sw, pk, ax, hm, ch] of [
   shaped(ch, 1, ['M.M', 'MMM', 'MMM'], key);
 }
 shaped(165, 1, ['GSG', 'SGS', 'GSG'], { G: 166, S: 13 });   // TNT: 5 gunpowder + 4 sand
-shapeless(115, 1, [26, 256]);   // Flint and Steel: iron ingot + flint
+shapeless(115, 1, [26, 256]);
+shaped(257, 1, ['LDL', 'LSL', 'L.L'], { L: 63, D: 28, S: 20 });   // Elytra: 6 leather + diamond + stick (glide with Space in the air)   // Flint and Steel: iron ingot + flint
 for (const w of [55, 56, 57, 58]) shaped(189, 1, ['WWW', 'PPP'], { W: w, P: 5 });   // Bed: 3 wool (one colour) over 3 planks
 shaped(162, 1, ['M', 'M', 'S'], { M: 6, S: 20 }); shaped(163, 1, ['MMM', '.S.', '.S.'], { M: 6, S: 20 }); shaped(164, 1, ['MM', 'MS', '.S'], { M: 6, S: 20 });   // stone tools
 for (const r of RECIPES) {
@@ -4835,7 +4847,7 @@ function loadSaveInto(entry) {
 function startWorld(entry, pre) {
   if (inGame) return;
   if (entry.cloud && !pre) { startCloudWorld(entry); return; }
-  currentWorld = entry;
+  currentWorld = entry; player.gliding = false;
   guestSession = false;
   netherMode = false; netherEdits.clear(); overworldEdits.clear(); portalReturn = null; portalCooldown = 0;
   settings.mode = entry.mode;
@@ -7780,6 +7792,7 @@ function die() {
   renderHearts();
 }
 function respawn() {
+  player.gliding = false;
   if (deathOutcome === 'brawl') { brawlReset(); document.getElementById('death').style.display = 'none'; return; }
   if (deathOutcome === 'reset') { newWorld(); return; }
   player.x = 8.5; player.z = 8.5;
@@ -9051,7 +9064,24 @@ function loop(now) {
       const onLadder = isLadder(getBlock(Math.floor(player.x), Math.floor(player.y + 0.5), Math.floor(player.z))) ||
                        isLadder(getBlock(Math.floor(player.x), Math.floor(player.y + 1.2), Math.floor(player.z)));
 
-      if (onLadder) {
+      // ---- Elytra: press Space in the air to spread the wings; look down to speed up, up to slow down; Shift or landing stops ----
+      const spaceNow = !!keys['Space'];
+      const hasEly = armor.chest === 257;
+      if (player.gliding && (!hasEly || player.onGround || pFl.w || pFl.l || onLadder || keys['ShiftLeft'])) player.gliding = false;
+      if (!player.gliding && hasEly && spaceNow && !glideSpaceWas && !player.onGround && !pFl.w && !pFl.l && !onLadder && player.vy < 3) {
+        player.gliding = true; player.glideSpeed = Math.max(7, Math.hypot(player.vx, player.vz));
+        if (!glideToldOnce) { glideToldOnce = true; mpToast('Gliding: look down to speed up, up to slow down. Shift stops.'); }
+      }
+      glideSpaceWas = spaceNow;
+      if (player.gliding) {
+        const look = getLookDir();
+        player.glideSpeed = Math.max(7, Math.min(42, (player.glideSpeed || 7) + (-look.y * 22 - 1.2) * dt));
+        const gs = player.glideSpeed;
+        player.vx = look.x * gs; player.vz = look.z * gs;
+        player.vy = (look.y > 0 && gs <= 7.05) ? Math.min(look.y * gs, 0) - 2.2 : look.y * gs - 1.2;
+        player.impact = 0;
+        gPrev.x = player.x; gPrev.y = player.y; gPrev.z = player.z;
+      } else if (onLadder) {
         // on a ladder: walk forward to climb, back to climb down
         player.vy = 0;
         if (moveF > 0.25) player.vy = 5.0;
@@ -9080,6 +9110,10 @@ function loop(now) {
         if (wx.lift > 0 && heightAboveGround() < 9) player.vy = Math.min(9, player.vy + 38 * wx.lift * dt);
       }
       collidePlayer(dt);
+      if (player.gliding) {    // bumping into something slows you down
+        const mv = Math.hypot(player.x - gPrev.x, player.y - gPrev.y, player.z - gPrev.z) / Math.max(dt, 1e-3);
+        if (mv < player.glideSpeed * 0.5) { player.glideSpeed = Math.max(7, mv); player.impact = 0; }
+      }
     }
   }
 
@@ -9322,6 +9356,10 @@ function loop(now) {
     gl.bindVertexArray(pVao);
     const L = bedLiePose(sleeping.x, sleeping.y, sleeping.z, sleeping.f);
     selfAnim.lie = true; drawPlayerModel(L.x, L.y, L.z, L.yaw, selfAnim); selfAnim.lie = false;
+    gl.uniform1f(uYawLoc, 0);
+  } else if (camMode !== 'first' && deadTimer <= 0 && player.gliding) {
+    gl.bindVertexArray(pVao);
+    selfAnim.lie = true; drawPlayerModel(player.x - Math.sin(player.yaw) * 0.0, player.y + 0.4, player.z, player.yaw + Math.PI, selfAnim); selfAnim.lie = false;
     gl.uniform1f(uYawLoc, 0);
   } else if (camMode !== 'first' && deadTimer <= 0) {
     gl.bindVertexArray(pVao);
