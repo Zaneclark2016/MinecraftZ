@@ -6,6 +6,11 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.43.0
+- **Resource Store removed** (the B key, the Store button, the Resources panel and its goal bar, and the "UNLOCKED" banner). The only thing kept is the message that tells you what you need in your hand when you can't mine a block.
+- Because the store was the only way to get iron/gold/diamond gear, those are now **crafted**: Pickaxe `MMM/.S./.S.`, Axe `MM./MS./.S.`, Sword `M/M/S`, Helmet `MMM/M.M`, Chestplate `M.M/MMM/MMM`, using Iron, Gold, Diamond, Obsidian or Netherite Ingots (M) and Sticks (S).
+- **Netherite Ingot** = 4 Iron + 2 Gold + 3 Diamond (shapeless).
+
 ### v5.42.1
 - **World Settings** is now also on the home page: every world you created has a "World Settings" button in the world list (not shown for shared worlds or cloud worlds you only joined). Same page as in the pause menu.
 

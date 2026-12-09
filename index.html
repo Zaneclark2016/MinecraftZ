@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.42.1</title>
+<title>MinecraftZ v5.43.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -206,24 +206,6 @@
 #lightning { background: #eef2ff; opacity: 0; }
 #cloudDot{position:fixed;left:8px;bottom:8px;z-index:30;color:#ffd166;font:12px monospace;pointer-events:none}
 
-  /* ---- v5.21 resource HUD + store ---- */
-  #resHud { display: none; position: fixed; top: 12px; right: 12px; z-index: 6; min-width: 164px; background: rgba(0,0,0,0.58); border: 2px solid rgba(255,255,255,0.22); border-radius: 10px; padding: 8px 10px 9px; color: #fff; font-size: 14px; pointer-events: none; }
-  body:not(.ingame) #resHud { display: none !important; }
-  #resHud h4 { font-size: 11px; letter-spacing: 1.6px; color: #ffd166; margin-bottom: 3px; text-transform: uppercase; }
-  .resRow { position: relative; display: flex; align-items: center; gap: 8px; padding: 3px 4px; border-radius: 5px; }
-  .resRow img { width: 24px; height: 24px; image-rendering: pixelated; }
-  .resRow .rn { flex: 1; color: #ddd; }
-  .resRow .rc { font-size: 17px; font-weight: bold; min-width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
-  .resRow.flash { animation: resFlash 0.7s ease-out; }
-  .resRow .rd { position: absolute; right: 48px; top: 0; font-weight: bold; font-size: 15px; text-shadow: 1px 1px 0 #000; pointer-events: none; animation: resPop 1.3s ease-out forwards; }
-  .resRow .rd.up { color: #7dff7d; } .resRow .rd.down { color: #ff8a8a; }
-  @keyframes resPop { 0% { opacity: 0; transform: translateY(8px); } 15% { opacity: 1; } 100% { opacity: 0; transform: translateY(-16px); } }
-  @keyframes resFlash { 0% { background: rgba(255,209,102,0.5); } 100% { background: transparent; } }
-  #resStoreBtn { display: block; width: 100%; margin: 7px 0 0; padding: 4px 8px; font-size: 13px; pointer-events: auto; }
-  body.touch #resHud { top: 150px; right: 10px; min-width: 130px; padding: 5px 8px 6px; font-size: 12px; }
-  body.touch .resRow img { width: 20px; height: 20px; }
-  body.touch .resRow .rc { font-size: 15px; }
-  #resStore { display: none; position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,0.78); color: #fff; align-items: center; justify-content: center; overflow: auto; }
   .walletBar { display: flex; gap: 8px; margin-bottom: 4px; }
   .walletBar .wb { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; background: #383838; border-radius: 6px; padding: 6px 4px; font-weight: bold; font-size: 16px; }
   .walletBar .wb img { width: 24px; height: 24px; image-rendering: pixelated; }
@@ -233,27 +215,6 @@
   .rcost.lack { color: #ff8a8a; }
 
   /* ---- v5.22 progression ---- */
-  .resRow .rnw { flex: 1; display: flex; flex-direction: column; line-height: 1.1; }
-  .resRow .rn { flex: none; }
-  .resRow .rq { display: none; font-size: 10px; color: #ff9d8a; margin-top: 1px; }
-  .resRow.locked { opacity: 0.6; }
-  .resRow.locked .rq { display: block; }
-  .resRow.locked img { filter: grayscale(0.8); }
-  #resGoal { margin-top: 6px; padding-top: 5px; border-top: 1px solid rgba(255,255,255,0.18); font-size: 11px; color: #ddd; }
-  #resGoal .gt { color: #ffd166; font-weight: bold; font-size: 11px; letter-spacing: 0.5px; }
-  .gbar { height: 6px; background: rgba(255,255,255,0.15); border-radius: 3px; margin: 3px 0; overflow: hidden; }
-  .gbar div { height: 100%; width: 0; background: linear-gradient(90deg, #ffb703, #ffd166); transition: width 0.35s; }
-  #storeGoal { margin: 8px 0 2px; padding: 8px 10px; background: #3b3520; border: 1px solid #8a7a3a; border-radius: 6px; font-size: 13px; }
-  #storeGoal .gt { color: #ffd166; font-weight: bold; }
-  #storeGoal .gu { color: #9fe3a0; font-size: 12px; }
-  .unl { color: #9fe3a0 !important; font-weight: bold; }
-  #unlockBanner { position: fixed; top: 18%; left: 0; right: 0; z-index: 30; text-align: center; pointer-events: none; opacity: 0; }
-  #unlockBanner.show { animation: unlockAnim 4s ease-out forwards; }
-  #unlockBanner .ut { font-size: 44px; font-weight: bold; color: #ffd166; text-shadow: 0 3px 12px #000, 0 0 24px rgba(255,209,102,0.7); }
-  #unlockBanner .us { font-size: 19px; color: #fff; margin-top: 6px; text-shadow: 0 2px 6px #000; }
-  @keyframes unlockAnim { 0% { opacity: 0; transform: scale(0.6); } 10% { opacity: 1; transform: scale(1.12); } 16% { transform: scale(1); } 80% { opacity: 1; } 100% { opacity: 0; } }
-  body.touch #unlockBanner .ut { font-size: 28px; }
-  body.touch #unlockBanner .us { font-size: 14px; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
@@ -274,7 +235,7 @@ if ("serviceWorker" in navigator) {
   <b>Right-Click</b> / <b>E</b> Place Block, Use, Ride Minecart, Equip Armor<br>
   <b>Left-Click</b> (hold in Survival) Break Block or Attack<br>
   <b>Q</b> Drop one item (Survival) | <b>Ctrl+Q</b> Drop the whole stack | <b>Q</b> breaks blocks in Creative<br>
-  <b>C</b> or <b>I</b> Inventory &amp; Crafting | <b>B</b> Resource Store (Survival) | <b>1-9</b> / Wheel Hotbar<br>
+  <b>C</b> or <b>I</b> Inventory &amp; Crafting | <b>1-9</b> / Wheel Hotbar<br>
   <b>F</b> Get out of a Minecart (E no longer does) | <b>N</b> Noclip (Creative)</p>
 </div>
 <div id="mainMenu">
@@ -452,9 +413,6 @@ if ("serviceWorker" in navigator) {
   <div style="text-align:center;margin-top:10px"><button class="btn" id="mpClose" type="button">Back</button></div>
 </div></div>
 <div id="shop"><div class="panel" style="min-width:380px;max-width:520px"><h2>Brawl Shop</h2><div id="shopPts" style="color:#ffd166;margin-bottom:6px"></div><div id="shopList" style="max-height:52vh;overflow:auto"></div><div style="margin-top:10px;display:flex;gap:8px;justify-content:center"><button class="btn primary" id="shopStart">Start next wave now</button><button class="btn" id="shopClose">Back to the arena</button></div></div></div>
-<div id="resHud"><h4>Resources</h4><div id="resRows"></div><button class="btn" id="resStoreBtn">Store [B]</button></div>
-<div id="resStore"><div class="panel" style="width:min(96vw,560px)"><h2>Resource Store</h2><div id="storeWallet" class="walletBar"></div><div id="storeGoal"></div><div class="hint" style="font-size:12px;color:#aaa;margin:2px 0 0">Mine iron, gold and diamonds, then spend them here. Purchases come out of your inventory.</div><div id="storeList" style="max-height:54vh;overflow:auto;margin-top:4px"></div><div style="text-align:center;margin-top:10px"><button class="btn" id="storeClose">Close (B)</button></div></div></div>
-<div id="unlockBanner"></div>
 <div id="crosshair"></div>
 <div id="prompt">Press [E] or [Right-Click] to Ride Minecart</div>
 <div id="touchUI">
@@ -4106,7 +4064,6 @@ function refreshUI() {
   $('friends').style.display = screen === 'friends' ? 'flex' : 'none';
   $('shop').style.display = screen === 'shop' ? 'flex' : 'none';
   $('ttt').style.display = screen === 'ttt' ? 'flex' : 'none';
-  $('resStore').style.display = screen === 'store' ? 'flex' : 'none';
   $('modsPage').style.display = (!inGame && screen === 'mods') ? 'flex' : 'none';
   $('signEditor').style.display = screen === 'sign' ? 'flex' : 'none';
   chatBarUi();
@@ -4123,7 +4080,6 @@ function openScreen(name) {
   if (name === 'book') { rbScan(false); rbRender(); }
   if (name === 'settings') syncSettingsUI();
   if (name === 'wset') wsetFill();
-  if (name === 'store') renderStore();
   if (locked) unlockGame(); else refreshUI();
 }
 function closeScreen() {
@@ -4134,7 +4090,7 @@ function closeScreen() {
     if (left > 0) spawnDrop(player.x, player.y + 1.2, player.z, cursor.id, left);
     cursor = { id: 0, count: 0 };
   }
-  const wasInv = screen === 'inv' || screen === 'book' || screen === 'sign' || screen === 'shop' || screen === 'store' || screen === 'chat' || screen === 'ttt';
+  const wasInv = screen === 'inv' || screen === 'book' || screen === 'sign' || screen === 'shop' || screen === 'chat' || screen === 'ttt';
   screen = null;
   refreshUI();
   renderHotbar();
@@ -4375,6 +4331,20 @@ shapeless(5, 4, [4]);
 shaped(20, 4, ['P', 'P'], { P: 5 });
 shaped(7, 3, ['S.S', 'SSS', 'S.S'], { S: 20 });
 shaped(8, 16, ['I.I', 'ISI', 'I.I'], { I: 26, S: 20 });   // Track: 6 iron + a stick (like Minecraft)
+// Tools and armor from ingots (like Minecraft): pickaxe, axe, sword, helmet, chestplate
+const gear = (m, pick, axe, sword, helm, chest) => {
+  shaped(pick, 1, ['MMM', '.S.', '.S.'], { M: m, S: 20 });
+  if (axe) shaped(axe, 1, ['MM.', 'MS.', '.S.'], { M: m, S: 20 });
+  shaped(sword, 1, ['M', 'M', 'S'], { M: m, S: 20 });
+  shaped(helm, 1, ['MMM', 'M.M'], { M: m });
+  shaped(chest, 1, ['M.M', 'MMM', 'MMM'], { M: m });
+};
+gear(26, 29, 33, 30, 31, 32);      // iron
+gear(27, 37, 38, 34, 35, 36);      // gold
+gear(28, 42, 43, 39, 40, 41);      // diamond
+gear(53, 75, 76, 72, 73, 74);      // obsidian
+gear(64, 80, 81, 77, 78, 79);      // netherite ingots
+shapeless(64, 1, [26, 26, 26, 26, 27, 27, 28, 28, 28]);   // Netherite Ingot
 shaped(9, 1, ['I.I', 'III'], { I: 26 });   // Minecart: 5 iron
 shapeless(3, 2, [13, 13]);
 shaped(11, 4, ['C', 'S'], { C: 87, S: 20 });   // Torch: charcoal on a stick
@@ -6761,11 +6731,10 @@ window.addEventListener('wheel', (e) => {
 });
 
 window.addEventListener('keydown', (e) => {
-  if (e.code === 'Escape' && (screen === 'inv' || screen === 'settings' || screen === 'wset' || screen === 'create' || screen === 'friends' || screen === 'joincode' || screen === 'account' || screen === 'shop' || screen === 'store' || screen === 'chat' || screen === 'ttt' || screen === 'mods' || screen === 'book')) { closeScreen(); return; }
+  if (e.code === 'Escape' && (screen === 'inv' || screen === 'settings' || screen === 'wset' || screen === 'create' || screen === 'friends' || screen === 'joincode' || screen === 'account' || screen === 'shop' || screen === 'chat' || screen === 'ttt' || screen === 'mods' || screen === 'book')) { closeScreen(); return; }
   if (e.code === 'Escape' && screen === 'sign') { finishSign(true); return; }
   if (screen === 'inv' && (e.code === 'KeyC' || e.code === 'KeyI')) { closeScreen(); return; }
   if (screen === 'shop' && e.code === 'KeyB') { closeScreen(); return; }
-  if (screen === 'store' && e.code === 'KeyB') { closeScreen(); return; }
   if (screen === 'book' && e.code === 'KeyR') { closeScreen(); return; }
   keys[e.code] = true;
   if (!locked || screen !== null || deadTimer > 0) return;
@@ -6782,7 +6751,6 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey) { openScreen('book'); return; }
   if (e.code === 'KeyV') { cycleView(); return; }
   if (e.code === 'KeyB' && brawlWorld && brawl.phase === 'break') { brawlOpenShop(); return; }
-  if (e.code === 'KeyB' && storeAvailable()) { openScreen('store'); return; }
   if (e.code === 'KeyN') toggleNoclip();
   if (e.code === 'KeyE') handleUseOrPlace(true);
   if (e.code === 'KeyT') { e.preventDefault(); openChat(); return; }
@@ -7460,7 +7428,7 @@ function canMineBlock(id) {
 function mineNeedMsg(id) {
   const n = mineNeed(id), name = itemInfo(id) ? itemInfo(id).name : 'this block';
   const tool = n >= 3 ? 'a Diamond Pickaxe or better' : n === 2 ? 'an Iron Pickaxe or better' : 'a pickaxe';
-  return `You need ${tool} in your hand to mine ${name}. Buy one in the Store [B]`;
+  return `You need ${tool} in your hand to mine ${name}.`;
 }
 // tier: what it can mine. stone / ore / other: how fast it breaks those
 const PICKS = {
@@ -8585,215 +8553,7 @@ $('shopClose').onclick = () => closeScreen();
 $('shopStart').onclick = () => { if (brawlWorld && brawl.phase === 'break') brawlStartWave(); closeScreen(); };
 
 
-// ================= v5.21: resource HUD + Resource Store =================
-// Three resources come straight out of the ground: mining ore drops Iron Ingots, Gold Ingots and Diamonds.
-// Their amounts are simply what you carry in your inventory, so crafting and the store share one supply.
-const RESOURCES = [
-  { key: 'iron',    id: 26, name: 'Iron',    tile: () => TILE.IRON_ICON,    need: 0, lock: '' },
-  { key: 'gold',    id: 27, name: 'Gold',    tile: () => TILE.GOLD_ICON,    need: 2, lock: 'Needs Iron Pickaxe' },
-  { key: 'diamond', id: 28, name: 'Diamond', tile: () => TILE.DIAMOND_ICON, need: 3, lock: 'Needs Diamond Pickaxe' }
-];
-const TIER_UNLOCKS = { 1: 'Copper & Redstone Ore', 2: 'Gold Ore', 3: 'Diamond Ore & Obsidian' };
-const storeAvailable = () => inGame && isSurvival() && !brawlWorld && deadTimer <= 0;
-function bestPickTier() { let t = 0; for (const sl of inv) if (sl.id && PICKS[sl.id]) t = Math.max(t, PICKS[sl.id].tier); return t; }
 
-// The tool ladder: each pickaxe unlocks the next resource, and the next one costs more.
-const GOALS = [
-  { id: 29, done: () => bestPickTier() >= 2, unlock: 'Unlocks Gold Ore' },
-  { id: 42, done: () => bestPickTier() >= 3, unlock: 'Unlocks Diamond Ore & Obsidian' },
-  { id: 75, done: () => countItem(75) > 0 || countItem(80) > 0, unlock: 'Mines faster' },
-  { id: 80, done: () => countItem(80) > 0, unlock: 'The fastest pickaxe' }
-];
-function currentGoal() {
-  for (const g of GOALS) if (!g.done()) { const entry = storeEntryFor(g.id); return entry ? { g, entry } : null; }
-  return null;
-}
-function storeEntryFor(id) { for (const grp of STORE_CATALOG) for (const e of grp.items) if (e.id === id) return e; return null; }
-function goalFrac(entry) { let m = 1; for (const [k, n] of Object.entries(entry.cost)) m = Math.min(m, countItem(RES_BY_KEY[k].id) / n); return Math.max(0, Math.min(1, m)); }
-function goalText(entry) { return Object.entries(entry.cost).map(([k, n]) => RES_BY_KEY[k].name + ' ' + Math.min(n, countItem(RES_BY_KEY[k].id)) + '/' + n).join('  ·  '); }
-
-let unlockTimer = 0;
-function showUnlock(title, sub) {
-  const b = $('unlockBanner'); b.textContent = '';
-  const t = document.createElement('div'); t.className = 'ut'; t.textContent = title;
-  const u = document.createElement('div'); u.className = 'us'; u.textContent = sub;
-  b.append(t, u); b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
-  clearTimeout(unlockTimer); unlockTimer = setTimeout(() => b.classList.remove('show'), 4200);
-}
-
-let resShown = null, resLast = null, resLastTier = null, resBuilt = false;
-function buildResHud() {
-  const box = $('resRows'); box.textContent = '';
-  for (const r of RESOURCES) {
-    const row = document.createElement('div'); row.className = 'resRow'; row.id = 'resRow_' + r.key;
-    const img = document.createElement('img'); img.src = tileIconURL(r.tile()); img.alt = '';
-    const nw = document.createElement('div'); nw.className = 'rnw';
-    const nm = document.createElement('span'); nm.className = 'rn'; nm.textContent = r.name;
-    const q = document.createElement('span'); q.className = 'rq'; q.textContent = '\uD83D\uDD12 ' + r.lock;
-    nw.append(nm, q);
-    const ct = document.createElement('b'); ct.className = 'rc'; ct.textContent = '0';
-    row.append(img, nw, ct); box.appendChild(row);
-  }
-  const goal = document.createElement('div'); goal.id = 'resGoal';
-  goal.innerHTML = '<div class="gt"></div><div class="gbar"><div></div></div><div class="gd"></div>';
-  box.appendChild(goal);
-  resBuilt = true;
-}
-function resPop(i, delta) {
-  const row = $('resRow_' + RESOURCES[i].key); if (!row) return;
-  row.classList.remove('flash'); void row.offsetWidth; if (delta > 0) row.classList.add('flash');
-  const d = document.createElement('span'); d.className = 'rd ' + (delta > 0 ? 'up' : 'down');
-  d.textContent = (delta > 0 ? '+' : '') + delta;
-  row.appendChild(d); setTimeout(() => d.remove(), 1400);
-}
-function updateResourceHud(force) {
-  const show = inGame && isSurvival() && !brawlWorld;
-  if (show !== resShown) { resShown = show; $('resHud').style.display = show ? 'block' : 'none'; if (!show) { resLast = null; resLastTier = null; } }
-  if (!show) return;
-  if (!resBuilt) buildResHud();
-  const c = RESOURCES.map(r => countItem(r.id)), tier = bestPickTier();
-  if (!force && resLast && resLastTier === tier && c.every((v, i) => v === resLast[i])) return;
-  c.forEach((v, i) => {
-    const row = $('resRow_' + RESOURCES[i].key), el = row && row.querySelector('.rc');
-    if (el) el.textContent = v;
-    if (row) row.classList.toggle('locked', tier < RESOURCES[i].need);
-    if (resLast && v !== resLast[i]) resPop(i, v - resLast[i]);
-  });
-  if (resLast && resLastTier !== null && tier > resLastTier) {          // a new pickaxe tier: celebrate what it unlocks
-    const names = []; for (let t = resLastTier + 1; t <= tier; t++) if (TIER_UNLOCKS[t]) names.push(TIER_UNLOCKS[t]);
-    if (names.length) showUnlock('UNLOCKED: ' + names.join(' + '), 'Hold your pickaxe and start mining it!');
-  }
-  resLast = c; resLastTier = tier;
-  const cg = currentGoal(), gEl = $('resGoal');
-  if (gEl) {
-    if (cg) {
-      const info = itemInfo(cg.g.id);
-      gEl.querySelector('.gt').textContent = 'GOAL: ' + info.name;
-      gEl.querySelector('.gbar div').style.width = Math.round(goalFrac(cg.entry) * 100) + '%';
-      gEl.querySelector('.gd').textContent = goalText(cg.entry);
-    } else {
-      gEl.querySelector('.gt').textContent = 'ALL TOOLS UNLOCKED';
-      gEl.querySelector('.gbar div').style.width = '100%'; gEl.querySelector('.gd').textContent = '';
-    }
-  }
-  if (screen === 'store') renderStore();
-}
-$('resStoreBtn').addEventListener('click', (e) => { e.stopPropagation(); if (storeAvailable() && screen === null) openScreen('store'); });
-$('resStoreBtn').addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); if (storeAvailable() && screen === null) openScreen('store'); }, { passive: false });
-$('storeClose').onclick = () => closeScreen();
-
-// ----- store -----
-// cost: amounts of iron / gold / diamond.  qty: how many you get.  Each rung of the tool ladder costs more than the last.
-const STORE_CATALOG = [
-  { cat: 'Tools & Weapons', items: [
-    { id: 29, qty: 1, cost: { iron: 10 },                          note: 'Mines copper, redstone & gold', unlock: 'Unlocks Gold Ore' },
-    { id: 33, qty: 1, cost: { iron: 8 },                           note: 'Chops wood fast' },
-    { id: 30, qty: 1, cost: { iron: 10 },                          note: '6 damage' },
-    { id: 37, qty: 1, cost: { gold: 12 },                          note: 'Very fast, low tier' },
-    { id: 34, qty: 1, cost: { gold: 12 },                          note: '5 damage' },
-    { id: 42, qty: 1, cost: { gold: 20, iron: 30 },                note: 'Fast. Mines diamonds & obsidian', unlock: 'Unlocks Diamond Ore & Obsidian' },
-    { id: 43, qty: 1, cost: { gold: 12, iron: 20 },                note: 'Chops wood very fast' },
-    { id: 39, qty: 1, cost: { gold: 14, iron: 24 },                note: '8 damage' },
-    { id: 75, qty: 1, cost: { diamond: 25, gold: 20, iron: 30 },   note: 'Faster than diamond', unlock: 'Mines faster' },
-    { id: 72, qty: 1, cost: { diamond: 25, gold: 20, iron: 30 },   note: '9 damage' },
-    { id: 80, qty: 1, cost: { diamond: 50, gold: 40, iron: 60 },   note: 'The best pickaxe', unlock: 'The fastest pickaxe' },
-    { id: 77, qty: 1, cost: { diamond: 50, gold: 40, iron: 60 },   note: '11 damage' }
-  ]},
-  { cat: 'Armor', items: [
-    { id: 31, qty: 1, cost: { iron: 12 },                          note: 'Armor 3' },
-    { id: 32, qty: 1, cost: { iron: 20 },                          note: 'Armor 6' },
-    { id: 35, qty: 1, cost: { gold: 10 },                          note: 'Armor 3' },
-    { id: 36, qty: 1, cost: { gold: 16 },                          note: 'Armor 5' },
-    { id: 40, qty: 1, cost: { diamond: 15, iron: 10 },             note: 'Armor 4' },
-    { id: 41, qty: 1, cost: { diamond: 25, iron: 15 },             note: 'Armor 8' },
-    { id: 73, qty: 1, cost: { diamond: 20, gold: 10 },             note: 'Armor 5' },
-    { id: 74, qty: 1, cost: { diamond: 30, gold: 15 },             note: 'Armor 8' },
-    { id: 78, qty: 1, cost: { diamond: 35, gold: 20, iron: 30 },   note: 'Armor 6' },
-    { id: 79, qty: 1, cost: { diamond: 50, gold: 30, iron: 40 },   note: 'Armor 10' }
-  ]},
-  { cat: 'Supplies', items: [
-    { id: 11,  qty: 16, cost: { iron: 2 },             note: 'Light up the caves' },
-    { id: 108, qty: 8,  cost: { iron: 4 },             note: 'Restores hunger' },
-    { id: 82,  qty: 1,  cost: { iron: 6 },             note: 'Carry water or lava' },
-    { id: 115, qty: 1,  cost: { iron: 8 },             note: 'Light fires and portals' },
-    { id: 146, qty: 1,  cost: { iron: 4 },             note: 'Store your loot' },
-    { id: 55,  qty: 3,  cost: { iron: 2 },             note: 'Wool for a bed' },
-    { id: 3,   qty: 16, cost: { iron: 4 },             note: 'Build windows' },
-    { id: 8,   qty: 16, cost: { iron: 10 },            note: 'Lay a rail line' },
-    { id: 9,   qty: 1,  cost: { iron: 8 },             note: 'Ride the rails' },
-    { id: 85,  qty: 1,  cost: { iron: 16, gold: 6 },   note: 'Smelts as it rolls' },
-    { id: 86,  qty: 2,  cost: { iron: 6 },             note: 'Link carts together' },
-    { id: 188, qty: 16, cost: { gold: 4 },             note: 'Redstone wiring' },
-    { id: 186, qty: 4,  cost: { gold: 6 },             note: 'Glowing lamps' },
-    { id: 53,  qty: 4,  cost: { diamond: 6 },          note: 'Needs a diamond pick to mine' },
-    { id: 64,  qty: 1,  cost: { iron: 20, gold: 10, diamond: 15 }, note: 'Upgrade material' }
-  ]}
-];
-const RES_BY_KEY = Object.fromEntries(RESOURCES.map(r => [r.key, r]));
-const storeCanAfford = (cost) => Object.entries(cost).every(([k, n]) => countItem(RES_BY_KEY[k].id) >= n);
-function storeRoomFor(id, qty) {
-  const max = stackMax(id); let room = 0;
-  for (const sl of inv) { if (sl.id === id) room += max - sl.count; else if (sl.id === 0) room += max; }
-  return room >= qty;
-}
-function storeBuy(entry) {
-  if (!storeAvailable()) return;
-  if (!storeCanAfford(entry.cost)) { mpToast('Not enough resources'); return; }
-  const info = itemInfo(entry.id);
-  for (const [k, n] of Object.entries(entry.cost)) removeItem(RES_BY_KEY[k].id, n);
-  if (!storeRoomFor(entry.id, entry.qty)) {     // refund: nothing was handed over
-    for (const [k, n] of Object.entries(entry.cost)) addItem(RES_BY_KEY[k].id, n);
-    mpToast('Your inventory is full'); renderHotbar(); renderStore(); return;
-  }
-  addItem(entry.id, entry.qty);
-  mpToast('Bought ' + (entry.qty > 1 ? entry.qty + ' x ' : '') + info.name);
-  renderHotbar(); renderHearts();
-  updateResourceHud(true);       // also redraws the store, and celebrates a new pickaxe tier
-}
-function renderStore() {
-  const wallet = $('storeWallet'); wallet.textContent = '';
-  for (const r of RESOURCES) {
-    const w = document.createElement('div'); w.className = 'wb';
-    const img = document.createElement('img'); img.src = tileIconURL(r.tile());
-    const t = document.createElement('span'); t.textContent = countItem(r.id);
-    const n = document.createElement('span'); n.style.cssText = 'font-weight:normal;font-size:12px;color:#bbb'; n.textContent = r.name;
-    w.append(img, t, n); wallet.appendChild(w);
-  }
-  const goalBox = $('storeGoal'), cg = currentGoal(); goalBox.textContent = '';
-  if (cg) {
-    const t = document.createElement('div'); t.className = 'gt'; t.textContent = 'Next goal: ' + itemInfo(cg.g.id).name;
-    const u = document.createElement('div'); u.className = 'gu'; u.textContent = cg.g.unlock;
-    const bar = document.createElement('div'); bar.className = 'gbar'; const fill = document.createElement('div'); fill.style.width = Math.round(goalFrac(cg.entry) * 100) + '%'; bar.appendChild(fill);
-    const d = document.createElement('div'); d.style.cssText = 'font-size:12px;color:#ddd'; d.textContent = goalText(cg.entry);
-    goalBox.append(t, u, bar, d); goalBox.style.display = 'block';
-  } else { goalBox.textContent = 'Every pickaxe unlocked. Go mine!'; goalBox.style.display = 'block'; }
-  const list = $('storeList'), keep = list.scrollTop; list.textContent = '';
-  for (const group of STORE_CATALOG) {
-    const h = document.createElement('div'); h.className = 'sCat'; h.textContent = group.cat; list.appendChild(h);
-    for (const e of group.items) {
-      const info = itemInfo(e.id); if (!info) continue;
-      const ok = storeCanAfford(e.cost);
-      const row = document.createElement('div'); row.className = 'shoprow' + (ok ? '' : ' no');
-      const img = document.createElement('img'); img.src = tileIconURL(info.icon);
-      const nm = document.createElement('div'); nm.className = 'nm';
-      nm.textContent = info.name + (e.qty > 1 ? ' x' + e.qty : '');
-      const owned = countItem(e.id) + (armor.head === e.id ? 1 : 0) + (armor.chest === e.id ? 1 : 0);
-      const sp = document.createElement('span'); sp.textContent = e.note + (owned > 0 ? '  ·  you have ' + owned : ''); nm.appendChild(sp);
-      if (e.unlock) { const u = document.createElement('span'); u.className = 'unl'; u.textContent = e.unlock; nm.appendChild(u); }
-      const costs = document.createElement('div');
-      for (const [k, n] of Object.entries(e.cost)) {
-        const c = document.createElement('span'); c.className = 'rcost' + (countItem(RES_BY_KEY[k].id) >= n ? '' : ' lack');
-        const ci = document.createElement('img'); ci.src = tileIconURL(RES_BY_KEY[k].tile());
-        c.append(ci, document.createTextNode(n + ' ' + RES_BY_KEY[k].name)); costs.appendChild(c);
-      }
-      nm.appendChild(costs);
-      const btn = document.createElement('button'); btn.className = 'btn'; btn.textContent = 'Buy'; btn.disabled = !ok;
-      btn.onclick = () => storeBuy(e);
-      row.append(img, nm, btn); list.appendChild(row);
-    }
-  }
-  list.scrollTop = keep;
-}
 
 
 // Minecart Physics & Track Following
@@ -9216,7 +8976,6 @@ function loop(now) {
     requestAnimationFrame(loop);
     return;
   }
-  try { updateResourceHud(); } catch (err) { if (!window.__resErr) { window.__resErr = 1; console.error('Resource HUD error', err); } }
   if (touchMode) {
     $('tExit').style.display = ridingCart ? 'flex' : 'none';
     $('tFly').style.display = (isSurvival() || settings.mode === 'hideandseek') ? 'none' : 'flex';
