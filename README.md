@@ -6,6 +6,9 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.42.1
+- **World Settings** is now also on the home page: every world you created has a "World Settings" button in the world list (not shown for shared worlds or cloud worlds you only joined). Same page as in the pause menu.
+
 ### v5.42.0
 - **World Settings** page: a new "World Settings" button in the pause menu, shown only to the person who created the world (never to guests, joined players or visitors).
   - Rename the world, switch a cloud world between Public and Private, and change Difficulty, Mobs and PvP (PvP in Survival worlds).

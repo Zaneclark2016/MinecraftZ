@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.42.0</title>
+<title>MinecraftZ v5.42.1</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -4102,7 +4102,7 @@ function refreshUI() {
   $('mainMenu').style.display = (!inGame && screen === null) ? 'flex' : 'none';
   $('createPanel').style.display = (!inGame && screen === 'create') ? 'flex' : 'none';
   $('settings').style.display = screen === 'settings' ? 'flex' : 'none';
-  $('wset').style.display = (inGame && screen === 'wset') ? 'flex' : 'none';
+  $('wset').style.display = screen === 'wset' ? 'flex' : 'none';
   $('friends').style.display = screen === 'friends' ? 'flex' : 'none';
   $('shop').style.display = screen === 'shop' ? 'flex' : 'none';
   $('ttt').style.display = screen === 'ttt' ? 'flex' : 'none';
@@ -4145,30 +4145,45 @@ $('settingsBtn').onclick = (e) => { e.stopPropagation(); openScreen('settings');
 $('quitBtn').onclick = (e) => { e.stopPropagation(); quitToMenu(); };
 $('settingsBack').onclick = () => closeScreen();
 // ---- World Settings: only the person who created the world ever sees this ----
-function isWorldOwner() {
-  const w = currentWorld;
-  if (!inGame || !w || guestSession || brawlWorld) return false;
-  if (MP.role === 'client' || w.remote) return false;
+let wsTarget = null;   // the world entry the page is editing (from the home page, or the world you are in)
+function ownsEntry(w) {
+  if (!w || w.remote || w.brawl) return false;
   if (w.cloud) return w.cloudRole === 'owner' && !!w.ownerToken;
   return true;
 }
+function isWorldOwner() {
+  const w = currentWorld;
+  if (!inGame || !w || guestSession || brawlWorld) return false;
+  if (MP.role === 'client') return false;
+  return ownsEntry(w);
+}
+function wsLive() { return inGame && wsTarget === currentWorld; }
 function wsetFill() {
-  const w = currentWorld; if (!w) return;
+  if (!wsTarget) wsTarget = currentWorld;
+  const w = wsTarget; if (!w) return;
+  const live = wsLive();
+  const diff = live ? settings.difficulty : (w.difficulty || 'normal');
+  const mob = live ? settings.mobs : w.mobs !== false;
+  const pv = live ? !!settings.pvp : w.pvp === true;
+  const mode = live ? settings.mode : w.mode;
   $('wsName').value = w.name;
   $('wsVis').value = w.vis === 'public' ? 'public' : 'private';
   $('wsVisRow').style.display = w.cloud ? 'flex' : 'none';
-  $('wsDiff').value = settings.difficulty;
-  $('wsMobs').checked = settings.mobs;
-  $('wsPvp').checked = !!settings.pvp;
-  $('wsPvpRow').style.display = settings.mode === 'survival' ? 'flex' : 'none';
+  $('wsDiff').value = diff;
+  $('wsMobs').checked = mob;
+  $('wsPvp').checked = pv;
+  $('wsPvpRow').style.display = mode === 'survival' ? 'flex' : 'none';
   $('wsMsg').textContent = '';
 }
 async function wsetSave() {
-  if (!isWorldOwner()) { closeScreen(); return; }
-  const w = currentWorld;
+  const w = wsTarget;
+  if (!w || !ownsEntry(w) || (wsLive() && !isWorldOwner())) { closeScreen(); return; }
+  const live = wsLive();
+  const curPvp = live ? !!settings.pvp : w.pvp === true;
+  const isSurv = (live ? settings.mode : w.mode) === 'survival';
   const name = $('wsName').value.replace(/[\u0000-\u001f]/g, '').trim().slice(0, 32) || w.name;
   const diff = ['peaceful', 'normal', 'hard'].includes($('wsDiff').value) ? $('wsDiff').value : 'normal';
-  const mobsOn = $('wsMobs').checked, pvp = settings.mode === 'survival' ? $('wsPvp').checked : !!settings.pvp;
+  const mobsOn = $('wsMobs').checked, pvp = isSurv ? $('wsPvp').checked : curPvp;
   const vis = $('wsVis').value;
   if (w.cloud) {
     $('wsSave').disabled = true; $('wsMsg').textContent = 'Saving to the cloud...';
@@ -4179,17 +4194,22 @@ async function wsetSave() {
     w.vis = vis;
   }
   w.name = name; w.difficulty = diff; w.mobs = mobsOn; w.pvp = pvp;
-  settings.difficulty = diff; settings.mobs = mobsOn; settings.pvp = pvp;
-  if (!mobsOn) mobs.length = 0;
-  applySettings();
-  try { saveWorld(); saveWorldList(); } catch (er) {}
-  for (const c of MP.conns.values()) { try { c.send({ t: 'wrules', d: diff, m: mobsOn, p: pvp, n: name }); } catch (er) {} }
-  updatePauseInfo();
+  if (live) {
+    settings.difficulty = diff; settings.mobs = mobsOn; settings.pvp = pvp;
+    if (!mobsOn) mobs.length = 0;
+    applySettings();
+    try { saveWorld(); } catch (er) {}
+    for (const c of MP.conns.values()) { try { c.send({ t: 'wrules', d: diff, m: mobsOn, p: pvp, n: name }); } catch (er) {} }
+    updatePauseInfo();
+  }
+  saveWorldList();
+  if (!inGame) renderWorldList();
+  wsTarget = null;
   closeScreen();
   mpToast('World settings saved');
 }
-$('wsetBtn').onclick = (e) => { e.stopPropagation(); openScreen('wset'); };
-$('wsBack').onclick = () => closeScreen();
+$('wsetBtn').onclick = (e) => { e.stopPropagation(); wsTarget = currentWorld; openScreen('wset'); };
+$('wsBack').onclick = () => { wsTarget = null; closeScreen(); };
 $('wsSave').onclick = () => wsetSave();
 $('invClose').onclick = () => closeScreen();
 // ---- Recipe book: a recipe appears once you have collected every material type it needs ----
@@ -5002,6 +5022,7 @@ function renderWorldList() {
       })]),
       ...(w.cloud ? [mk('Create / copy builder invite', async () => { try { const link = await createCloudInvite(w, 'builder'); try { await navigator.clipboard.writeText(link); mpToast('Builder invite copied.'); } catch(e) { prompt('Builder invite link', link); } } catch(e) { mpToast('Could not create invite: '+e.message); } }), mk('Create / copy visitor invite', async () => { try { const link = await createCloudInvite(w, 'visitor'); try { await navigator.clipboard.writeText(link); mpToast('Visitor invite copied.'); } catch(e) { prompt('Visitor invite link', link); } } catch(e) { mpToast('Could not create invite: '+e.message); } })]
                   : w.remote || w.brawl ? [] : [mk('Upload to cloud', () => uploadToCloud(w))]),
+      ...(ownsEntry(w) ? [mk('World Settings', () => { wsTarget = w; openScreen('wset'); })] : []),
       mk('Rename', () => {
         const n = prompt('Rename world', w.name);
         if (n && n.trim()) { w.name = n.trim().slice(0, 32); saveWorldList(); renderWorldList(); }
