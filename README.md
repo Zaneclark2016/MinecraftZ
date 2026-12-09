@@ -6,6 +6,12 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.42.0
+- **World Settings** page: a new "World Settings" button in the pause menu, shown only to the person who created the world (never to guests, joined players or visitors).
+  - Rename the world, switch a cloud world between Public and Private, and change Difficulty, Mobs and PvP (PvP in Survival worlds).
+  - Changes reach everyone: hosted players get them instantly, cloud visitors pick them up within a few seconds.
+  - Cloud worlds: new owner-only worker endpoint `POST /api/worlds/<id>/meta`; going Private removes the world from the public list.
+
 ### v5.41.0
 - Recipes made more realistic (closer to real Minecraft):
   - New item: **Flint** - mining Gravel drops it 30% of the time. **Flint and Steel** = Iron Ingot + Flint.

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.41.0</title>
+<title>MinecraftZ v5.42.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -62,7 +62,7 @@
   .btn:hover { background: #666; border-color: #ffd166; }
   .btn.primary { background: #3d8f3d; border-color: #8fd68f; }
   .btn:disabled { opacity: 0.4; cursor: default; }
-  #settings, #invScreen, #recipeBook, #friends, #signEditor, #joinPanel, #acctPanel, #shop, #ttt, #modsPage {
+  #settings, #wset, #invScreen, #recipeBook, #friends, #signEditor, #joinPanel, #acctPanel, #shop, #ttt, #modsPage {
     display: none; position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,0.78);
     color: #fff; align-items: center; justify-content: center; overflow: auto;
   }
@@ -268,7 +268,7 @@ if ("serviceWorker" in navigator) {
 <div id="overlay">
   <h1 id="pauseTitle">World</h1>
   <div id="pauseInfo" style="color:#ccc;font-size:14px;margin-bottom:8px;line-height:1.6"></div>
-  <div><button class="btn primary" id="resumeBtn">Resume</button><button class="btn" id="pauseFriends">Friends</button><button class="btn" id="settingsBtn">Settings</button><button class="btn" id="quitBtn">Save &amp; Quit</button></div>
+  <div><button class="btn primary" id="resumeBtn">Resume</button><button class="btn" id="pauseFriends">Friends</button><button class="btn" id="settingsBtn">Settings</button><button class="btn" id="wsetBtn" style="display:none">World Settings</button><button class="btn" id="quitBtn">Save &amp; Quit</button></div>
   <p>
   <b>WASD</b> Move | <b>Space</b> Jump / Climb Up | <b>Shift</b> Climb Down<br>
   <b>Right-Click</b> / <b>E</b> Place Block, Use, Ride Minecart, Equip Armor<br>
@@ -361,6 +361,19 @@ if ("serviceWorker" in navigator) {
     <div class="hint" id="frState"></div>
     <div id="frList" style="max-height:42vh;overflow:auto"></div>
     <div style="text-align:center;margin-top:12px"><button class="btn primary" id="frBack">Done</button></div>
+  </div>
+</div>
+<div id="wset">
+  <div class="panel">
+    <h2>World Settings</h2>
+    <div class="hint">Only you can see this, because you created this world.</div>
+    <div class="row"><span>World name</span><input type="text" id="wsName" maxlength="32"></div>
+    <div class="row" id="wsVisRow"><span>Who can find it</span><select id="wsVis"><option value="public">Public (listed)</option><option value="private">Private (invite only)</option></select></div>
+    <div class="row"><span>Difficulty</span><select id="wsDiff"><option value="peaceful">Peaceful</option><option value="normal">Normal</option><option value="hard">Hard</option></select></div>
+    <div class="row"><span>Mobs</span><input type="checkbox" id="wsMobs"></div>
+    <div class="row" id="wsPvpRow"><span>PvP (players can hurt each other)</span><input type="checkbox" id="wsPvp"></div>
+    <div class="hint" id="wsMsg"></div>
+    <div style="text-align:center;margin-top:12px"><button class="btn primary" id="wsSave">Save</button><button class="btn" id="wsBack">Cancel</button></div>
   </div>
 </div>
 <div id="settings">
@@ -4089,6 +4102,7 @@ function refreshUI() {
   $('mainMenu').style.display = (!inGame && screen === null) ? 'flex' : 'none';
   $('createPanel').style.display = (!inGame && screen === 'create') ? 'flex' : 'none';
   $('settings').style.display = screen === 'settings' ? 'flex' : 'none';
+  $('wset').style.display = (inGame && screen === 'wset') ? 'flex' : 'none';
   $('friends').style.display = screen === 'friends' ? 'flex' : 'none';
   $('shop').style.display = screen === 'shop' ? 'flex' : 'none';
   $('ttt').style.display = screen === 'ttt' ? 'flex' : 'none';
@@ -4108,6 +4122,7 @@ function openScreen(name) {
   if (name === 'inv') renderInv();
   if (name === 'book') { rbScan(false); rbRender(); }
   if (name === 'settings') syncSettingsUI();
+  if (name === 'wset') wsetFill();
   if (name === 'store') renderStore();
   if (locked) unlockGame(); else refreshUI();
 }
@@ -4129,6 +4144,53 @@ $('resumeBtn').onclick = (e) => { e.stopPropagation(); lockGame(); };
 $('settingsBtn').onclick = (e) => { e.stopPropagation(); openScreen('settings'); };
 $('quitBtn').onclick = (e) => { e.stopPropagation(); quitToMenu(); };
 $('settingsBack').onclick = () => closeScreen();
+// ---- World Settings: only the person who created the world ever sees this ----
+function isWorldOwner() {
+  const w = currentWorld;
+  if (!inGame || !w || guestSession || brawlWorld) return false;
+  if (MP.role === 'client' || w.remote) return false;
+  if (w.cloud) return w.cloudRole === 'owner' && !!w.ownerToken;
+  return true;
+}
+function wsetFill() {
+  const w = currentWorld; if (!w) return;
+  $('wsName').value = w.name;
+  $('wsVis').value = w.vis === 'public' ? 'public' : 'private';
+  $('wsVisRow').style.display = w.cloud ? 'flex' : 'none';
+  $('wsDiff').value = settings.difficulty;
+  $('wsMobs').checked = settings.mobs;
+  $('wsPvp').checked = !!settings.pvp;
+  $('wsPvpRow').style.display = settings.mode === 'survival' ? 'flex' : 'none';
+  $('wsMsg').textContent = '';
+}
+async function wsetSave() {
+  if (!isWorldOwner()) { closeScreen(); return; }
+  const w = currentWorld;
+  const name = $('wsName').value.replace(/[\u0000-\u001f]/g, '').trim().slice(0, 32) || w.name;
+  const diff = ['peaceful', 'normal', 'hard'].includes($('wsDiff').value) ? $('wsDiff').value : 'normal';
+  const mobsOn = $('wsMobs').checked, pvp = settings.mode === 'survival' ? $('wsPvp').checked : !!settings.pvp;
+  const vis = $('wsVis').value;
+  if (w.cloud) {
+    $('wsSave').disabled = true; $('wsMsg').textContent = 'Saving to the cloud...';
+    try {
+      await cloudReq(CLOUD_API, '/api/worlds/' + w.cid + '/meta', 'POST', { name, visibility: vis, settings: { difficulty: diff, mobs: mobsOn, pvp } }, w.ownerToken);
+    } catch (e) { $('wsMsg').textContent = 'Could not save: ' + e.message; $('wsSave').disabled = false; return; }
+    $('wsSave').disabled = false;
+    w.vis = vis;
+  }
+  w.name = name; w.difficulty = diff; w.mobs = mobsOn; w.pvp = pvp;
+  settings.difficulty = diff; settings.mobs = mobsOn; settings.pvp = pvp;
+  if (!mobsOn) mobs.length = 0;
+  applySettings();
+  try { saveWorld(); saveWorldList(); } catch (er) {}
+  for (const c of MP.conns.values()) { try { c.send({ t: 'wrules', d: diff, m: mobsOn, p: pvp, n: name }); } catch (er) {} }
+  updatePauseInfo();
+  closeScreen();
+  mpToast('World settings saved');
+}
+$('wsetBtn').onclick = (e) => { e.stopPropagation(); openScreen('wset'); };
+$('wsBack').onclick = () => closeScreen();
+$('wsSave').onclick = () => wsetSave();
 $('invClose').onclick = () => closeScreen();
 // ---- Recipe book: a recipe appears once you have collected every material type it needs ----
 const rbSeen = new Set(); let rbReady = false;
@@ -4960,6 +5022,7 @@ function renderWorldList() {
 
 function updatePauseInfo() {
   if (!currentWorld) return;
+  $('wsetBtn').style.display = isWorldOwner() ? '' : 'none';
   $('pauseTitle').textContent = currentWorld.name;
   const seedTxt = currentWorld.seedText || String(currentWorld.seed);
   const info = $('pauseInfo');
@@ -5061,7 +5124,7 @@ function cloudSendPresence(dt) {
 }
 function cloudSetSign(k,v){if(String(k)==='~z'){if(v&&typeof v==='object'&&Number.isFinite(v.o)&&v.o>=0&&currentWorld)currentWorld.skipMs=Math.max(currentWorld.skipMs||0,v.o);return;}if(String(k).startsWith('~s_')){const sp=String(k).slice(3);if(v&&typeof v==='object'&&Number.isFinite(v.d))cloudSleep.set(sp,v.d);else cloudSleep.delete(sp);return;}if(String(k).startsWith('~t_')){const q=/^(-?\d+)_(\d+)_(-?\d+)$/.exec(String(k).slice(3));if(q&&v&&typeof v==='object')tttApplyRemote(q[1]+','+q[2]+','+q[3],v);return;}if(String(k).startsWith('~k_')){const q=/^(-?\d+)_(\d+)_(-?\d+)$/.exec(String(k).slice(3));if(q){const key=q[1]+','+q[2]+','+q[3];if(v&&typeof v==='object')chests.set(key,chestParse(v.k));else chests.delete(key);if(guiChest===key&&screen==='inv')renderInv();}return;}if(String(k).startsWith('~p_')){cloudPresence(String(k).slice(3),v);return;}if(String(k).startsWith('~c_')){cloudChat(String(k).slice(3),v);return;}const m=/^(-?\d+)_(\d+)_(-?\d+)$/.exec(k);if(!m)return;const key=m[1]+','+m[2]+','+m[3];if(v===null||typeof v!=='object')signs.delete(key);else signs.set(key,{text:cleanSign(v.t),face:v.f===1?1:0});markChunkDirty(Math.floor(+m[1]/CHUNK_SIZE),Math.floor(+m[3]/CHUNK_SIZE));}
 function cloudApply(path,data){const p=String(path).split('/').filter(Boolean);if(!p.length){if(data&&typeof data==='object'){if(data.edits)cloudApply('/edits',data.edits);if(data.signs)cloudApply('/signs',data.signs);}}else if(p[0]==='edits'){if(p.length===1&&Array.isArray(data))for(const e of data)cloudSetCell(e.chunk,e.blockIndex,e.value);else if(p.length===1&&data&&typeof data==='object')for(const k in data)cloudApply('/edits/'+k,data[k]);else if(p.length===2&&data&&typeof data==='object')for(const i in data)cloudSetCell(p[1],i,data[i]);else if(p.length===3&&data!==null)cloudSetCell(p[1],p[2],data);}else if(p[0]==='signs'){if(p.length===1&&Array.isArray(data))for(const e of data){let v=null;try{v=JSON.parse(e.value);}catch(x){}cloudSetSign(e.coords,v);}else if(p.length===1&&data&&typeof data==='object')for(const k in data)cloudSetSign(k,data[k]);else if(p.length===2){let v=data;if(typeof v==='string'){try{v=JSON.parse(v);}catch(e){v=null;}}cloudSetSign(p[1],v);}}}
-function cloudApplySnapshot(d){if(!d)return;if(Array.isArray(d.edits))cloudApply('/edits',d.edits);if(Array.isArray(d.signs))cloudApply('/signs',d.signs);}
+function cloudApplySnapshot(d){if(!d)return;if(d.meta&&currentWorld&&currentWorld.cloud&&currentWorld.cloudRole!=='owner'){const c=d.meta.settings||{},w=currentWorld;const df=['peaceful','normal','hard'].includes(c.difficulty)?c.difficulty:'normal',mb=c.mobs!==false,pv=c.pvp===true;if(df!==settings.difficulty||mb!==settings.mobs||(settings.mode==='survival'&&pv!==!!settings.pvp)){settings.difficulty=df;settings.mobs=mb;if(settings.mode==='survival')settings.pvp=pv;w.difficulty=df;w.mobs=mb;w.pvp=settings.pvp;if(!mb)mobs.length=0;applySettings();}if(d.meta.name&&d.meta.name!==w.name){w.name=String(d.meta.name).slice(0,32);if(inGame)$('pauseTitle').textContent=w.name;}}if(Array.isArray(d.edits))cloudApply('/edits',d.edits);if(Array.isArray(d.signs))cloudApply('/signs',d.signs);}
 async function cloudPoll(){if(!isCloud()||cloudPollBusy)return;const w=currentWorld;cloudPollBusy=true;try{const d=await cloudReq(CLOUD_API,'/api/worlds/'+w.cid+(w.cloudVer?'?v='+w.cloudVer:''),'GET',undefined,w.cloudToken);if(d&&d.ver)w.cloudVer=d.ver;if(currentWorld===w&&!(d&&d.unchanged))cloudApplySnapshot(d);}catch(e){if(currentWorld===w)$('cloudDot').textContent='Cloud: '+e.message;}finally{cloudPollBusy=false;}}
 function cloudStart(){cloudStop();const w=currentWorld;cloudTimer=setInterval(()=>{cloudFlush(false);if(cloudDirty)cloudPersistPend(w);},700);cloudPollLoop(w);}
 function cloudPollLoop(w){ // polls every 2.5s with company, every 10s alone, every 20s while the tab is hidden
@@ -5775,6 +5838,12 @@ function mpClientMsg(m) {
     mpCartDel(null, m);
   } else if (m.t === 'ttt') {
     tttApplyRemote(String(m.k), m.s);
+  } else if (m.t === 'wrules') {
+    if (['peaceful', 'normal', 'hard'].includes(m.d)) settings.difficulty = m.d;
+    settings.mobs = m.m !== false; settings.pvp = m.p === true;
+    if (currentWorld && typeof m.n === 'string') currentWorld.name = m.n.slice(0, 32);
+    if (!settings.mobs) mobs.length = 0;
+    applySettings(); mpToast('The host changed the world rules');
   } else if (m.t === 'pvp') {
     settings.pvp = m.on === true; mpToast(settings.pvp ? 'PvP is now on' : 'PvP is now off');
   } else if (m.t === 'hit') {
@@ -6671,7 +6740,7 @@ window.addEventListener('wheel', (e) => {
 });
 
 window.addEventListener('keydown', (e) => {
-  if (e.code === 'Escape' && (screen === 'inv' || screen === 'settings' || screen === 'create' || screen === 'friends' || screen === 'joincode' || screen === 'account' || screen === 'shop' || screen === 'store' || screen === 'chat' || screen === 'ttt' || screen === 'mods' || screen === 'book')) { closeScreen(); return; }
+  if (e.code === 'Escape' && (screen === 'inv' || screen === 'settings' || screen === 'wset' || screen === 'create' || screen === 'friends' || screen === 'joincode' || screen === 'account' || screen === 'shop' || screen === 'store' || screen === 'chat' || screen === 'ttt' || screen === 'mods' || screen === 'book')) { closeScreen(); return; }
   if (e.code === 'Escape' && screen === 'sign') { finishSign(true); return; }
   if (screen === 'inv' && (e.code === 'KeyC' || e.code === 'KeyI')) { closeScreen(); return; }
   if (screen === 'shop' && e.code === 'KeyB') { closeScreen(); return; }

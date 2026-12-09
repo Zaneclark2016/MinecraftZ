@@ -148,6 +148,19 @@ export default {
           const data = await result.json();
           return cors(json(result.ok ? { ...data, token } : data, result.status));
         }
+        if (parts[3] === "meta" && request.method === "POST") {
+          const r = await stub.fetch("https://world.internal/meta", { method: "POST", headers, body: request.body });
+          const info = await r.json();
+          if (r.ok) {
+            const reg = env.REGISTRY.get(env.REGISTRY.idFromName("registry"));
+            if (info.visibility === "public") {
+              await reg.fetch("https://registry.internal/touch", { method: "POST", body: JSON.stringify({ id, name: info.name, mode: info.mode }) });
+            } else {
+              await reg.fetch("https://registry.internal/remove", { method: "POST", body: JSON.stringify({ id }) });
+            }
+          }
+          return cors(json(r.ok ? { ok: true, visibility: info.visibility, name: info.name } : info, r.status));
+        }
         if (parts[3] === "edits" && request.method === "POST") {
           return cors(await stub.fetch("https://world.internal/edits", {
             method: "POST", headers, body: request.body
@@ -300,6 +313,25 @@ export class World {
         return json({ ok: true, role: body.role });
       }
 
+      if (url.pathname === "/meta" && request.method === "POST") {
+        if (!isOwner) return json({ error: "Only the world's creator can change its settings." }, 403);
+        const body = await request.json();
+        const next = { ...meta, settings: { ...(meta.settings || {}) } };
+        if (typeof body.name === "string") {
+          const nm = body.name.replace(/[\u0000-\u001f]/g, "").trim().slice(0, 48);
+          if (nm) next.name = nm;
+        }
+        if (body.visibility === "public" || body.visibility === "private") next.visibility = body.visibility;
+        const st = body.settings && typeof body.settings === "object" ? body.settings : {};
+        if (["peaceful", "normal", "hard"].includes(st.difficulty)) next.settings.difficulty = st.difficulty;
+        if (typeof st.mobs === "boolean") next.settings.mobs = st.mobs;
+        if (typeof st.pvp === "boolean") next.settings.pvp = st.pvp;
+        this.sql.exec("UPDATE world SET meta = ? WHERE id = ?", JSON.stringify(next), world.id);
+        this.worldRow = null;
+        this.ver++; this.snap = null;
+        return json({ ok: true, visibility: next.visibility, name: next.name, mode: (next.settings && next.settings.mode) || "creative" });
+      }
+
       if (url.pathname === "/edits" && request.method === "POST") {
         if (!isOwner && role !== "builder") return json({ error: "You do not have building permission." }, 403);
         const body = await request.json();
@@ -356,6 +388,11 @@ export class Registry {
         "INSERT INTO pub (id, name, mode, created, seen) VALUES (?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET name=excluded.name, mode=excluded.mode, seen=excluded.seen",
         String(b.id), String(b.name || "World").replace(/[\u0000-\u001f]/g, "").slice(0, 48), String(b.mode || "creative").slice(0, 12), now, now
       );
+      return json({ ok: true });
+    }
+    if (url.pathname === "/remove" && request.method === "POST") {
+      const b = await request.json();
+      this.sql.exec("DELETE FROM pub WHERE id = ?", String(b.id));
       return json({ ok: true });
     }
     if (url.pathname === "/list") {
