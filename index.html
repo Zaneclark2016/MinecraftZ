@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.44.1</title>
+<title>MinecraftZ v5.45.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -465,7 +465,8 @@ const TILE = {
   TNT_TOP: 156, TNT_SIDE: 157, GUNPOWDER_ICON: 158,
   BED_RED: 202, BED_WHITE: 203, BED_ICON: 204,  // v5.40: beds (row 25, after the crack stages)
   FLINT: 205,                                    // v5.41: flint (from gravel)
-  ELYTRA: 206                                    // v5.44: elytra
+  ELYTRA: 206,                                   // v5.44: elytra
+  CRAFT_TOP: 207, CRAFT_SIDE: 159                // v5.45: crafting table
 };
 // Fluids: 90 water source, 91-97 flowing water (distance from the source), 98 falling water;
 // 100 lava source, 101-103 flowing lava, 104 falling lava
@@ -674,6 +675,22 @@ atlasCanvas.height = ROWS * T;
       return [0, 0, 0, 0];
     });
     // Flint: a dark chipped stone shard
+    paint(TILE.CRAFT_TOP, (x, y) => {   // planks with a 3x3 crafting grid cut into the top
+      const n = jit(7), row = Math.floor(y / 4);
+      let c = [166 + n + ((row % 2) ? 6 : -4), 134 + n + ((row % 2) ? 6 : -4), 82 + n * 0.8];
+      if (x >= 2 && x <= 13 && y >= 2 && y <= 13 && ((x - 2) % 4 === 0 || (y - 2) % 4 === 0 || x === 13 || y === 13)) c = [92 + n, 64 + n, 34 + n * 0.6];
+      return c;
+    });
+    paint(TILE.CRAFT_SIDE, (x, y) => {   // planks with a saw and a hammer hanging on them
+      const n = jit(7), row = Math.floor(y / 4);
+      let c = [150 + n + ((row % 2) ? 5 : -3), 118 + n + ((row % 2) ? 5 : -3), 70 + n * 0.8];
+      if (y < 3) c = [92 + n, 64 + n, 34 + n * 0.6];                                                            // dark top rim
+      else if (y > 5 && y < 12 && x >= 2 && x <= 7 && (x + y) % 5 !== 0) c = [190 + n, 190 + n, 196 + n];        // saw blade
+      else if (y >= 12 && y <= 13 && x >= 2 && x <= 7) c = [80, 54, 28];                                        // saw handle
+      else if (x >= 10 && x <= 13 && y >= 5 && y <= 7) c = [120 + n, 120 + n, 128 + n];                         // hammer head
+      else if (x >= 11 && x <= 12 && y >= 8 && y <= 13) c = [82, 56, 30];                                       // hammer handle
+      return c;
+    });
     paint(TILE.ELYTRA, (x, y) => {   // two folded, membrane-like wings meeting at a shoulder clasp
       const ax = x < 8 ? 7 - x : x - 8;                       // distance from the centre line (0..7)
       const top = 2 + ax * 0.2, bot = 14 - ax * 0.85;          // the wing narrows toward the tips
@@ -1232,6 +1249,8 @@ const BED_LUT = new Int8Array(256).fill(-1);   // id -> f (foot) or 4 + f (head)
 BED_FOOT.forEach((id, f) => { BED_LUT[id] = f; }); BED_HEAD.forEach((id, f) => { BED_LUT[id] = 4 + f; });
 const isBed = (id) => id > 0 && id < 256 && BED_LUT[id] >= 0;
 const isBedHead = (id) => isBed(id) && BED_LUT[id] >= 4;
+BLOCK_MAP[255] = { id: 255, name: 'Crafting Table', top: TILE.CRAFT_TOP, side: TILE.CRAFT_SIDE, bot: TILE.PLANKS, icon: TILE.CRAFT_SIDE, solid: true, transparent: false };
+const CRAFT_TABLE = 255;
 BLOCK_MAP[189] = { id: 189, name: 'Bed', top: TILE.BED_RED, side: TILE.BED_RED, bot: TILE.PLANKS, icon: TILE.BED_ICON, solid: false, transparent: true, hidden: true };
 for (const id of BED_FOOT.concat(BED_HEAD)) BLOCK_MAP[id] = Object.assign({}, BLOCK_MAP[189], { id });
 // the other half of a bed (x, y, z of it), and the head cell + facing of any bed half
@@ -1340,7 +1359,7 @@ function rsUpdate(x, y, z) {
 // A mod is plain data (JSON): textures, blocks, items and recipes. It never runs code, so it cannot touch your account or saves.
 // A world stores the full data of the mods it was created with, so everyone who joins gets the same mods. Mod blocks and items use
 // the ids 191-255; a table saved with the world keeps each one on the same id, even if mods are added later.
-const MOD_ID_LO = 191, MOD_ID_HI = 255, MOD_TILE_LO = 160, MOD_TILE_N = 32;
+const MOD_ID_LO = 191, MOD_ID_HI = 254, MOD_TILE_LO = 160, MOD_TILE_N = 32;
 const MOD_MAX_MODS = 6, MOD_MAX_BYTES = 30000;
 const MOD_SPAN = { cube: 1, table: 1, plate: 2, button: 11 };   // ids a block needs: the item itself plus its states
 const MOD_GAME_NAMES = { dirt: 2, glass: 3, log: 4, planks: 5, stone: 6, sand: 13, torch: 11, stick: 20, iron_ingot: 26, gold_ingot: 27, diamond: 28, obsidian: 53, copper_ingot: 62, leather: 63, charcoal: 87, apple: 88, lever: 151, lamp: 186, redstone: 188 };
@@ -1559,7 +1578,7 @@ function modUploadAtlas() {
 // ---- loading mods into the game (always before the world's chunks are built) ----
 function modsReset() {
   for (const id of modState.reg) { delete BLOCK_MAP[id]; delete ITEM_DEFS[id]; delete DROP_OF[id]; delete HARDNESS[id]; }
-  for (let i = ALL_ITEM_IDS.length - 1; i >= 0; i--) if (ALL_ITEM_IDS[i] >= MOD_ID_LO && ALL_ITEM_IDS[i] < 256) ALL_ITEM_IDS.splice(i, 1);   // item-only ids above 255 (flint, elytra) are not mod ids
+  for (let i = ALL_ITEM_IDS.length - 1; i >= 0; i--) if (ALL_ITEM_IDS[i] >= MOD_ID_LO && ALL_ITEM_IDS[i] <= MOD_ID_HI) ALL_ITEM_IDS.splice(i, 1);   // item-only ids above 255 (flint, elytra) are not mod ids
   for (let i = RECIPES.length - 1; i >= 0; i--) if (RECIPES[i].mod) RECIPES.splice(i, 1);
   modState.reg = []; modState.mods = []; modState.ids = {}; modState.warn = [];
   MODB = {}; modActive.clear(); modHasPlates = false;
@@ -2019,7 +2038,7 @@ const ITEM_DEFS = {
   257: { id: 257, name: 'Elytra', icon: TILE.ELYTRA, armor: 'chest', points: 0 }   // v5.41: an item only (never a block), so it can sit above the 0-255 block ids
 };
 const ALL_ITEM_IDS = [...ITEMS.map(i => i.id), 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 105, 106, 107, 108, 109, 110, 111, 112, 115, 116, 117, 118];
-ALL_ITEM_IDS.push(120, 137, 146, 151, 186, 188, 190, 162, 163, 164, 166, 189, 256, 257);
+ALL_ITEM_IDS.push(120, 137, 146, 151, 186, 188, 190, 162, 163, 164, 166, 189, 255, 256, 257);
 function itemInfo(id) { return ITEM_DEFS[id] || BLOCK_MAP[id]; }
 function stackMax(id) { return ITEM_DEFS[id] && ITEM_DEFS[id].tool || ITEM_DEFS[id] && ITEM_DEFS[id].armor ? 1 : 64; }
 
@@ -3653,6 +3672,7 @@ const FUEL = { 5: 7, 20: 3, 4: 12, 87: 30, 14: 5, 7: 3 };
 const SMELT = { 4: 87, 13: 3, 48: 6, 51: 49, 88: 89, 105: 106, 107: 108, 109: 110, 111: 112 };
 const COOK_TIME = 6;
 let guiCart = null, coupPending = null, guiChest = null;
+let craftTable = false, pendingTable = false;   // craftTable: the inventory is open at a Crafting Table (3x3), otherwise hand-crafting (2x2)
 
 // Build shared Minecart VAO
 const cartVerts = [];
@@ -4087,6 +4107,7 @@ function refreshUI() {
 }
 function openScreen(name) {
   screen = name;
+  if (name === 'inv') { craftTable = pendingTable; pendingTable = false; if (!craftTable) returnCraftGrid(); }
   if (name === 'inv') renderInv();
   if (name === 'book') { rbScan(false); rbRender(); }
   if (name === 'settings') syncSettingsUI();
@@ -4094,7 +4115,7 @@ function openScreen(name) {
   if (locked) unlockGame(); else refreshUI();
 }
 function closeScreen() {
-  guiCart = null; guiChest = null;
+  guiCart = null; guiChest = null; craftTable = false;
   if (screen === 'inv') returnCraftGrid();
   if (screen === 'inv' && cursor.id) {
     const left = addItem(cursor.id, cursor.count);
@@ -4384,6 +4405,7 @@ for (const [m, sw, pk, ax, hm, ch] of [
 }
 shaped(165, 1, ['GSG', 'SGS', 'GSG'], { G: 166, S: 13 });   // TNT: 5 gunpowder + 4 sand
 shapeless(115, 1, [26, 256]);
+shaped(255, 1, ['PP', 'PP'], { P: 5 });   // Crafting Table: 4 planks (fits the 2x2 hand grid)
 shaped(257, 1, ['LDL', 'LSL', 'L.L'], { L: 63, D: 28, S: 20 });   // Elytra: 6 leather + diamond + stick (glide with Space in the air)   // Flint and Steel: iron ingot + flint
 for (const w of [55, 56, 57, 58]) shaped(189, 1, ['WWW', 'PPP'], { W: w, P: 5 });   // Bed: 3 wool (one colour) over 3 planks
 shaped(162, 1, ['M', 'M', 'S'], { M: 6, S: 20 }); shaped(163, 1, ['MMM', '.S.', '.S.'], { M: 6, S: 20 }); shaped(164, 1, ['MM', 'MS', '.S'], { M: 6, S: 20 });   // stone tools
@@ -4507,11 +4529,13 @@ function updateCursorImg() {
 function renderCraftUI(redraw) {
   const hd = document.createElement('h2');
   hd.style.cssText = 'font-size:16px;margin-top:10px';
-  hd.textContent = 'Crafting';
+  hd.textContent = craftTable ? 'Crafting Table (3x3)' : 'Hand crafting (2x2) - make a Crafting Table from 4 planks for 3x3';
   invExtra.appendChild(hd);
   const area = document.createElement('div'); area.className = 'craftarea';
   const grid = document.createElement('div'); grid.className = 'cgrid';
+  if (!craftTable) grid.style.gridTemplateColumns = 'repeat(2, 44px)';
   craftGrid.forEach((s, i) => {
+    if (!craftTable && (i % 3 === 2 || i >= 6)) return;   // by hand only the top-left 2x2 squares exist
     const d = slotEl(s, false);
     d.addEventListener('mousedown', (e) => slotDown(e, craftGrid, i));
     d.addEventListener('mouseenter', () => slotEnter(craftGrid, i, redraw));
@@ -4618,7 +4642,7 @@ function updateCartInfo() {
   el.textContent = !isSurvival() ? 'Creative: no fuel needed' : (c.burn > 0 ? 'Burning ' + Math.ceil(c.burn) + 's' : 'No fire') + (c.cook > 0 ? ' | cooking ' + Math.round(c.cook / COOK_TIME * 100) + '%' : '');
 }
 function renderInv() {
-  $('invTitle').textContent = isSurvival() ? 'Inventory & Crafting' : 'Creative Inventory';
+  $('invTitle').textContent = isSurvival() ? (craftTable ? 'Crafting Table' : 'Inventory & Crafting') : 'Creative Inventory';
   armorSlotsEl.innerHTML = '';
   invGrid.innerHTML = '';
   invExtra.innerHTML = '';
@@ -7211,6 +7235,7 @@ function handleUseOrPlace(viaKey, targetOverride) {
     const tid = target.id;
     if (isDoor(tid)) { toggleDoor(target.bx, target.by, target.bz); return; }
     if (isTrap(tid)) { setBlock(target.bx, target.by, target.bz, 138 + ((tid - 138) ^ 1)); return; }
+    if (tid === CRAFT_TABLE && isSurvival()) { guiChest = null; guiCart = null; pendingTable = true; openScreen('inv'); return; }
     if (isChest(tid)) { openChest(target.bx, target.by, target.bz); return; }
     if (isBed(tid)) { useBed(target.bx, target.by, target.bz, tid); return; }
     if (isLever(tid)) { setBlock(target.bx, target.by, target.bz, 152 + ((tid - 152) ^ 1)); return; }
@@ -7396,7 +7421,7 @@ function handleUseOrPlace(viaKey, targetOverride) {
 }
 
 // What each block turns into when broken (0 = nothing)
-const DROP_OF = { 1: 2, 2: 2, 3: 0, 4: 4, 5: 5, 6: 6, 7: 7, 45: 7, 46: 7, 47: 7, 8: 8, 10: 10, 11: 11, 12: 12, 13: 13, 14: 14, 48: 48, 49: 49, 50: 50, 51: 51, 52: 52, 53: 53, 54: 54, 55: 55, 56: 56, 57: 57, 58: 58, 59: 59, 60: 60, 114: 114, 137: 137, 146: 146, 151: 151, 186: 186, 187: 186, 188: 188, 165: 165 };
+const DROP_OF = { 1: 2, 2: 2, 3: 0, 4: 4, 5: 5, 6: 6, 7: 7, 45: 7, 46: 7, 47: 7, 8: 8, 10: 10, 11: 11, 12: 12, 13: 13, 14: 14, 48: 48, 49: 49, 50: 50, 51: 51, 52: 52, 53: 53, 54: 54, 55: 55, 56: 56, 57: 57, 58: 58, 59: 59, 60: 60, 114: 114, 255: 255, 137: 137, 146: 146, 151: 151, 186: 186, 187: 186, 188: 188, 165: 165 };
 for (let i = 152; i <= 161; i++) DROP_OF[i] = 151;
 for (let i = 170; i <= 185; i++) DROP_OF[i] = 188;
 for (let i = 121; i <= 136; i++) DROP_OF[i] = 120;
@@ -7404,7 +7429,7 @@ for (let i = 138; i <= 145; i++) DROP_OF[i] = 137;
 for (let i = 147; i <= 150; i++) DROP_OF[i] = 146;
 for (const i of BED_FOOT.concat(BED_HEAD)) DROP_OF[i] = 189;   // breaking either half gives one bed (the other half just disappears)
 // Seconds to break by hand
-const HARDNESS = { 1: 0.6, 2: 0.5, 3: 0.4, 4: 2.0, 5: 1.5, 6: 4.0, 7: 0.4, 45: 0.4, 46: 0.4, 47: 0.4, 8: 0.3, 10: 0.25, 11: 0.1, 12: 0.5, 13: 0.5, 14: 0.5, 15: 6.0, 16: 7.0, 17: 9.0, 61: 5.0, 48: 3.0, 49: 3.0, 50: 0.7, 51: 0.7, 52: 0.3, 53: 15.0, 54: 1.2, 55: 0.5, 56: 0.5, 57: 0.5, 58: 0.5, 59: 1.5, 60: 0.5, 114: 0.5 };
+const HARDNESS = { 255: 1.5, 1: 0.6, 2: 0.5, 3: 0.4, 4: 2.0, 5: 1.5, 6: 4.0, 7: 0.4, 45: 0.4, 46: 0.4, 47: 0.4, 8: 0.3, 10: 0.25, 11: 0.1, 12: 0.5, 13: 0.5, 14: 0.5, 15: 6.0, 16: 7.0, 17: 9.0, 61: 5.0, 48: 3.0, 49: 3.0, 50: 0.7, 51: 0.7, 52: 0.3, 53: 15.0, 54: 1.2, 55: 0.5, 56: 0.5, 57: 0.5, 58: 0.5, 59: 1.5, 60: 0.5, 114: 0.5 };
 for (let i = 121; i <= 145; i++) HARDNESS[i] = 1.0;
 for (let i = 147; i <= 150; i++) HARDNESS[i] = 1.5;
 for (let i = 152; i <= 161; i++) HARDNESS[i] = 0.4;

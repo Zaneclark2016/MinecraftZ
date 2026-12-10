@@ -6,6 +6,12 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.45.0
+- **Crafting Table**: by hand you now only get a **2x2** crafting grid; right-click a Crafting Table (Survival) for the full **3x3** grid.
+  - Craft it from 4 Planks (2x2). Mined with a hardness of 1.5 like planks, and it drops itself.
+  - Anything left in the grid goes back to your inventory when you close it.
+  - It uses block id 255, so the mod block pool is now ids 191-254 (one fewer). In Creative there is no crafting grid, so the table does nothing there.
+
 ### v5.44.1
 - Elytra now shows up in the Creative inventory (it, and Flint, were being wiped from the Creative list when a world loaded). In Creative, right-click the elytra to put it on or take it off; it is not used up.
 
