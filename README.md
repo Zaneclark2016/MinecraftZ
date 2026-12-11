@@ -6,6 +6,11 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.49.0
+- One active world per account: joining a world while signed in sends your other device (if it is in a world) back to the main menu.
+- Rain and thunderstorms are now rare: 1% chance each per weather period.
+- Server: new `/api/account/play` endpoint (worker redeploys from main).
+
 ### v5.48.0
 - **Death drops**: when you die in Survival (and respawn), everything you carry, wear and hold on the cursor drops where you died. Walk back and pick it up. The pile is saved with the world and lasts 10 minutes (items lost to lava or the void are gone). Hard-mode and Brawl deaths behave as before. Creative is unaffected.
 

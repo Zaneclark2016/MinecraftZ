@@ -79,7 +79,7 @@ export default {
         if (request.method === "POST") body = await request.json().catch(() => ({}));
         user = String(body.username || url.searchParams.get("u") || "");
         if (!/^[A-Za-z0-9_]{3,16}$/.test(user)) return cors(json({ error: "Usernames are 3 to 16 letters, numbers or underscores." }, 400));
-        if (!["register", "login", "logout", "data", "rename"].includes(action)) return cors(json({ error: "Not found." }, 404));
+        if (!["register", "login", "logout", "data", "rename", "play"].includes(action)) return cors(json({ error: "Not found." }, 404));
         if ((action === "register" || action === "login" || action === "rename") && (typeof body.password !== "string" || body.password.length < 6 || body.password.length > 100)) {
           return cors(json({ error: "Passwords need 6 to 100 characters." }, 400));
         }
@@ -425,6 +425,7 @@ export class Account {
     this.sql.exec(`
       CREATE TABLE IF NOT EXISTS acct (id INTEGER PRIMARY KEY CHECK (id = 1), username TEXT NOT NULL, salt TEXT NOT NULL, hash TEXT NOT NULL, created INTEGER NOT NULL, data TEXT NOT NULL DEFAULT '[]', fails INTEGER NOT NULL DEFAULT 0, locked_until INTEGER NOT NULL DEFAULT 0);
       CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, created INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS play (id INTEGER PRIMARY KEY CHECK (id = 1), sid TEXT NOT NULL, at INTEGER NOT NULL);
     `);
   }
 
@@ -505,6 +506,17 @@ export class Account {
         const auth = request.headers.get("authorization") || "";
         this.sql.exec("DELETE FROM sessions WHERE token_hash = ?", await hashToken(auth.slice(7)));
         return json({ ok: true });
+      }
+
+      if (action === "play") {
+        const sid = String(body.sid || "").slice(0, 40);
+        if (!sid) return json({ error: "Missing session." }, 400);
+        const cur = this.sql.exec("SELECT sid FROM play WHERE id = 1").toArray()[0];
+        if (body.claim || !cur) {
+          this.sql.exec("INSERT OR REPLACE INTO play (id, sid, at) VALUES (1, ?, ?)", sid, Date.now());
+          return json({ ok: true, active: true });
+        }
+        return json({ ok: true, active: cur.sid === sid });
       }
 
       if (action === "data") {

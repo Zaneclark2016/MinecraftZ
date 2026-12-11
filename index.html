@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.48.0</title>
+<title>MinecraftZ v5.49.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -4971,6 +4971,7 @@ function startWorld(entry, pre) {
   if (!brawlWorld) mpStart();
   if (entry.cloud) cloudStart();
   saveWorld();
+  playClaim();
 }
 
 function quitToMenu() {
@@ -8972,7 +8973,7 @@ function wxHash(n) {
 // 0 clear, 1 rain, 2 thunderstorm
 function wxPlan(now) {
   const r = wxHash(Math.floor(now / WX_PERIOD));
-  return r < 0.7 ? 0 : r < 0.88 ? 1 : 2;
+  return r < 0.98 ? 0 : r < 0.99 ? 1 : 2;   // 1% rain, 1% thunderstorm
 }
 // gusts come in 12 second waves of random strength; the same for everyone
 function wxGust(now) {
@@ -9649,6 +9650,24 @@ function acctPullIfStale() {
   acctLastPull = Date.now();
   acctPull().catch((e) => { if (e && e.status === 401) { acct = null; try { localStorage.removeItem(ACCT_KEY); } catch (x) {} acctShow(); } });
 }
+
+// one active world per account: joining a world on one device sends the other device back to the menu
+const PLAY_SID = Math.random().toString(36).slice(2) + Date.now().toString(36);
+async function playClaim() {
+  if (!acct) return;
+  try { await acctCall('/api/account/play', 'POST', { username: acct.u, sid: PLAY_SID, claim: true }, true); } catch (e) {}
+}
+async function playCheck() {
+  if (!acct || !inGame) return;
+  try {
+    const d = await acctCall('/api/account/play', 'POST', { username: acct.u, sid: PLAY_SID }, true);
+    if (d && d.active === false && inGame) {
+      quitToMenu();
+      alert('You were sent back to the main menu because your account joined a world on another device.');
+    }
+  } catch (e) {}
+}
+setInterval(playCheck, 5000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) acctPullIfStale(); });
 window.addEventListener('focus', acctPullIfStale);
 setInterval(acctPullIfStale, 30000);
