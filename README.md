@@ -6,6 +6,9 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.46.2
+- Cloud worlds show up on your other devices faster: a new world is sent to your account within a second (was 2.5s), and the home screen re-checks your account whenever you come back to the tab and every 30 seconds. (You still need to be signed in to the same account on both devices; Solo worlds stay on the device they were made on.)
+
 ### v5.46.1
 - **Skeletons look like skeletons**: thin bony arms and legs, a ribcage with a spine and pelvis, and a skull with dark eye sockets, a nose and teeth. They used to be a pale chunky body that read as a ghost.
 

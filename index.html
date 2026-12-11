@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.46.1</title>
+<title>MinecraftZ v5.46.2</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -9555,7 +9555,7 @@ let acctTimer = null;
 function acctPushSoon() {
   if (!acct) return;
   clearTimeout(acctTimer);
-  acctTimer = setTimeout(acctPush, 2500);
+  acctTimer = setTimeout(acctPush, 600);   // quick, so a world made right before closing the tab still reaches the account
 }
 async function acctPush() {
   if (!acct) return;
@@ -9612,6 +9612,16 @@ for (const id of ['acNew', 'acNewPass']) $(id).addEventListener('keydown', (e) =
 for (const id of ['acUser', 'acPass']) $(id).addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') (acct ? null : acctSubmit('login')); });
 acctShow();
 if (acct) acctPull().catch((e) => { if (e.status === 401) { acct = null; try { localStorage.removeItem(ACCT_KEY); } catch (x) {} acctShow(); } });
+// Pick up worlds made on another device whenever you come back to this tab or the menu is showing (at most every 20 seconds)
+let acctLastPull = 0;
+function acctPullIfStale() {
+  if (!acct || inGame || Date.now() - acctLastPull < 20000) return;
+  acctLastPull = Date.now();
+  acctPull().catch((e) => { if (e && e.status === 401) { acct = null; try { localStorage.removeItem(ACCT_KEY); } catch (x) {} acctShow(); } });
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) acctPullIfStale(); });
+window.addEventListener('focus', acctPullIfStale);
+setInterval(acctPullIfStale, 30000);
 initMenu();
 // Wake the relay early (free hosting sleeps when idle and takes up to a minute to start)
 (function wakeRelay() {
