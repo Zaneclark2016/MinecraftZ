@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.45.1</title>
+<title>MinecraftZ v5.46.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -1237,6 +1237,7 @@ const ladderFor = (dx, dz) => dz === -1 ? 7 : dz === 1 ? 45 : dx === -1 ? 46 : 4
 const isDoor = (id) => id >= 121 && id <= 136;
 const isTrap = (id) => id >= 138 && id <= 145;
 const isChest = (id) => id >= 147 && id <= 150;
+const isChestLike = (id) => isChest(id) || id === 254;   // a Furnace keeps its 3 slots in the same per-block store, so it saves, syncs and drops like a chest
 BLOCK_MAP[120] = { id: 120, name: 'Door', top: TILE.DOOR_LOW, side: TILE.DOOR_LOW, bot: TILE.DOOR_LOW, icon: TILE.DOOR_ICON, solid: false, transparent: true, hidden: true };
 BLOCK_MAP[137] = { id: 137, name: 'Trapdoor', top: TILE.TRAP, side: TILE.TRAP, bot: TILE.TRAP, icon: TILE.TRAP_ICON, solid: false, transparent: true, hidden: true };
 BLOCK_MAP[146] = { id: 146, name: 'Chest', top: TILE.CHEST_TOP, side: TILE.CHEST_SIDE, bot: TILE.CHEST_TOP, icon: TILE.CHEST_FRONT, solid: false, transparent: true, hidden: true };
@@ -1250,7 +1251,8 @@ BED_FOOT.forEach((id, f) => { BED_LUT[id] = f; }); BED_HEAD.forEach((id, f) => {
 const isBed = (id) => id > 0 && id < 256 && BED_LUT[id] >= 0;
 const isBedHead = (id) => isBed(id) && BED_LUT[id] >= 4;
 BLOCK_MAP[255] = { id: 255, name: 'Crafting Table', top: TILE.CRAFT_TOP, side: TILE.CRAFT_SIDE, bot: TILE.PLANKS, icon: TILE.CRAFT_SIDE, solid: true, transparent: false };
-const CRAFT_TABLE = 255;
+const CRAFT_TABLE = 255, FURNACE = 254;
+BLOCK_MAP[254] = { id: 254, name: 'Furnace', top: TILE.COBBLE, side: TILE.F_OFF, bot: TILE.COBBLE, icon: TILE.F_OFF, solid: true, transparent: false };
 BLOCK_MAP[189] = { id: 189, name: 'Bed', top: TILE.BED_RED, side: TILE.BED_RED, bot: TILE.PLANKS, icon: TILE.BED_ICON, solid: false, transparent: true, hidden: true };
 for (const id of BED_FOOT.concat(BED_HEAD)) BLOCK_MAP[id] = Object.assign({}, BLOCK_MAP[189], { id });
 // the other half of a bed (x, y, z of it), and the head cell + facing of any bed half
@@ -1359,7 +1361,7 @@ function rsUpdate(x, y, z) {
 // A mod is plain data (JSON): textures, blocks, items and recipes. It never runs code, so it cannot touch your account or saves.
 // A world stores the full data of the mods it was created with, so everyone who joins gets the same mods. Mod blocks and items use
 // the ids 191-255; a table saved with the world keeps each one on the same id, even if mods are added later.
-const MOD_ID_LO = 191, MOD_ID_HI = 254, MOD_TILE_LO = 160, MOD_TILE_N = 32;
+const MOD_ID_LO = 191, MOD_ID_HI = 253, MOD_TILE_LO = 160, MOD_TILE_N = 32;
 const MOD_MAX_MODS = 6, MOD_MAX_BYTES = 30000;
 const MOD_SPAN = { cube: 1, table: 1, plate: 2, button: 11 };   // ids a block needs: the item itself plus its states
 const MOD_GAME_NAMES = { dirt: 2, glass: 3, log: 4, planks: 5, stone: 6, sand: 13, torch: 11, stick: 20, iron_ingot: 26, gold_ingot: 27, diamond: 28, obsidian: 53, copper_ingot: 62, leather: 63, charcoal: 87, apple: 88, lever: 151, lamp: 186, redstone: 188 };
@@ -2038,7 +2040,7 @@ const ITEM_DEFS = {
   257: { id: 257, name: 'Elytra', icon: TILE.ELYTRA, armor: 'chest', points: 0 }   // v5.41: an item only (never a block), so it can sit above the 0-255 block ids
 };
 const ALL_ITEM_IDS = [...ITEMS.map(i => i.id), 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 105, 106, 107, 108, 109, 110, 111, 112, 115, 116, 117, 118];
-ALL_ITEM_IDS.push(120, 137, 146, 151, 186, 188, 190, 162, 163, 164, 166, 189, 255, 256, 257);
+ALL_ITEM_IDS.push(120, 137, 146, 151, 186, 188, 190, 162, 163, 164, 166, 189, 254, 255, 256, 257);
 function itemInfo(id) { return ITEM_DEFS[id] || BLOCK_MAP[id]; }
 function stackMax(id) { return ITEM_DEFS[id] && ITEM_DEFS[id].tool || ITEM_DEFS[id] && ITEM_DEFS[id].armor ? 1 : 64; }
 
@@ -3003,7 +3005,7 @@ function setBlock(wx, wy, wz, id) {
   ch.em = undefined;
   const tkey = wx + ',' + wy + ',' + wz;
   if (oldId === 14 && id !== 14) signs.delete(tkey);
-  if (isChest(oldId) && !isChest(id) && chests.has(tkey)) { chests.delete(tkey); if (!cloudApplying && isCloud()) cloudQueueChest(tkey, null); }
+  if (isChestLike(oldId) && !isChestLike(id) && chests.has(tkey)) { chests.delete(tkey); if (!cloudApplying && isCloud()) cloudQueueChest(tkey, null); }
   if (oldId === 11 || oldId === 187) torches.delete(tkey);
   if (id === 11 || id === 187) torches.set(tkey, [wx, wy, wz]);
   if (id === 11 || oldId === 11 || id === 187 || oldId === 187 || id === 100 || oldId === 100 || id === 113 || oldId === 113) markLightArea(wx, wz);
@@ -4405,6 +4407,7 @@ for (const [m, sw, pk, ax, hm, ch] of [
 }
 shaped(165, 1, ['GSG', 'SGS', 'GSG'], { G: 166, S: 13 });   // TNT: 5 gunpowder + 4 sand
 shapeless(115, 1, [26, 256]);
+shaped(254, 1, ['CCC', 'C.C', 'CCC'], { C: 48 });   // Furnace: 8 cobblestone in a ring (needs a Crafting Table)
 shaped(255, 1, ['PP', 'PP'], { P: 5 });   // Crafting Table: 4 planks (fits the 2x2 hand grid)
 shaped(257, 1, ['LDL', 'LSL', 'L.L'], { L: 63, D: 28, S: 20 });   // Elytra: 6 leather + diamond + stick (glide with Space in the air)   // Flint and Steel: iron ingot + flint
 for (const w of [55, 56, 57, 58]) shaped(189, 1, ['WWW', 'PPP'], { W: w, P: 5 });   // Bed: 3 wool (one colour) over 3 planks
@@ -4584,6 +4587,7 @@ function chestChanged() {
 function renderChestUI(redraw) {
   const arr = chests.get(guiChest);
   if (!arr) return;
+  { const q = guiChest.split(',').map(Number); if (getBlock(q[0], q[1], q[2]) === FURNACE) { renderFurnaceUI(arr, redraw); return; } }
   const hd = document.createElement('h2');
   hd.style.cssText = 'font-size:16px;margin-top:10px';
   hd.textContent = 'Chest';
@@ -4596,6 +4600,38 @@ function renderChestUI(redraw) {
     grid.appendChild(d);
   });
   invExtra.appendChild(grid);
+}
+function renderFurnaceUI(arr, redraw) {
+  const hd = document.createElement('h2');
+  hd.style.cssText = 'font-size:16px;margin-top:10px';
+  hd.textContent = 'Furnace';
+  invExtra.appendChild(hd);
+  const area = document.createElement('div'); area.className = 'craftarea';
+  const names = ['Cook', 'Fuel', 'Done'];
+  [0, 1, 2].forEach((k) => {
+    const wrap = document.createElement('div'); wrap.style.cssText = 'display:flex;flex-direction:column;align-items:center;font-size:11px;color:#bbb';
+    const d = slotEl(arr[k].id ? arr[k] : null, false);
+    d.title = names[k];
+    d.addEventListener('click', () => {
+      const sl = arr[k];
+      if (k === 2) { if (sl.id && (!cursor.id || cursor.id === sl.id)) { const a = cursor.id ? Math.min(64 - cursor.count, sl.count) : sl.count; cursor = { id: sl.id, count: (cursor.id ? cursor.count : 0) + a }; sl.count -= a; if (sl.count <= 0) { sl.id = 0; sl.count = 0; } } }
+      else if (cartSlotOk(k, cursor.id)) slotClick(arr, k);
+      chestChanged(); redraw();
+    });
+    d.addEventListener('contextmenu', (e) => { e.preventDefault(); if (k < 2 && cartSlotOk(k, cursor.id)) { slotRight(arr, k); chestChanged(); redraw(); } });
+    wrap.append(d, names[k]);
+    area.appendChild(wrap);
+    if (k === 0) { const ar = document.createElement('div'); ar.className = 'carrow'; ar.textContent = '\u2192'; area.appendChild(ar); }
+  });
+  const info = document.createElement('div'); info.id = 'furnInfo'; info.style.cssText = 'margin-left:10px;font-size:12px;color:#bbb';
+  area.appendChild(info);
+  invExtra.appendChild(area);
+  updateFurnaceInfo();
+}
+function updateFurnaceInfo() {
+  const el = document.getElementById('furnInfo'); if (!el || !guiChest) return;
+  const st = furnState.get(guiChest);
+  el.textContent = st && st.burn > 0 ? 'Burning ' + Math.ceil(st.burn) + 's, cooked ' + Math.round(Math.min(1, st.cook / COOK_TIME) * 100) + '%' : 'Put something to cook on the left and fuel in the middle.';
 }
 function cartSlotOk(k, id) { return !id || (k === 0 ? (SMELT[id] !== undefined) : k === 1 ? (FUEL[id] !== undefined) : false); }
 function renderCartUI(redraw) {
@@ -6591,7 +6627,7 @@ function mpSendChest(key) {
 function mpApplyChest(m) {
   if (!chestKeyOk(m.k)) return;
   const p = m.k.split(',').map(Number);
-  if (!isChest(getBlock(p[0], p[1], p[2]))) return;
+  if (!isChestLike(getBlock(p[0], p[1], p[2]))) return;
   chests.set(m.k, chestParse(m.s));
   if (guiChest === m.k && screen === 'inv') { renderInv(); }
 }
@@ -7235,6 +7271,7 @@ function handleUseOrPlace(viaKey, targetOverride) {
     const tid = target.id;
     if (isDoor(tid)) { toggleDoor(target.bx, target.by, target.bz); return; }
     if (isTrap(tid)) { setBlock(target.bx, target.by, target.bz, 138 + ((tid - 138) ^ 1)); return; }
+    if (tid === FURNACE && isSurvival()) { openChest(target.bx, target.by, target.bz); return; }
     if (tid === CRAFT_TABLE && isSurvival()) { guiChest = null; guiCart = null; pendingTable = true; openScreen('inv'); return; }
     if (isChest(tid)) { openChest(target.bx, target.by, target.bz); return; }
     if (isBed(tid)) { useBed(target.bx, target.by, target.bz, tid); return; }
@@ -7421,7 +7458,7 @@ function handleUseOrPlace(viaKey, targetOverride) {
 }
 
 // What each block turns into when broken (0 = nothing)
-const DROP_OF = { 1: 2, 2: 2, 3: 0, 4: 4, 5: 5, 6: 6, 7: 7, 45: 7, 46: 7, 47: 7, 8: 8, 10: 10, 11: 11, 12: 12, 13: 13, 14: 14, 48: 48, 49: 49, 50: 50, 51: 51, 52: 52, 53: 53, 54: 54, 55: 55, 56: 56, 57: 57, 58: 58, 59: 59, 60: 60, 114: 114, 255: 255, 137: 137, 146: 146, 151: 151, 186: 186, 187: 186, 188: 188, 165: 165 };
+const DROP_OF = { 1: 2, 2: 2, 3: 0, 4: 4, 5: 5, 6: 6, 7: 7, 45: 7, 46: 7, 47: 7, 8: 8, 10: 10, 11: 11, 12: 12, 13: 13, 14: 14, 48: 48, 49: 49, 50: 50, 51: 51, 52: 52, 53: 53, 54: 54, 55: 55, 56: 56, 57: 57, 58: 58, 59: 59, 60: 60, 114: 114, 254: 254, 255: 255, 137: 137, 146: 146, 151: 151, 186: 186, 187: 186, 188: 188, 165: 165 };
 for (let i = 152; i <= 161; i++) DROP_OF[i] = 151;
 for (let i = 170; i <= 185; i++) DROP_OF[i] = 188;
 for (let i = 121; i <= 136; i++) DROP_OF[i] = 120;
@@ -7429,7 +7466,7 @@ for (let i = 138; i <= 145; i++) DROP_OF[i] = 137;
 for (let i = 147; i <= 150; i++) DROP_OF[i] = 146;
 for (const i of BED_FOOT.concat(BED_HEAD)) DROP_OF[i] = 189;   // breaking either half gives one bed (the other half just disappears)
 // Seconds to break by hand
-const HARDNESS = { 255: 1.5, 1: 0.6, 2: 0.5, 3: 0.4, 4: 2.0, 5: 1.5, 6: 4.0, 7: 0.4, 45: 0.4, 46: 0.4, 47: 0.4, 8: 0.3, 10: 0.25, 11: 0.1, 12: 0.5, 13: 0.5, 14: 0.5, 15: 6.0, 16: 7.0, 17: 9.0, 61: 5.0, 48: 3.0, 49: 3.0, 50: 0.7, 51: 0.7, 52: 0.3, 53: 15.0, 54: 1.2, 55: 0.5, 56: 0.5, 57: 0.5, 58: 0.5, 59: 1.5, 60: 0.5, 114: 0.5 };
+const HARDNESS = { 254: 3.0, 255: 1.5, 1: 0.6, 2: 0.5, 3: 0.4, 4: 2.0, 5: 1.5, 6: 4.0, 7: 0.4, 45: 0.4, 46: 0.4, 47: 0.4, 8: 0.3, 10: 0.25, 11: 0.1, 12: 0.5, 13: 0.5, 14: 0.5, 15: 6.0, 16: 7.0, 17: 9.0, 61: 5.0, 48: 3.0, 49: 3.0, 50: 0.7, 51: 0.7, 52: 0.3, 53: 15.0, 54: 1.2, 55: 0.5, 56: 0.5, 57: 0.5, 58: 0.5, 59: 1.5, 60: 0.5, 114: 0.5 };
 for (let i = 121; i <= 145; i++) HARDNESS[i] = 1.0;
 for (let i = 147; i <= 150; i++) HARDNESS[i] = 1.5;
 for (let i = 152; i <= 161; i++) HARDNESS[i] = 0.4;
@@ -7490,7 +7527,7 @@ function breakBlock(bx, by, bz) {
   if (isSurvival() && !canMineBlock(id)) { mpToast(mineNeedMsg(id)); return; }
   if (isDoor(id)) { const oy = id >= 129 ? by - 1 : by + 1; if (isDoor(getBlock(bx, oy, bz))) setBlock(bx, oy, bz, 0); }
   if (isBed(id)) { const o = bedOther(bx, by, bz, id); if (isBed(getBlock(o[0], o[1], o[2]))) setBlock(o[0], o[1], o[2], 0); }
-  if (isChest(id)) { const ct = chests.get(bx + ',' + by + ',' + bz); if (ct) for (const sl of ct) if (sl.id) spawnDrop(bx + 0.5, by + 0.35, bz + 0.5, sl.id, sl.count); }
+  if (isChestLike(id)) { const ct = chests.get(bx + ',' + by + ',' + bz); if (ct) for (const sl of ct) if (sl.id) spawnDrop(bx + 0.5, by + 0.35, bz + 0.5, sl.id, sl.count); }
   setBlock(bx, by, bz, 0);
   if (isSurvival() && ORE_DROP[id]) {
     const h = heldId();
@@ -8159,7 +8196,7 @@ function explodeTnt(q) {
     }
     if (isDoor(bid)) { const oy = bid >= 129 ? by - 1 : by + 1; if (isDoor(getBlock(bx, oy, bz))) setBlock(bx, oy, bz, 0); }
     if (isBed(bid)) { const o = bedOther(bx, by, bz, bid); if (isBed(getBlock(o[0], o[1], o[2]))) setBlock(o[0], o[1], o[2], 0); }
-    if (isChest(bid) && !q.remote && isSurvival()) { const ct = chests.get(bx + ',' + by + ',' + bz); if (ct) for (const sl of ct) if (sl.id) spawnDrop(bx + 0.5, by + 0.35, bz + 0.5, sl.id, sl.count); }
+    if (isChestLike(bid) && !q.remote && isSurvival()) { const ct = chests.get(bx + ',' + by + ',' + bz); if (ct) for (const sl of ct) if (sl.id) spawnDrop(bx + 0.5, by + 0.35, bz + 0.5, sl.id, sl.count); }
     setBlock(bx, by, bz, 0);
   }
   mpApplying = pm;
@@ -8582,7 +8619,45 @@ $('shopStart').onclick = () => { if (brawlWorld && brawl.phase === 'break') braw
 
 
 // Minecart Physics & Track Following
+const furnState = new Map();   // furnace block key -> { burn, burnMax, cook } (progress is not saved; contents are)
+function furnSync(k, a) {
+  worldDirty = true;
+  if (isCloud()) cloudQueueChest(k, a);
+  else if (MP.role !== 'none') mpSendChest(k);
+}
+function updateFurnaceBlocks(dt) {
+  if (MP.role === 'client' || !isSurvival()) return;   // the host smelts for everyone in a hosted world
+  for (const [k, arr] of chests) {
+    const q = k.split(',').map(Number);
+    if (getBlock(q[0], q[1], q[2]) !== FURNACE) { furnState.delete(k); continue; }
+    let st = furnState.get(k); if (!st) { st = { burn: 0, burnMax: 0, cook: 0 }; furnState.set(k, st); }
+    const inS = arr[0], fS = arr[1], oS = arr[2];
+    const res = inS.id ? SMELT[inS.id] : undefined;
+    const canCook = res !== undefined && (oS.id === 0 || (oS.id === res && oS.count < 64));
+    let changed = false;
+    if (st.burn <= 0 && canCook && fS.id && FUEL[fS.id]) {
+      st.burn = st.burnMax = FUEL[fS.id];
+      if (--fS.count <= 0) { fS.id = 0; fS.count = 0; }
+      changed = true;
+    }
+    if (st.burn > 0) {
+      st.burn -= dt;
+      if (canCook) {
+        st.cook += dt;
+        if (st.cook >= COOK_TIME) {
+          st.cook = 0;
+          if (--inS.count <= 0) { inS.id = 0; inS.count = 0; }
+          if (oS.id === res) oS.count++; else { oS.id = res; oS.count = 1; }
+          changed = true;
+        }
+      } else st.cook = Math.max(0, st.cook - dt);
+    } else st.cook = Math.max(0, st.cook - dt * 2);
+    if (changed) { furnSync(k, arr); if (guiChest === k && screen === 'inv') renderInv(); }
+    else if (guiChest === k && screen === 'inv') updateFurnaceInfo();
+  }
+}
 function updateFurnaces(dt) {
+  updateFurnaceBlocks(dt);
   for (const c of minecarts) {
     if (c.type !== 'furnace' || c.remote) continue;
     const inS = c.sl[0], fS = c.sl[1], oS = c.sl[2];
@@ -9147,7 +9222,8 @@ function loop(now) {
   tickClock();
   updateSleep(dt);
   const simulate = locked || ((screen === 'inv' || screen === 'chat') && isShared());
-  if (!simulate && screen === 'inv' && guiCart) { updateFurnaces(dt); updateCartInfo(); }   // solo worlds pause while the inventory is open
+  if (!simulate && screen === 'inv' && guiCart) { updateFurnaces(dt); updateCartInfo(); }
+  else if (!simulate && screen === 'inv' && guiChest) updateFurnaceBlocks(dt);   // a furnace keeps cooking (and its readout moves) while you look at it   // solo worlds pause while the inventory is open
   if (simulate) {
     updateSurvival(dt);
     updateSpawning(dt);

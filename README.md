@@ -6,6 +6,12 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.46.0
+- **Furnace** block: 8 Cobblestone in a ring (needs a Crafting Table). Right-click it in Survival to open Cook / Fuel / Done slots; it smelts with the same recipes and fuel as the Furnace Minecart (wood to charcoal, sand to glass, cobblestone to stone, and so on) and keeps cooking while the screen is open.
+  - Contents save with the world, sync like chests in multiplayer and cloud worlds (the host smelts for everyone in a hosted world), and drop when you break it.
+  - Furnace uses block id 254, so the mod block pool is now ids 191-253.
+  - The furnace does not glow when lit.
+
 ### v5.45.1
 - Fixed a dead end: Diamond Ore needed a Diamond Pickaxe, but a Diamond Pickaxe needs diamonds (the removed store used to get you past this). Diamond Ore now needs an **Iron Pickaxe or better**, like Minecraft. Obsidian still needs a Diamond Pickaxe.
 
