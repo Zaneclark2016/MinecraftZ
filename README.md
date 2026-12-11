@@ -6,6 +6,9 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.45.1
+- Fixed a dead end: Diamond Ore needed a Diamond Pickaxe, but a Diamond Pickaxe needs diamonds (the removed store used to get you past this). Diamond Ore now needs an **Iron Pickaxe or better**, like Minecraft. Obsidian still needs a Diamond Pickaxe.
+
 ### v5.45.0
 - **Crafting Table**: by hand you now only get a **2x2** crafting grid; right-click a Crafting Table (Survival) for the full **3x3** grid.
   - Craft it from 4 Planks (2x2). Mined with a hardness of 1.5 like planks, and it drops itself.

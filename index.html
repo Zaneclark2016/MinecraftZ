@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.45.0</title>
+<title>MinecraftZ v5.45.1</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -7440,7 +7440,7 @@ const STONEY = new Set([6, 48, 49, 59]);   // pickaxes break these quickly
 const ORE_DROP = { 15: 26, 16: 27, 17: 28, 61: 62, 190: 188 };
 const ORE_TIER = { 15: 0, 16: 2, 17: 3, 61: 1, 190: 1 };   // v5.22: iron by hand, copper/redstone any pickaxe, gold needs iron pickaxe, diamonds need a diamond pickaxe
 // pickaxe tier needed before a block gives anything (obsidian too). 0 = anything goes
-const MINE_NEED = { 15: 0, 61: 1, 190: 1, 16: 2, 17: 3, 53: 3 };
+const MINE_NEED = { 15: 0, 61: 1, 190: 1, 16: 2, 17: 2, 53: 3 };
 const mineNeed = (id) => MINE_NEED[id] || 0;
 function canMineBlock(id) {
   if (!isSurvival() || brawlWorld) return true;
