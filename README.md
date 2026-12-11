@@ -6,6 +6,9 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.48.0
+- **Death drops**: when you die in Survival (and respawn), everything you carry, wear and hold on the cursor drops where you died. Walk back and pick it up. The pile is saved with the world and lasts 10 minutes (items lost to lava or the void are gone). Hard-mode and Brawl deaths behave as before. Creative is unaffected.
+
 ### v5.47.0
 - **Skeletons stand their ground**: they walk up to about 6 blocks and then hold position and side-step; they no longer back away from you.
 - **Skeletons carry a bow** (wooden stave with a string) in their hands.

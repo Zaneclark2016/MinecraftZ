@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.47.0</title>
+<title>MinecraftZ v5.48.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -4834,6 +4834,7 @@ function saveWorld() {
       inv: inv.map(s => [s.id, s.count]),
       known: [...known],
       armor: { head: armor.head, chest: armor.chest },
+      deathDrops: drops.filter(q => q.keep).slice(0, 80).map(q => [+q.x.toFixed(2), +q.y.toFixed(2), +q.z.toFixed(2), q.id, q.count]),
       creativeBar: creativeBar.map(s => s.id),
       carts: minecarts.map(c => [c.x, c.y, c.z, c.type === 'furnace' ? 1 : 0, c.burn, c.run ? 1 : 0, c.sl.map(q => [q.id, q.count]), c.front ? minecarts.indexOf(c.front) : -1, c.cook]),
       signs: isCloud() ? [] : [...signs].map(([k, s]) => [k, s.text, s.face]),
@@ -4892,6 +4893,8 @@ function loadSaveInto(entry) {
     (d.known || []).forEach((id) => { if (ITEMS_OK(id)) known.add(id); });
     for (const k of ['head', 'chest']) armor[k] = ITEMS_OK(d.armor && d.armor[k]) ? d.armor[k] : 0;
     (d.creativeBar || []).forEach((id, i) => { if (i < 9 && ITEMS_OK(id)) creativeBar[i] = { id, count: 1 }; });
+    drops.length = 0;
+    (d.deathDrops || []).forEach(q => { if (Array.isArray(q) && q.length === 5 && q.slice(0, 3).every(Number.isFinite) && ITEMS_OK(q[3]) && q[4] > 0) drops.push({ x: q[0], y: q[1], z: q[2], id: q[3], count: Math.min(64, q[4] | 0), vx: 0, vy: 0, vz: 0, age: 0, keep: true }); });
     signs.clear(); chests.clear();
     (d.chests || []).forEach(c => { if (Array.isArray(c) && chestKeyOk(c[0])) chests.set(c[0], chestParse(c[1])); });
     (d.signs || []).forEach(s => { if (Array.isArray(s) && typeof s[0] === 'string' && getSignKeyOk(s[0])) signs.set(s[0], { text: cleanSign(s[1]), face: s[2] === 1 ? 1 : 0 }); });
@@ -7630,9 +7633,17 @@ function getDropMesh(id) {
   return (dropMeshes[id] = { vao, count: v.length / 7 });
 }
 
-function spawnDrop(x, y, z, id, count) {
-  if (drops.length > 160) drops.shift();
-  drops.push({ x, y, z, id, count, vx: (Math.random() - 0.5) * 2.5, vy: 3.5, vz: (Math.random() - 0.5) * 2.5, age: 0 });
+function spawnDrop(x, y, z, id, count, keep) {
+  if (drops.length > 160) { const k = drops.findIndex(q => !q.keep); drops.splice(k >= 0 ? k : 0, 1); }
+  drops.push({ x, y, z, id, count, vx: (Math.random() - 0.5) * 2.5, vy: 3.5, vz: (Math.random() - 0.5) * 2.5, age: 0, keep: !!keep });
+}
+// When you die in Survival, everything you carry (and wear, and hold on the cursor) drops where you fell. These drops are saved with the world and last 10 minutes.
+function dropDeathItems() {
+  const put = (id, count) => { if (id && count > 0) spawnDrop(player.x, player.y + 0.6, player.z, id, count, true); };
+  for (const sl of inv) { put(sl.id, sl.count); sl.id = 0; sl.count = 0; }
+  for (const k of ['head', 'chest']) { put(armor[k], 1); armor[k] = 0; }
+  put(cursor.id, cursor.count); cursor = { id: 0, count: 0 };
+  try { renderHotbar(); } catch (e) {}
 }
 
 // Throw the held item: Q drops one, Ctrl+Q the whole stack. Thrown items sit for a moment before you can pick them up again.
@@ -7654,7 +7665,7 @@ function updateDrops(dt) {
   for (let i = drops.length - 1; i >= 0; i--) {
     const d = drops[i];
     d.age += dt;
-    if (d.age > 300 || d.y < -10) { drops.splice(i, 1); continue; }
+    if (d.age > (d.keep ? 600 : 300) || d.y < -10) { drops.splice(i, 1); continue; }
     if (!chunks.has(chunkKey(Math.floor(d.x / CHUNK_SIZE), Math.floor(d.z / CHUNK_SIZE)))) continue;
 
     if (fluidKindAt(d.x, d.y + 0.1, d.z) === 'l') { drops.splice(i, 1); continue; }
@@ -7853,6 +7864,7 @@ function die() {
       try { localStorage.removeItem(worldKey()); } catch (e) {}
     }
   }
+  if (deathOutcome === 'respawn' && isSurvival() && !brawlWorld) { dropDeathItems(); msg += ' Your items dropped where you died.'; }
   document.getElementById('deathTitle').textContent = deathOutcome === 'reset' ? 'You Died For Real' : 'You Died';
   msg = howLine + msg;
   document.getElementById('deathMsg').textContent = msg;
