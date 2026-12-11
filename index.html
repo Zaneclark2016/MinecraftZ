@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.46.2</title>
+<title>MinecraftZ v5.47.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -7953,6 +7953,11 @@ function buildSkeletonModel() {   // thin bones instead of the chunky zombie bod
   pushBox(v, -0.34, 1.12, -0.06, -0.22, 1.26, 0.7, S, S, S);
   pushBox(v, -0.2, 0, -0.06, -0.08, 0.64, 0.06, S, S, S);          // legs
   pushBox(v, 0.08, 0, -0.06, 0.2, 0.64, 0.06, S, S, S);
+  const W = TILE.PLANKS;                                            // a bow held out in front of the right hand
+  pushBox(v, 0.25, 0.98, 0.66, 0.31, 1.40, 0.74, W, W, W);          // grip and middle of the stave
+  pushBox(v, 0.25, 1.40, 0.60, 0.31, 1.60, 0.67, W, W, W);          // upper limb curving back
+  pushBox(v, 0.25, 0.78, 0.60, 0.31, 0.98, 0.67, W, W, W);          // lower limb
+  pushBox(v, 0.27, 0.80, 0.56, 0.29, 1.58, 0.59, TILE.SNOW, TILE.SNOW, TILE.SNOW);   // bowstring
   const vao = gl.createVertexArray(), vbo = gl.createBuffer();
   gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
@@ -8088,6 +8093,8 @@ const arrowModel = (() => {
   const v = [];
   pushBox(v, -0.04, -0.04, -0.35, 0.04, 0.04, 0.35, TILE.PLANKS, TILE.PLANKS, TILE.PLANKS);
   pushBox(v, -0.07, -0.07, 0.3, 0.07, 0.07, 0.42, TILE.RAIL, TILE.RAIL, TILE.RAIL);
+  pushBox(v, -0.1, -0.015, -0.37, 0.1, 0.015, -0.2, TILE.SNOW, TILE.SNOW, TILE.SNOW);   // feathers
+  pushBox(v, -0.015, -0.1, -0.37, 0.015, 0.1, -0.2, TILE.SNOW, TILE.SNOW, TILE.SNOW);
   const vao = gl.createVertexArray(), vbo = gl.createBuffer();
   gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
@@ -8340,6 +8347,7 @@ function blastExposure(cx, cy, cz) {
   return seen / 3;
 }
 function updateMobs(dt) {
+  updateArrows(dt);   // arrows fly (and stick into things) in every world, not just Brawl
   const dayL = daylight();
   const hard = settings.difficulty === 'hard';
   for (let i = mobs.length - 1; i >= 0; i--) {
@@ -8385,7 +8393,7 @@ function updateMobs(dt) {
         if (m.type === 'archer') {
           const tx = (player.x - m.x) / pd, tz = (player.z - m.z) / pd;
           m.st -= dt; if (m.st <= 0) { m.st = 1.5 + Math.random() * 2; m.strafe = -m.strafe; }
-          if (pd > 11) { dirX = tx; dirZ = tz; } else if (pd < 7) { dirX = -tx; dirZ = -tz; } else { dirX = -tz * m.strafe; dirZ = tx * m.strafe; }
+          if (pd > 6) { dirX = tx; dirZ = tz; } else if (pd > 3.5) { dirX = -tz * m.strafe * 0.5; dirZ = tx * m.strafe * 0.5; } else { dirX = 0; dirZ = 0; }   // walks up to you and holds ground; never backs away
           m.yaw = Math.atan2(tx, tz);
         } else if (m.type === 'bomber' && m.fuse > 0) { dirX = 0; dirZ = 0; }
       }
@@ -8465,13 +8473,22 @@ function brawlShoot(m) {
   const ox = m.x, oy = m.y + 1.5, oz = m.z;
   const dx = player.x - ox, dz = player.z - oz, dist = Math.hypot(dx, dz) || 1, sp = 16, t = dist / sp, g = 8;
   const ty = player.y + 1.0;
-  arrows.push({ x: ox, y: oy, z: oz, vx: dx / dist * sp, vz: dz / dist * sp, vy: (ty - oy + 0.5 * g * t * t) / t, age: 0, dmg: Math.round(5 * (1 + 0.04 * (Math.max(1, brawl.wave) - 1))) });
+  arrows.push({ x: ox, y: oy, z: oz, vx: dx / dist * sp, vz: dz / dist * sp, vy: (ty - oy + 0.5 * g * t * t) / t, age: 0, yaw: Math.atan2(dx, dz), pitch: 0, dmg: Math.round(5 * (1 + 0.04 * (Math.max(1, brawl.wave) - 1))) });
 }
 function updateArrows(dt) {
   for (let i = arrows.length - 1; i >= 0; i--) {
     const a = arrows[i];
+    if (a.stuck) { a.stuckAge += dt; if (a.stuckAge > 12) arrows.splice(i, 1); continue; }   // an arrow that hit something stays put for a while
+    const px = a.x, py = a.y, pz = a.z;
     a.vy -= 8 * dt; a.x += a.vx * dt; a.y += a.vy * dt; a.z += a.vz * dt; a.age += dt;
-    let dead = a.age > 4 || isSolidAt(a.x, a.y, a.z);
+    a.pitch = Math.atan2(a.vy, Math.hypot(a.vx, a.vz));
+    if (isSolidAt(a.x, a.y, a.z)) {
+      a.x = px + (a.x - px) * 0.5; a.y = py + (a.y - py) * 0.5; a.z = pz + (a.z - pz) * 0.5;   // buried a little way into the surface
+      a.stuck = true; a.stuckAge = 0; a.vx = a.vy = a.vz = 0;
+      if (arrows.filter(q => q.stuck).length > 40) { const k = arrows.findIndex(q => q.stuck); if (k >= 0 && k !== i) arrows.splice(k, 1); }
+      continue;
+    }
+    let dead = a.age > 4;
     if (!dead && deadTimer <= 0 && Math.abs(a.x - player.x) < 0.45 && Math.abs(a.z - player.z) < 0.45 && a.y > player.y - 0.1 && a.y < player.y + 1.85) {
       damagePlayer(a.dmg, false, a.cause || 'were shot by a skeleton'); dead = true;
     }
@@ -8533,7 +8550,6 @@ function brawlKill(m) {
 }
 function brawlTick(dt) {
   if (!brawlWorld) return;
-  updateArrows(dt);
   if (deadTimer <= 0) {
     if (brawl.phase === 'break') {
       brawl.timer -= dt;
@@ -9414,8 +9430,10 @@ function loop(now) {
     gl.bindVertexArray(arrowModel.vao);
     for (const a of arrows) {
       gl.uniform3f(uOffsetLoc, a.x, a.y, a.z);
-      gl.uniform1f(uYawLoc, Math.atan2(a.vx, a.vz));
+      if (a.stuck) { gl.uniform1f(uYawLoc, a.yaw || 0); gl.uniform1f(uPivotYLoc, 0); gl.uniform1f(uSwingLoc, -(a.pitch || 0)); }
+      else { a.yaw = Math.atan2(a.vx, a.vz); gl.uniform1f(uYawLoc, a.yaw); gl.uniform1f(uPivotYLoc, 0); gl.uniform1f(uSwingLoc, -(a.pitch || 0)); }   // nose follows the arc
       gl.drawArrays(gl.TRIANGLES, 0, arrowModel.count);
+      gl.uniform1f(uSwingLoc, 0);
     }
   }
 

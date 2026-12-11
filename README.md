@@ -6,6 +6,11 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.47.0
+- **Skeletons stand their ground**: they walk up to about 6 blocks and then hold position and side-step; they no longer back away from you.
+- **Skeletons carry a bow** (wooden stave with a string) in their hands.
+- **Arrows work outside Brawl**: they were only simulated in Brawl mode, so in other worlds they froze in mid-air. Now they fly in an arc with the point following the path, and when they hit the ground or a block they stick in it for 12 seconds (up to 40 at a time). Feathers added to the tail.
+
 ### v5.46.2
 - Cloud worlds show up on your other devices faster: a new world is sent to your account within a second (was 2.5s), and the home screen re-checks your account whenever you come back to the tab and every 30 seconds. (You still need to be signed in to the same account on both devices; Solo worlds stay on the device they were made on.)
 
