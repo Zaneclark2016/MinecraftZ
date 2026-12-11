@@ -6,6 +6,9 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.46.1
+- **Skeletons look like skeletons**: thin bony arms and legs, a ribcage with a spine and pelvis, and a skull with dark eye sockets, a nose and teeth. They used to be a pale chunky body that read as a ghost.
+
 ### v5.46.0
 - **Furnace** block: 8 Cobblestone in a ring (needs a Crafting Table). Right-click it in Survival to open Cook / Fuel / Done slots; it smelts with the same recipes and fuel as the Furnace Minecart (wood to charcoal, sand to glass, cobblestone to stone, and so on) and keeps cooking while the screen is open.
   - Contents save with the world, sync like chests in multiplayer and cloud worlds (the host smelts for everyone in a hosted world), and drop when you break it.
