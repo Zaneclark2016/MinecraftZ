@@ -6,6 +6,9 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.53.0
+- The admin page can be opened from the single game file: add `#admin` to the end of its address (works for a downloaded file too). It loads the admin page from GitHub Pages.
+
 ### v5.52.1
 - Fix: logging out now hides your account's cloud worlds (they are saved to the account first and come back when you log in). Solo worlds stay on the device.
 

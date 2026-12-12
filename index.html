@@ -2,7 +2,23 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.52.1</title>
+<title>MinecraftZ v5.53.0</title>
+<script>
+// Admin page from this same file: add #admin (or ?admin) to the end of the address, e.g. MinecraftZ-v5.53.0.html#admin
+(function () {
+  const L = location;
+  if (!(L.hash === '#admin' || /^#admin\b/.test(L.hash) || /[?&]admin(=|&|$)/.test(L.search) || /\/admin\/?$/.test(L.pathname))) return;
+  const URL_ADMIN = 'https://zaneclark2016.github.io/MinecraftZ/admin/';
+  document.open();
+  document.write('<!doctype html><title>MinecraftZ Admin</title><body style="font:16px system-ui;padding:24px;background:#14171c;color:#e8ecf1">Loading the admin page...</body>');
+  document.close();
+  fetch(URL_ADMIN, { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }).then((html) => {
+    document.open(); document.write(html); document.close();
+  }).catch((e) => {
+    document.body.innerHTML = 'Could not load the admin page from GitHub (' + String(e && e.message || e).replace(/[<&]/g, '') + '). Check that this network allows zaneclark2016.github.io, then reload.';
+  });
+})();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
