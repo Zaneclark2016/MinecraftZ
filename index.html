@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.51.0</title>
+<title>MinecraftZ v5.51.1</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -9538,6 +9538,18 @@ function loop(now) {
 }
 // ---------- Accounts (username + password, kept on the MinecraftZ cloud) ----------
 const ACCT_KEY = 'minecraftz_account_v1';
+// which account this device's cloud worlds belong to, so signing in as someone else doesn't copy them over
+const ACCT_OWNER_KEY = 'minecraftz_acct_owner_v1';
+function acctOwnerGet() { try { return localStorage.getItem(ACCT_OWNER_KEY) || ''; } catch (e) { return ''; } }
+function acctOwnerSet(u) { try { localStorage.setItem(ACCT_OWNER_KEY, String(u || '').toLowerCase()); } catch (e) {} }
+function acctSwitchedTo(u) {
+  const prev = acctOwnerGet();
+  if (prev && prev !== String(u).toLowerCase()) {
+    worlds = worlds.filter((w) => !(w.cloud && w.cid && !w.brawl));
+    try { localStorage.setItem(WORLDS_KEY, JSON.stringify(worlds)); } catch (e) {}
+  }
+  acctOwnerSet(u);
+}
 let acct = null;
 try { acct = JSON.parse(localStorage.getItem(ACCT_KEY) || 'null'); if (!acct || !acct.u || !acct.t) acct = null; } catch (e) { acct = null; }
 async function acctCall(path, method, body, auth) {
@@ -9615,7 +9627,9 @@ async function acctSubmit(mode) {
     acct = { u: d.username, t: d.token };
     try { localStorage.setItem(ACCT_KEY, JSON.stringify(acct)); } catch (e) {}
     settings.name = d.username.slice(0, 16); $('sName').value = settings.name; $('mmName').value = settings.name; saveSettings();
+    acctSwitchedTo(d.username);
     const added = acctMerge(d.worlds);
+    try { renderWorldList(); } catch (e) {}
     try { presStart(); } catch (e) {}
     $('acPass').value = ''; delete st.dataset.err;
     await acctPush();
@@ -9628,7 +9642,7 @@ $('acLogin').onclick = () => acctSubmit('login');
 $('acCreate').onclick = () => acctSubmit('register');
 $('acBack').onclick = () => closeScreen();
 $('acSync').onclick = async () => { $('acStatus').textContent = 'Syncing...'; try { const n = await acctPull(); await acctPush(); $('acStatus').textContent = 'Synced.' + (n ? ' Added ' + n + ' world(s).' : ''); } catch (e) { $('acStatus').textContent = e.message || 'Could not sync.'; } };
-$('acOut').onclick = async () => { try { await acctCall('/api/account/logout?u=' + encodeURIComponent(acct.u), 'POST', {}, true); } catch (e) {} acct = null; try { localStorage.removeItem(ACCT_KEY); } catch (e) {} try { presStart(); } catch (e) {} delete $('acStatus').dataset.err; acctShow(); $('acStatus').textContent = 'Logged out. Your worlds stay on this device.'; };
+$('acOut').onclick = async () => { try { await acctCall('/api/account/logout?u=' + encodeURIComponent(acct.u), 'POST', {}, true); } catch (e) {} acct = null; try { localStorage.removeItem(ACCT_KEY); } catch (e) {} try { presStart(); } catch (e) {} delete $('acStatus').dataset.err; acctShow(); $('acStatus').textContent = 'Logged out. Your worlds stay on this device until someone else signs in.'; };
 $('acRename').onclick = async () => {
   const nu = $('acNew').value.trim(), p = $('acNewPass').value, st = $('acStatus');
   if (!/^[A-Za-z0-9_]{3,16}$/.test(nu)) { st.textContent = 'Usernames are 3 to 16 letters, numbers or underscores.'; return; }
@@ -9649,6 +9663,7 @@ $('acRename').onclick = async () => {
 for (const id of ['acNew', 'acNewPass']) $(id).addEventListener('keydown', (e) => { e.stopPropagation(); });
 for (const id of ['acUser', 'acPass']) $(id).addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') (acct ? null : acctSubmit('login')); });
 acctShow();
+if (acct && !acctOwnerGet()) acctOwnerSet(acct.u);   // worlds already on this device belong to whoever is signed in
 if (acct) acctPull().catch((e) => { if (e.status === 401) { acct = null; try { localStorage.removeItem(ACCT_KEY); } catch (x) {} acctShow(); } });
 // Pick up worlds made on another device whenever you come back to this tab or the menu is showing (at most every 20 seconds)
 let acctLastPull = 0;
