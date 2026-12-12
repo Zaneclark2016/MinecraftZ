@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.49.3</title>
+<title>MinecraftZ v5.50.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -4974,6 +4974,7 @@ function startWorld(entry, pre) {
   if (entry.cloud) cloudStart();
   saveWorld();
   playClaim();
+  presenceBeat();
 }
 
 function quitToMenu() {
@@ -4991,6 +4992,7 @@ function quitToMenu() {
   if (document.pointerLockElement) document.exitPointerLock();
   locked = false;
   renderWorldList();
+  presenceBeat();
   syncSettingsUI();
   refreshUI();
 }
@@ -9673,6 +9675,18 @@ async function playCheck() {
   } catch (e) {}
 }
 setInterval(playCheck, 5000);
+
+// ---- presence: tells the server (for the admin page) whether you are in the menu or in a world ----
+function presenceBeat() {
+  if (document.hidden) return;
+  const inW = inGame && currentWorld;
+  const kind = !inW ? '' : brawlWorld ? 'brawl' : isCloud() ? 'cloud' : (currentWorld.solo || currentWorld.vis === 'solo') ? 'solo' : 'local';
+  const body = { cid: settings.pid, name: myName(), acct: acct ? acct.u : '', state: inW ? 'world' : 'menu', world: inW ? String(currentWorld.name || 'World') : '', kind, mode: inW ? String(settings.mode || '') : '' };
+  try { fetch(CLOUD_API + '/api/presence', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), keepalive: true }).catch(() => {}); } catch (e) {}
+}
+setInterval(presenceBeat, 20000);
+setTimeout(presenceBeat, 3000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) presenceBeat(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) acctPullIfStale(); });
 window.addEventListener('focus', acctPullIfStale);
 setInterval(acctPullIfStale, 30000);

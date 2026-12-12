@@ -109,6 +109,19 @@ export default {
         return cors(res);
       }
 
+      if (url.pathname === "/api/presence" && request.method === "POST") {
+        const body = await request.json().catch(() => ({}));
+        if (!body || typeof body.cid !== "string" || body.cid.length < 4) return cors(json({ error: "Bad request." }, 400));
+        return cors(await env.REGISTRY.get(env.REGISTRY.idFromName("registry")).fetch("https://registry.internal/presence", { method: "POST", body: JSON.stringify(body) }));
+      }
+
+      if (url.pathname === "/api/admin/online" && request.method === "GET") {
+        if (!env.ADMIN_KEY) return cors(json({ error: "ADMIN_KEY is not set on the worker yet." }, 503));
+        const given = (request.headers.get("authorization") || "").slice(7);
+        if (given.length !== env.ADMIN_KEY.length || given !== env.ADMIN_KEY) return cors(json({ error: "Wrong admin key." }, 401));
+        return cors(await env.REGISTRY.get(env.REGISTRY.idFromName("registry")).fetch("https://registry.internal/online"));
+      }
+
       if (url.pathname === "/api/public" && request.method === "GET") {
         return cors(await env.REGISTRY.get(env.REGISTRY.idFromName("registry")).fetch("https://registry.internal/list"));
       }
@@ -378,6 +391,7 @@ export class Registry {
   constructor(ctx) {
     this.sql = ctx.storage.sql;
     this.sql.exec("CREATE TABLE IF NOT EXISTS pub (id TEXT PRIMARY KEY, name TEXT NOT NULL, mode TEXT NOT NULL, created INTEGER NOT NULL, seen INTEGER NOT NULL)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS online (cid TEXT PRIMARY KEY, name TEXT NOT NULL, acct TEXT NOT NULL, state TEXT NOT NULL, world TEXT NOT NULL, kind TEXT NOT NULL, mode TEXT NOT NULL, seen INTEGER NOT NULL)");
   }
   async fetch(request) {
     const url = new URL(request.url);
@@ -394,6 +408,22 @@ export class Registry {
       const b = await request.json();
       this.sql.exec("DELETE FROM pub WHERE id = ?", String(b.id));
       return json({ ok: true });
+    }
+    if (url.pathname === "/presence" && request.method === "POST") {
+      const b = await request.json();
+      const clean = (v, n) => String(v || "").replace(/[\u0000-\u001f]/g, "").slice(0, n);
+      const now = Date.now();
+      this.sql.exec(
+        "INSERT INTO online (cid, name, acct, state, world, kind, mode, seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(cid) DO UPDATE SET name=excluded.name, acct=excluded.acct, state=excluded.state, world=excluded.world, kind=excluded.kind, mode=excluded.mode, seen=excluded.seen",
+        clean(b.cid, 40), clean(b.name, 16) || "Player", clean(b.acct, 16), b.state === "world" ? "world" : "menu", clean(b.world, 48), clean(b.kind, 12), clean(b.mode, 12), now
+      );
+      if (Math.random() < 0.05) this.sql.exec("DELETE FROM online WHERE seen < ?", now - 600000);
+      return json({ ok: true });
+    }
+    if (url.pathname === "/online") {
+      const now = Date.now();
+      const rows = this.sql.exec("SELECT cid, name, acct, state, world, kind, mode, seen FROM online WHERE seen > ? ORDER BY state DESC, name", now - 60000).toArray();
+      return json({ online: rows, now });
     }
     if (url.pathname === "/list") {
       const now = Date.now();

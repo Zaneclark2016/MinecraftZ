@@ -6,6 +6,10 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.50.0
+- Admin page (`/admin/`): shows everyone online, whether they are in the main menu or in a world, and which world. Protected by an admin key.
+- Server: new `/api/presence` and `/api/admin/online`. One-time setup: add a secret named `ADMIN_KEY` to the Cloudflare worker (Settings > Variables and Secrets). The admin page asks for it.
+
 ### v5.49.3
 - Fix: if you create a cloud world and a friend is already hosting it when you rejoin, you are still treated as the owner (World Settings available, your rules are not overwritten by the host).
 
