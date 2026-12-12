@@ -6,6 +6,9 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.49.1
+- First-person arm is shorter.
+
 ### v5.49.0
 - One active world per account: joining a world while signed in sends your other device (if it is in a world) back to the main menu.
 - Rain and thunderstorms are now rare: 1% chance each per weather period.
