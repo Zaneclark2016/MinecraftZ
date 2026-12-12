@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.51.1</title>
+<title>MinecraftZ v5.52.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -9563,7 +9563,29 @@ async function acctCall(path, method, body, auth) {
     return d;
   } finally { clearTimeout(to); }
 }
+// signed out: you get a random name that can't be changed; signed in: your account name (editable)
+const GUEST_NAME_KEY = 'minecraftz_guest_name_v1';
+function guestNameGet() {
+  let n = '';
+  try { n = localStorage.getItem(GUEST_NAME_KEY) || ''; } catch (e) {}
+  if (!/^Player\d{4}$/.test(n)) {
+    n = 'Player' + (1000 + Math.floor(Math.random() * 9000));
+    try { localStorage.setItem(GUEST_NAME_KEY, n); } catch (e) {}
+  }
+  return n;
+}
+function applyNameLock() {
+  if (!acct) settings.name = guestNameGet();
+  for (const id of ['sName', 'mmName']) {
+    const el = $(id); if (!el) continue;
+    el.value = settings.name;
+    el.readOnly = !acct;
+    el.title = acct ? '' : 'Log in to choose your own name';
+  }
+  try { saveSettings(); } catch (e) {}
+}
 function acctShow() {
+  applyNameLock();
   $('acForm').style.display = acct ? 'none' : 'block';
   $('acIn').style.display = acct ? 'block' : 'none';
   if (acct) $('acStatus').textContent = 'Signed in as ' + acct.u + '. Your cloud worlds are saved to this account.';

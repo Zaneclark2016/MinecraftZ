@@ -6,6 +6,9 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.52.0
+- Signed out, you now get a random name (like Player4821) that is locked. Log in to use your account name. Logging out puts the random name back.
+
 ### v5.51.1
 - Fix: signing in or creating a different account on the same device no longer copies the previous account's cloud worlds into it. Each account only shows its own cloud worlds; solo worlds stay on the device.
 
