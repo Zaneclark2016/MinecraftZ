@@ -6,6 +6,9 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.49.2
+- First-person arm is now 3/4 as long as in v5.49.1.
+
 ### v5.49.1
 - First-person arm is shorter.
 
