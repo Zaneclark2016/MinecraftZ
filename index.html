@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.49.2</title>
+<title>MinecraftZ v5.49.3</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -4146,10 +4146,12 @@ function ownsEntry(w) {
   if (w.cloud) return w.cloudRole === 'owner' && !!w.ownerToken;
   return true;
 }
+// the creator of a cloud world stays its owner even when a friend who joined first is the one hosting the room
+function iAmCloudOwner() { return !!(inGame && currentWorld && !guestSession && !brawlWorld && isCloud() && ownsEntry(currentWorld)); }
 function isWorldOwner() {
   const w = currentWorld;
   if (!inGame || !w || guestSession || brawlWorld) return false;
-  if (MP.role === 'client') return false;
+  if (MP.role === 'client' && !iAmCloudOwner()) return false;
   return ownsEntry(w);
 }
 function wsLive() { return inGame && wsTarget === currentWorld; }
@@ -5897,6 +5899,7 @@ function mpClientMsg(m) {
   } else if (m.t === 'ttt') {
     tttApplyRemote(String(m.k), m.s);
   } else if (m.t === 'wrules') {
+    if (iAmCloudOwner()) return;
     if (['peaceful', 'normal', 'hard'].includes(m.d)) settings.difficulty = m.d;
     settings.mobs = m.m !== false; settings.pvp = m.p === true;
     if (currentWorld && typeof m.n === 'string') currentWorld.name = m.n.slice(0, 32);
@@ -5950,9 +5953,11 @@ function mpFinishJoin() {
   MP.wasInRoom = true;
   guestSession = !isCloud();
   settings.mode = ['survival','hideandseek'].includes(wl.mode) ? wl.mode : 'creative';
-  settings.difficulty = ['peaceful', 'normal', 'hard'].includes(wl.difficulty) ? wl.difficulty : 'normal';
-  settings.mobs = wl.mobs !== false;
-  settings.pvp = wl.pvp === true;
+  if (!iAmCloudOwner()) {   // the owner keeps their own rules; everyone else takes the host's
+    settings.difficulty = ['peaceful', 'normal', 'hard'].includes(wl.difficulty) ? wl.difficulty : 'normal';
+    settings.mobs = wl.mobs !== false;
+    settings.pvp = wl.pvp === true;
+  }
   cavesOn = wl.caves === true;
   if (!isCloud()) modsApply(wl.mods, wl.modIds);
   hsVar = Number.isFinite(wl.hv) ? wl.hv | 0 : 0; hsRandom = false;

@@ -6,6 +6,9 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.49.3
+- Fix: if you create a cloud world and a friend is already hosting it when you rejoin, you are still treated as the owner (World Settings available, your rules are not overwritten by the host).
+
 ### v5.49.2
 - First-person arm is now 3/4 as long as in v5.49.1.
 
