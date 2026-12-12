@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.52.0</title>
+<title>MinecraftZ v5.52.1</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -9631,7 +9631,8 @@ function acctPushSoon() {
 }
 async function acctPush() {
   if (!acct) return;
-  try { await acctCall('/api/account/data?u=' + encodeURIComponent(acct.u), 'POST', { worlds: worlds.filter(w => w.cloud && w.cid && !w.brawl).slice(0, 60).concat([...deletedCids].slice(-20).map((cid) => ({ cid, deleted: true })), myMods.map((mod) => ({ modLib: true, mod })), friendsForSync(), [...deletedMods].slice(-8).map((mid) => ({ modLib: true, deleted: true, mid }))) }, true); } catch (e) { if (e.status === 401) { acct = null; try { localStorage.removeItem(ACCT_KEY); } catch (x) {} acctShow(); } }
+  try { await acctCall('/api/account/data?u=' + encodeURIComponent(acct.u), 'POST', { worlds: worlds.filter(w => w.cloud && w.cid && !w.brawl).slice(0, 60).concat([...deletedCids].slice(-20).map((cid) => ({ cid, deleted: true })), myMods.map((mod) => ({ modLib: true, mod })), friendsForSync(), [...deletedMods].slice(-8).map((mid) => ({ modLib: true, deleted: true, mid }))) }, true); return true; } catch (e) { if (e.status === 401) { acct = null; try { localStorage.removeItem(ACCT_KEY); } catch (x) {} acctShow(); } }
+  return false;
 }
 async function acctPull() {
   if (!acct) return 0;
@@ -9664,7 +9665,10 @@ $('acLogin').onclick = () => acctSubmit('login');
 $('acCreate').onclick = () => acctSubmit('register');
 $('acBack').onclick = () => closeScreen();
 $('acSync').onclick = async () => { $('acStatus').textContent = 'Syncing...'; try { const n = await acctPull(); await acctPush(); $('acStatus').textContent = 'Synced.' + (n ? ' Added ' + n + ' world(s).' : ''); } catch (e) { $('acStatus').textContent = e.message || 'Could not sync.'; } };
-$('acOut').onclick = async () => { try { await acctCall('/api/account/logout?u=' + encodeURIComponent(acct.u), 'POST', {}, true); } catch (e) {} acct = null; try { localStorage.removeItem(ACCT_KEY); } catch (e) {} try { presStart(); } catch (e) {} delete $('acStatus').dataset.err; acctShow(); $('acStatus').textContent = 'Logged out. Your worlds stay on this device until someone else signs in.'; };
+$('acOut').onclick = async () => { let saved = false; try { saved = await acctPush(); } catch (e) {} if (!acct) return; try { await acctCall('/api/account/logout?u=' + encodeURIComponent(acct.u), 'POST', {}, true); } catch (e) {} acct = null; try { localStorage.removeItem(ACCT_KEY); } catch (e) {}
+  // your account's cloud worlds go back to the account (only once they are safely saved there); solo worlds stay on this device
+  if (saved && !inGame) { worlds = worlds.filter((w) => !(w.cloud && w.cid && !w.brawl)); try { localStorage.setItem(WORLDS_KEY, JSON.stringify(worlds)); } catch (e) {} acctOwnerSet(''); try { renderWorldList(); } catch (e) {} }
+  try { presStart(); } catch (e) {} delete $('acStatus').dataset.err; acctShow(); $('acStatus').textContent = saved ? 'Logged out. Your cloud worlds are saved to your account; log in to see them again.' : 'Logged out. Your worlds could not be saved to the account just now, so they stay on this device until someone else signs in.'; };
 $('acRename').onclick = async () => {
   const nu = $('acNew').value.trim(), p = $('acNewPass').value, st = $('acStatus');
   if (!/^[A-Za-z0-9_]{3,16}$/.test(nu)) { st.textContent = 'Usernames are 3 to 16 letters, numbers or underscores.'; return; }
