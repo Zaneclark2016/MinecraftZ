@@ -1,6 +1,7 @@
 name = "minecraftz-worlds"
 main = "worker.js"
 compatibility_date = "2026-11-19"
+keep_vars = true
 
 [[durable_objects.bindings]]
 name = "WORLDS"
