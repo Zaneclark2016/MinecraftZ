@@ -6,6 +6,11 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.51.0
+- Admin page: new Accounts section (ban, temporary ban, unban) and world moderation (see which world each player is in, kick them from it or ban them from that world, permanently or for a set time). Bans and kicks take effect within about 8 seconds.
+- Banned accounts can't log in; a banned player is signed out and sent to the main menu with the reason.
+- Server: new `/api/admin/lists` and `/api/admin/act` (redeploys from main).
+
 ### v5.50.0
 - Admin page (`/admin/`): shows everyone online, whether they are in the main menu or in a world, and which world. Protected by an admin key.
 - Server: new `/api/presence` and `/api/admin/online`. One-time setup: add a secret named `ADMIN_KEY` to the Cloudflare worker (Settings > Variables and Secrets). The admin page asks for it.

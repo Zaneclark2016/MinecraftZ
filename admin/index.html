@@ -30,12 +30,19 @@ tr:last-child td{border-bottom:0}
 .err{color:#f87171;margin-top:8px}
 .empty{color:var(--mu);padding:14px 4px}
 .tw{overflow-x:auto}
+.tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+.tab{background:transparent;color:var(--mu);border:1px solid var(--line)}
+.tab.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+.sm{padding:5px 9px;font-size:13px;margin:2px 4px 2px 0}
+.red{background:#dc2626}.gray{background:transparent;color:var(--tx);border:1px solid var(--line)}
+.bad{color:#f87171}
+h2{font-size:15px;margin:0 0 8px}
 </style>
 </head>
 <body>
 <main>
   <h1>MinecraftZ admin</h1>
-  <div class="sub" id="upd">Who is online right now</div>
+  <div class="sub" id="upd">Players, accounts and world moderation</div>
   <div class="card" id="login">
     <div class="row"><input id="key" type="password" placeholder="Admin key" autocomplete="current-password"><button id="go">Sign in</button></div>
     <div class="err" id="err"></div>
@@ -46,12 +53,32 @@ tr:last-child td{border-bottom:0}
       <div class="stat"><b id="nWorld">0</b><span>In a world</span></div>
       <div class="stat"><b id="nMenu">0</b><span>In the main menu</span></div>
     </div>
-    <div class="card tw">
+    <div class="tabs">
+      <button class="tab on" data-tab="online">Online and worlds</button>
+      <button class="tab" data-tab="accounts">Accounts</button>
+      <button class="tab" data-tab="wbans">World bans</button>
+    </div>
+    <div class="card tw" id="t-online">
       <table>
-        <thead><tr><th>Player</th><th>Account</th><th>Status</th><th>World</th><th>Type</th></tr></thead>
+        <thead><tr><th>Player</th><th>Account</th><th>Status</th><th>World</th><th>Type</th><th>Actions</th></tr></thead>
         <tbody id="rows"></tbody>
       </table>
       <div class="empty" id="empty" hidden>Nobody is online.</div>
+    </div>
+    <div class="card tw" id="t-accounts" hidden>
+      <div class="row" style="margin-bottom:10px"><input id="banUser" placeholder="Ban any username (3 to 16 letters, numbers, _)"><button class="red" id="banGo">Ban</button></div>
+      <table>
+        <thead><tr><th>Account</th><th>Status</th><th>Last seen</th><th>Actions</th></tr></thead>
+        <tbody id="arows"></tbody>
+      </table>
+      <div class="empty" id="aempty" hidden>No accounts seen yet. Accounts appear here once they play on the newest version.</div>
+    </div>
+    <div class="card tw" id="t-wbans" hidden>
+      <table>
+        <thead><tr><th>Player</th><th>World</th><th>Until</th><th>Reason</th><th></th></tr></thead>
+        <tbody id="wrows"></tbody>
+      </table>
+      <div class="empty" id="wempty" hidden>Nobody is banned from a world.</div>
     </div>
     <button id="out" style="background:transparent;color:var(--mu);border:1px solid var(--line)">Sign out</button>
   </div>
@@ -59,24 +86,98 @@ tr:last-child td{border-bottom:0}
 <script>
 const API = 'https://minecraftz-worlds.zaneclark16.workers.dev';
 const $ = (id) => document.getElementById(id);
-let key = '', timer = null;
+let key = '', timer = null, tab = 'online', online = [], lists = { accounts: [], worldbans: [] };
 try { key = sessionStorage.getItem('mzAdminKey') || ''; } catch (e) {}
 const KIND = { cloud: 'Cloud', solo: 'Solo', local: 'Local / hosted', brawl: 'Brawl' };
-const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const PERM = 9e15;
+const untilText = (u) => u > PERM ? 'permanently' : 'until ' + new Date(u).toLocaleString();
+const hdr = () => ({ authorization: 'Bearer ' + key, 'content-type': 'application/json' });
+
+async function get(path) {
+  const res = await fetch(API + path, { headers: hdr() });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) { const e = new Error(d.error || 'Error ' + res.status); e.status = res.status; throw e; }
+  return d;
+}
+async function act(body) {
+  const res = await fetch(API + '/api/admin/act', { method: 'POST', headers: hdr(), body: JSON.stringify(body) });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) { alert(d.error || 'Error ' + res.status); return false; }
+  await load();
+  return true;
+}
+// asks how long (minutes, blank = forever) and why; returns null if cancelled
+function askBan(what) {
+  const m = prompt(what + '\nFor how many minutes? Leave blank or 0 for permanent.\n(60 = 1 hour, 1440 = 1 day, 10080 = 1 week)', '');
+  if (m === null) return null;
+  const minutes = Math.max(0, Math.floor(Number(m) || 0));
+  const r = prompt('Reason (the player will see this):', '');
+  if (r === null) return null;
+  return { minutes, reason: r };
+}
+
 async function load() {
   try {
-    const res = await fetch(API + '/api/admin/online', { headers: { authorization: 'Bearer ' + key } });
-    const d = await res.json().catch(() => ({}));
-    if (!res.ok) { signOut(d.error || 'Error ' + res.status); return; }
+    const [o, l] = await Promise.all([get('/api/admin/online'), get('/api/admin/lists')]);
+    online = o.online || []; lists = l;
     $('login').hidden = true; $('panel').hidden = false; $('err').textContent = '';
-    const list = d.online || [];
-    const w = list.filter((p) => p.state === 'world').length;
-    $('nAll').textContent = list.length; $('nWorld').textContent = w; $('nMenu').textContent = list.length - w;
-    $('empty').hidden = list.length > 0;
-    $('rows').innerHTML = list.map((p) => '<tr><td>' + esc(p.name) + '</td><td>' + (p.acct ? esc(p.acct) : '<span style="color:var(--mu)">guest</span>') + '</td><td><span class="pill ' + (p.state === 'world' ? 'world' : 'menu') + '">' + (p.state === 'world' ? 'Playing' : 'Main menu') + '</span></td><td>' + (p.state === 'world' ? esc(p.world) + (p.mode ? ' <span style="color:var(--mu)">(' + esc(p.mode) + ')</span>' : '') : '-') + '</td><td>' + (p.state === 'world' ? esc(KIND[p.kind] || p.kind) : '-') + '</td></tr>').join('');
+    render();
     $('upd').textContent = 'Updated ' + new Date().toLocaleTimeString() + ' (refreshes every 5 seconds)';
-  } catch (e) { $('upd').textContent = 'Could not reach the server, retrying...'; }
+  } catch (e) {
+    if (e.status === 401 || e.status === 503) signOut(e.message); else $('upd').textContent = 'Could not reach the server, retrying...';
+  }
 }
+function render() {
+  const w = online.filter((p) => p.state === 'world').length;
+  $('nAll').textContent = online.length; $('nWorld').textContent = w; $('nMenu').textContent = online.length - w;
+  $('empty').hidden = online.length > 0;
+  $('rows').innerHTML = online.map((p, i) => {
+    const inW = p.state === 'world';
+    const acts = '<button class="sm gray" data-a="kick" data-i="' + i + '">Kick</button>' + (inW && p.wid ? '<button class="sm red" data-a="wban" data-i="' + i + '">Ban from world</button>' : '') + (p.acct ? '<button class="sm red" data-a="aban" data-i="' + i + '">Ban account</button>' : '');
+    return '<tr><td>' + esc(p.name) + '</td><td>' + (p.acct ? esc(p.acct) : '<span style="color:var(--mu)">guest</span>') + '</td><td><span class="pill ' + (inW ? 'world' : 'menu') + '">' + (inW ? 'Playing' : 'Main menu') + '</span></td><td>' + (inW ? esc(p.world) + (p.mode ? ' <span style="color:var(--mu)">(' + esc(p.mode) + ')</span>' : '') : '-') + '</td><td>' + (inW ? esc(KIND[p.kind] || p.kind) : '-') + '</td><td>' + acts + '</td></tr>';
+  }).join('');
+  const acc = lists.accounts || [];
+  $('aempty').hidden = acc.length > 0;
+  $('arows').innerHTML = acc.map((a, i) => '<tr><td>' + esc(a.username) + (a.online ? ' <span class="pill world">online</span>' : '') + '</td><td>' + (a.ban_until ? '<span class="bad">Banned ' + esc(untilText(a.ban_until)) + '</span><br><span style="color:var(--mu)">' + esc(a.ban_reason) + '</span>' : 'OK') + '</td><td>' + (a.last_seen ? new Date(a.last_seen).toLocaleString() : '-') + '</td><td>' + (a.ban_until ? '<button class="sm gray" data-a="unban" data-i="' + i + '">Unban</button>' : '<button class="sm red" data-a="abanl" data-i="' + i + '">Ban</button>') + '</td></tr>').join('');
+  const wb = lists.worldbans || [];
+  $('wempty').hidden = wb.length > 0;
+  $('wrows').innerHTML = wb.map((b, i) => '<tr><td>' + esc(b.label || b.who) + '</td><td>' + esc(b.wname || b.wid) + '</td><td>' + esc(untilText(b.until)) + '</td><td>' + esc(b.reason) + '</td><td><button class="sm gray" data-a="wunban" data-i="' + i + '">Remove ban</button></td></tr>').join('');
+}
+document.addEventListener('click', async (e) => {
+  const t = e.target.closest('[data-tab]');
+  if (t) {
+    tab = t.dataset.tab;
+    document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('on', b === t));
+    $('t-online').hidden = tab !== 'online'; $('t-accounts').hidden = tab !== 'accounts'; $('t-wbans').hidden = tab !== 'wbans';
+    return;
+  }
+  const b = e.target.closest('[data-a]'); if (!b) return;
+  const i = Number(b.dataset.i), a = b.dataset.a;
+  if (a === 'kick') {
+    const p = online[i]; if (!p) return;
+    const r = prompt('Kick ' + p.name + ' back to the main menu.\nReason (they will see this):', ''); if (r === null) return;
+    await act({ action: 'kick', cid: p.cid, reason: r });
+  } else if (a === 'wban') {
+    const p = online[i]; if (!p) return;
+    const q = askBan('Ban ' + p.name + ' from "' + p.world + '".'); if (!q) return;
+    await act({ action: 'worldban', wid: p.wid, wname: p.world, who: p.acct ? p.acct.toLowerCase() : 'c:' + p.cid, label: p.name + (p.acct ? ' (' + p.acct + ')' : ' (guest)'), minutes: q.minutes, reason: q.reason });
+    await act({ action: 'kick', cid: p.cid, reason: q.reason });
+  } else if (a === 'aban' || a === 'abanl') {
+    const name = a === 'aban' ? online[i] && online[i].acct : lists.accounts[i] && lists.accounts[i].username; if (!name) return;
+    const q = askBan('Ban the account "' + name + '".'); if (!q) return;
+    await act({ action: 'ban', username: name, minutes: q.minutes, reason: q.reason });
+  } else if (a === 'unban') {
+    const u = lists.accounts[i]; if (u && confirm('Unban ' + u.username + '?')) await act({ action: 'unban', username: u.username });
+  } else if (a === 'wunban') {
+    const x = lists.worldbans[i]; if (x && confirm('Remove this world ban?')) await act({ action: 'worldunban', wid: x.wid, who: x.who });
+  }
+});
+$('banGo').onclick = async () => {
+  const name = $('banUser').value.trim(); if (!name) return;
+  const q = askBan('Ban the account "' + name + '".'); if (!q) return;
+  if (await act({ action: 'ban', username: name, minutes: q.minutes, reason: q.reason })) $('banUser').value = '';
+};
 function start() { clearInterval(timer); load(); timer = setInterval(load, 5000); }
 function signOut(msg) {
   clearInterval(timer); key = '';

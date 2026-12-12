@@ -83,6 +83,14 @@ export default {
         if ((action === "register" || action === "login" || action === "rename") && (typeof body.password !== "string" || body.password.length < 6 || body.password.length > 100)) {
           return cors(json({ error: "Passwords need 6 to 100 characters." }, 400));
         }
+        if (action !== "logout") {
+          const bres = await env.REGISTRY.get(env.REGISTRY.idFromName("registry")).fetch("https://registry.internal/banned?u=" + encodeURIComponent(user));
+          const bd = await bres.json().catch(() => ({}));
+          if (bd.banned) {
+            const when = bd.until > 9e15 ? "permanently" : "until " + new Date(bd.until).toUTCString();
+            return cors(json({ error: "This account is banned " + when + ". Reason: " + bd.reason }, 403));
+          }
+        }
         const stub = env.ACCOUNTS.get(env.ACCOUNTS.idFromName("u:" + user.toLowerCase()));
         const headers = new Headers({ "content-type": "application/json" });
         const auth = request.headers.get("authorization");
@@ -106,6 +114,9 @@ export default {
         const res = await stub.fetch("https://account.internal/" + action + "?method=" + request.method, {
           method: "POST", headers, body: JSON.stringify({ ...body, username: user })
         });
+        if (res.ok && (action === "login" || action === "register")) {
+          try { await env.REGISTRY.get(env.REGISTRY.idFromName("registry")).fetch("https://registry.internal/noteacct", { method: "POST", body: JSON.stringify({ u: user }) }); } catch (e) {}
+        }
         return cors(res);
       }
 
@@ -115,11 +126,17 @@ export default {
         return cors(await env.REGISTRY.get(env.REGISTRY.idFromName("registry")).fetch("https://registry.internal/presence", { method: "POST", body: JSON.stringify(body) }));
       }
 
-      if (url.pathname === "/api/admin/online" && request.method === "GET") {
+      if (url.pathname.startsWith("/api/admin/")) {
         if (!env.ADMIN_KEY) return cors(json({ error: "ADMIN_KEY is not set on the worker yet." }, 503));
         const given = (request.headers.get("authorization") || "").slice(7);
         if (given.length !== env.ADMIN_KEY.length || given !== env.ADMIN_KEY) return cors(json({ error: "Wrong admin key." }, 401));
-        return cors(await env.REGISTRY.get(env.REGISTRY.idFromName("registry")).fetch("https://registry.internal/online"));
+        const reg = env.REGISTRY.get(env.REGISTRY.idFromName("registry"));
+        if (url.pathname === "/api/admin/online" && request.method === "GET") return cors(await reg.fetch("https://registry.internal/online"));
+        if (url.pathname === "/api/admin/lists" && request.method === "GET") return cors(await reg.fetch("https://registry.internal/admin-lists"));
+        if (url.pathname === "/api/admin/act" && request.method === "POST") {
+          return cors(await reg.fetch("https://registry.internal/admin-act", { method: "POST", body: JSON.stringify(await request.json().catch(() => ({}))) }));
+        }
+        return cors(json({ error: "Not found." }, 404));
       }
 
       if (url.pathname === "/api/public" && request.method === "GET") {
@@ -392,6 +409,11 @@ export class Registry {
     this.sql = ctx.storage.sql;
     this.sql.exec("CREATE TABLE IF NOT EXISTS pub (id TEXT PRIMARY KEY, name TEXT NOT NULL, mode TEXT NOT NULL, created INTEGER NOT NULL, seen INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS online (cid TEXT PRIMARY KEY, name TEXT NOT NULL, acct TEXT NOT NULL, state TEXT NOT NULL, world TEXT NOT NULL, kind TEXT NOT NULL, mode TEXT NOT NULL, seen INTEGER NOT NULL)");
+    try { this.sql.exec("ALTER TABLE online ADD COLUMN wid TEXT NOT NULL DEFAULT ''"); } catch (e) {}
+    this.sql.exec("CREATE TABLE IF NOT EXISTS accts (username TEXT PRIMARY KEY, last_seen INTEGER NOT NULL)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS bans (username TEXT PRIMARY KEY, until INTEGER NOT NULL, reason TEXT NOT NULL, at INTEGER NOT NULL)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS kicks (cid TEXT PRIMARY KEY, reason TEXT NOT NULL, at INTEGER NOT NULL)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS worldbans (wid TEXT NOT NULL, who TEXT NOT NULL, label TEXT NOT NULL, wname TEXT NOT NULL, until INTEGER NOT NULL, reason TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (wid, who))");
   }
   async fetch(request) {
     const url = new URL(request.url);
@@ -413,16 +435,78 @@ export class Registry {
       const b = await request.json();
       const clean = (v, n) => String(v || "").replace(/[\u0000-\u001f]/g, "").slice(0, n);
       const now = Date.now();
+      const cid = clean(b.cid, 40), acct = clean(b.acct, 16), wid = clean(b.wid, 40);
+      const inWorld = b.state === "world";
       this.sql.exec(
-        "INSERT INTO online (cid, name, acct, state, world, kind, mode, seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(cid) DO UPDATE SET name=excluded.name, acct=excluded.acct, state=excluded.state, world=excluded.world, kind=excluded.kind, mode=excluded.mode, seen=excluded.seen",
-        clean(b.cid, 40), clean(b.name, 16) || "Player", clean(b.acct, 16), b.state === "world" ? "world" : "menu", clean(b.world, 48), clean(b.kind, 12), clean(b.mode, 12), now
+        "INSERT INTO online (cid, name, acct, state, world, kind, mode, seen, wid) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(cid) DO UPDATE SET name=excluded.name, acct=excluded.acct, state=excluded.state, world=excluded.world, kind=excluded.kind, mode=excluded.mode, seen=excluded.seen, wid=excluded.wid",
+        cid, clean(b.name, 16) || "Player", acct, inWorld ? "world" : "menu", clean(b.world, 48), clean(b.kind, 12), clean(b.mode, 12), now, wid
       );
       if (Math.random() < 0.05) this.sql.exec("DELETE FROM online WHERE seen < ?", now - 600000);
+      const low = acct.toLowerCase();
+      if (low) {
+        this.sql.exec("INSERT INTO accts (username, last_seen) VALUES (?, ?) ON CONFLICT(username) DO UPDATE SET last_seen = excluded.last_seen", low, now);
+        const ban = this.sql.exec("SELECT until, reason FROM bans WHERE username = ?", low).toArray()[0];
+        if (ban && ban.until > now) return json({ ok: true, kick: { type: "ban", until: ban.until, reason: ban.reason } });
+        if (ban) this.sql.exec("DELETE FROM bans WHERE username = ?", low);
+      }
+      const pk = this.sql.exec("SELECT reason FROM kicks WHERE cid = ?", cid).toArray()[0];
+      if (pk) { this.sql.exec("DELETE FROM kicks WHERE cid = ?", cid); return json({ ok: true, kick: { type: "kick", reason: pk.reason } }); }
+      if (inWorld && wid) {
+        const wb = this.sql.exec("SELECT until, reason FROM worldbans WHERE wid = ? AND (who = ? OR who = ?) AND until > ?", wid, low || "-", "c:" + cid, now).toArray()[0];
+        if (wb) return json({ ok: true, kick: { type: "worldban", until: wb.until, reason: wb.reason } });
+      }
       return json({ ok: true });
+    }
+    if (url.pathname === "/banned") {
+      const u = String(url.searchParams.get("u") || "").toLowerCase();
+      const ban = this.sql.exec("SELECT until, reason FROM bans WHERE username = ?", u).toArray()[0];
+      if (ban && ban.until > Date.now()) return json({ banned: true, until: ban.until, reason: ban.reason });
+      return json({ banned: false });
+    }
+    if (url.pathname === "/noteacct" && request.method === "POST") {
+      const b = await request.json();
+      this.sql.exec("INSERT INTO accts (username, last_seen) VALUES (?, ?) ON CONFLICT(username) DO UPDATE SET last_seen = excluded.last_seen", String(b.u || "").toLowerCase().slice(0, 16), Date.now());
+      return json({ ok: true });
+    }
+    if (url.pathname === "/admin-act" && request.method === "POST") {
+      const b = await request.json();
+      const now = Date.now();
+      const clean = (v, n) => String(v || "").replace(/[\u0000-\u001f]/g, "").slice(0, n);
+      const mins = Math.max(0, Math.min(5256000, Number(b.minutes) || 0));
+      const until = mins > 0 ? now + mins * 60000 : Number.MAX_SAFE_INTEGER;
+      const reason = clean(b.reason, 120) || "No reason given";
+      if (b.action === "ban") {
+        const u = clean(b.username, 16).toLowerCase();
+        if (!/^[a-z0-9_]{3,16}$/.test(u)) return json({ error: "Bad username." }, 400);
+        this.sql.exec("INSERT INTO accts (username, last_seen) VALUES (?, ?) ON CONFLICT(username) DO NOTHING", u, 0);
+        this.sql.exec("INSERT INTO bans (username, until, reason, at) VALUES (?, ?, ?, ?) ON CONFLICT(username) DO UPDATE SET until = excluded.until, reason = excluded.reason, at = excluded.at", u, until, reason, now);
+        return json({ ok: true });
+      }
+      if (b.action === "unban") { this.sql.exec("DELETE FROM bans WHERE username = ?", clean(b.username, 16).toLowerCase()); return json({ ok: true }); }
+      if (b.action === "kick") {
+        const cid = clean(b.cid, 40); if (!cid) return json({ error: "Missing player." }, 400);
+        this.sql.exec("INSERT OR REPLACE INTO kicks (cid, reason, at) VALUES (?, ?, ?)", cid, clean(b.reason, 120) || "Removed by an admin", now);
+        return json({ ok: true });
+      }
+      if (b.action === "worldban") {
+        const wid = clean(b.wid, 40), who = clean(b.who, 48);
+        if (!wid || !who) return json({ error: "Missing world or player." }, 400);
+        this.sql.exec("INSERT OR REPLACE INTO worldbans (wid, who, label, wname, until, reason, at) VALUES (?, ?, ?, ?, ?, ?, ?)", wid, who.toLowerCase().startsWith("c:") ? who : who.toLowerCase(), clean(b.label, 24), clean(b.wname, 48), until, reason, now);
+        return json({ ok: true });
+      }
+      if (b.action === "worldunban") { this.sql.exec("DELETE FROM worldbans WHERE wid = ? AND who = ?", clean(b.wid, 40), clean(b.who, 48)); return json({ ok: true }); }
+      return json({ error: "Unknown action." }, 400);
+    }
+    if (url.pathname === "/admin-lists") {
+      const now = Date.now();
+      this.sql.exec("DELETE FROM worldbans WHERE until < ?", now);
+      const accounts = this.sql.exec("SELECT a.username, a.last_seen, b.until AS ban_until, b.reason AS ban_reason, (SELECT COUNT(*) FROM online o WHERE lower(o.acct) = a.username AND o.seen > ?) AS online FROM accts a LEFT JOIN bans b ON b.username = a.username AND b.until > ? ORDER BY online DESC, a.last_seen DESC LIMIT 300", now - 60000, now).toArray();
+      const worldbans = this.sql.exec("SELECT wid, who, label, wname, until, reason FROM worldbans ORDER BY at DESC LIMIT 200").toArray();
+      return json({ accounts, worldbans, now });
     }
     if (url.pathname === "/online") {
       const now = Date.now();
-      const rows = this.sql.exec("SELECT cid, name, acct, state, world, kind, mode, seen FROM online WHERE seen > ? ORDER BY state DESC, name", now - 60000).toArray();
+      const rows = this.sql.exec("SELECT cid, name, acct, state, world, kind, mode, seen, wid FROM online WHERE seen > ? ORDER BY state DESC, name", now - 60000).toArray();
       return json({ online: rows, now });
     }
     if (url.pathname === "/list") {

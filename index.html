@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.50.0</title>
+<title>MinecraftZ v5.51.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -9681,10 +9681,33 @@ function presenceBeat() {
   if (document.hidden) return;
   const inW = inGame && currentWorld;
   const kind = !inW ? '' : brawlWorld ? 'brawl' : isCloud() ? 'cloud' : (currentWorld.solo || currentWorld.vis === 'solo') ? 'solo' : 'local';
-  const body = { cid: settings.pid, name: myName(), acct: acct ? acct.u : '', state: inW ? 'world' : 'menu', world: inW ? String(currentWorld.name || 'World') : '', kind, mode: inW ? String(settings.mode || '') : '' };
-  try { fetch(CLOUD_API + '/api/presence', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), keepalive: true }).catch(() => {}); } catch (e) {}
+  const body = { cid: settings.pid, name: myName(), acct: acct ? acct.u : '', state: inW ? 'world' : 'menu', world: inW ? String(currentWorld.name || 'World') : '', kind, mode: inW ? String(settings.mode || '') : '', wid: inW ? String(currentWorld.cid || currentWorld.rid || currentWorld.id || '') : '' };
+  try {
+    fetch(CLOUD_API + '/api/presence', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), keepalive: true })
+      .then((r) => r.json()).then((d) => { if (d && d.kick) handleAdminKick(d.kick); }).catch(() => {});
+  } catch (e) {}
 }
-setInterval(presenceBeat, 20000);
+// an admin removed you (kick), banned you from this world, or banned your account
+function handleAdminKick(k) {
+  const until = k.until > 9e15 ? 'permanently' : k.until ? 'until ' + new Date(k.until).toLocaleString() : '';
+  const why = k.reason ? ' Reason: ' + k.reason : '';
+  let msg;
+  if (k.type === 'ban') {
+    msg = 'Your account is banned ' + until + '.' + why;
+    if (acct) { acct = null; try { localStorage.removeItem(ACCT_KEY); } catch (e) {} acctShow(); }
+    if (inGame) quitToMenu();
+  } else if (k.type === 'worldban') {
+    if (!inGame) return;
+    msg = 'You are banned from this world ' + until + '.' + why;
+    quitToMenu();
+  } else {
+    if (!inGame) return;
+    msg = 'An admin removed you from the world.' + why;
+    quitToMenu();
+  }
+  alert(msg);
+}
+setInterval(presenceBeat, 8000);
 setTimeout(presenceBeat, 3000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) presenceBeat(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) acctPullIfStale(); });
