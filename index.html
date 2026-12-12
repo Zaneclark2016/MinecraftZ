@@ -2,21 +2,31 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.53.0</title>
+<title>MinecraftZ v5.53.1</title>
 <script>
-// Admin page from this same file: add #admin (or ?admin) to the end of the address, e.g. MinecraftZ-v5.53.0.html#admin
+// Admin page from this same file: add #admin (or ?admin) to the end of the address, e.g. MinecraftZ-v5.53.1.html#admin
 (function () {
   const L = location;
-  if (!(L.hash === '#admin' || /^#admin\b/.test(L.hash) || /[?&]admin(=|&|$)/.test(L.search) || /\/admin\/?$/.test(L.pathname))) return;
+  if (!(/^#admin\b/.test(L.hash) || /[?&]admin(=|&|$)/.test(L.search) || /\/admin\/?$/.test(L.pathname))) return;
+  window.__MZ_ADMIN = true;   // the game's script checks this and does not start
+  try { window.stop(); } catch (e) {}   // stop reading the rest of the game
   const URL_ADMIN = 'https://zaneclark2016.github.io/MinecraftZ/admin/';
-  document.open();
-  document.write('<!doctype html><title>MinecraftZ Admin</title><body style="font:16px system-ui;padding:24px;background:#14171c;color:#e8ecf1">Loading the admin page...</body>');
-  document.close();
-  fetch(URL_ADMIN, { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }).then((html) => {
-    document.open(); document.write(html); document.close();
-  }).catch((e) => {
-    document.body.innerHTML = 'Could not load the admin page from GitHub (' + String(e && e.message || e).replace(/[<&]/g, '') + '). Check that this network allows zaneclark2016.github.io, then reload.';
-  });
+  const show = (html, isPage) => {
+    document.title = 'MinecraftZ Admin';
+    document.documentElement.innerHTML = '<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MinecraftZ Admin</title></head><body style="margin:0;background:#14171c;color:#e8ecf1;font:16px system-ui"></body>';
+    if (isPage) {
+      const f = document.createElement('iframe');
+      f.style.cssText = 'border:0;width:100vw;height:100vh;display:block;background:#fff';
+      f.srcdoc = html;
+      document.body.appendChild(f);
+    } else document.body.innerHTML = '<p style="padding:24px"></p>', document.body.firstChild.textContent = html;
+  };
+  setTimeout(() => {
+    show('Loading the admin page...', false);
+    fetch(URL_ADMIN, { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+      .then((html) => show(html, true))
+      .catch((e) => show('Could not load the admin page from GitHub (' + String(e && e.message || e) + '). Check that this network allows zaneclark2016.github.io, then reload.', false));
+  }, 0);
 })();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
@@ -443,6 +453,7 @@ if ("serviceWorker" in navigator) {
 <canvas id="c"></canvas><div id="lightning"></div><canvas id="rain"></canvas>
 
 <script>
+if (window.__MZ_ADMIN) throw new Error('Admin mode: the game was not started.');
 const canvas = document.getElementById('c');
 const gl = canvas.getContext('webgl2', { antialias: false });
 if (!gl) alert('WebGL2 is required to run MinecraftZ.');

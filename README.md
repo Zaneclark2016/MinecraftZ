@@ -6,6 +6,9 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.53.1
+- Fix: opening the game file with `#admin` showed errors and a half-loaded game. The game now stops before it starts and the admin page loads in its own frame.
+
 ### v5.53.0
 - The admin page can be opened from the single game file: add `#admin` to the end of its address (works for a downloaded file too). It loads the admin page from GitHub Pages.
 
