@@ -6,6 +6,9 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.57.2
+- Waves shop prices (10% off) are now rounded to the nearest 5, e.g. 81 is now 80.
+
 ### v5.57.1
 - Waves shop: every price is now 10% lower (heal, upgrades, swords and armor). The Arena shop is unchanged.
 
