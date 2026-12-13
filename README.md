@@ -6,6 +6,9 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.54.0
+- Background music: a gentle piano and strings track plays on loop while you are in a world. New Music volume slider in Settings. More songs can be added later; they will play in order.
+
 ### v5.53.1
 - Fix: opening the game file with `#admin` showed errors and a half-loaded game. The game now stops before it starts and the admin page loads in its own frame.
 
