@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.58.0</title>
+<title>MinecraftZ v5.58.1</title>
 <script>
 // Admin page from this same file: add #admin (or ?admin) to the end of the address, e.g. MinecraftZ-v5.53.1.html#admin
 (function () {
@@ -9974,11 +9974,14 @@ async function playCheck() {
 setInterval(playCheck, 5000);
 
 // ---- presence: tells the server (for the admin page) whether you are in the menu or in a world ----
+// each browser tab gets its own presence id, so two tabs on one device count as two players
+function presTab() {
+  try { let t = sessionStorage.getItem('mz_tab'); if (!t) { t = Math.random().toString(36).slice(2, 6); sessionStorage.setItem('mz_tab', t); } return t; } catch (e) { return 'x'; }
+}
 function presenceBeat() {
-  if (document.hidden) return;
   const inW = inGame && currentWorld;
   const kind = !inW ? '' : arenaWorld ? 'arena' : currentWorld.realm ? 'realm' : brawlWorld ? 'brawl' : isCloud() ? 'cloud' : (currentWorld.solo || currentWorld.vis === 'solo') ? 'solo' : 'local';
-  const body = { cid: settings.pid, name: myName(), acct: acct ? acct.u : '', state: inW ? 'world' : 'menu', world: inW ? String(currentWorld.name || 'World') : '', kind, mode: inW ? String(settings.mode || '') : '', wid: inW ? String(currentWorld.cid || currentWorld.rid || currentWorld.id || '') : '' };
+  const body = { cid: settings.pid + '.' + presTab(), name: myName(), acct: acct ? acct.u : '', state: inW ? 'world' : 'menu', world: inW ? String(currentWorld.name || 'World') : '', kind, mode: inW ? String(settings.mode || '') : '', wid: inW ? String(currentWorld.cid || currentWorld.rid || currentWorld.id || '') : '' };
   try {
     fetch(CLOUD_API + '/api/presence', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), keepalive: true })
       .then((r) => r.json()).then((d) => { if (d && d.kick) handleAdminKick(d.kick); }).catch(() => {});
@@ -10006,7 +10009,7 @@ function handleAdminKick(k) {
 }
 setInterval(presenceBeat, 8000);
 setTimeout(presenceBeat, 3000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) presenceBeat(); });
+document.addEventListener('visibilitychange', () => { presenceBeat(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) acctPullIfStale(); });
 window.addEventListener('focus', acctPullIfStale);
 setInterval(acctPullIfStale, 30000);

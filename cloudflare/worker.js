@@ -457,13 +457,13 @@ export class Registry {
       const pk = this.sql.exec("SELECT reason FROM kicks WHERE cid = ?", cid).toArray()[0];
       if (pk) { this.sql.exec("DELETE FROM kicks WHERE cid = ?", cid); return json({ ok: true, kick: { type: "kick", reason: pk.reason } }); }
       if (inWorld && wid) {
-        const wb = this.sql.exec("SELECT until, reason FROM worldbans WHERE wid = ? AND (who = ? OR who = ?) AND until > ?", wid, low || "-", "c:" + cid, now).toArray()[0];
+        const wb = this.sql.exec("SELECT until, reason FROM worldbans WHERE wid = ? AND (who = ? OR who = ?) AND until > ?", wid, low || "-", "c:" + cid.split(".")[0], now).toArray()[0];
         if (wb) return json({ ok: true, kick: { type: "worldban", until: wb.until, reason: wb.reason } });
       }
       return json({ ok: true });
     }
     if (url.pathname === "/counts") {
-      const rows = this.sql.exec("SELECT wid, COUNT(*) AS n FROM online WHERE state = 'world' AND wid != '' AND seen > ? GROUP BY wid", Date.now() - 60000).toArray();
+      const rows = this.sql.exec("SELECT wid, COUNT(*) AS n FROM online WHERE state = 'world' AND wid != '' AND seen > ? GROUP BY wid", Date.now() - 120000).toArray();
       const counts = {}; for (const r of rows) counts[r.wid] = r.n;
       return json({ counts });
     }
@@ -501,7 +501,7 @@ export class Registry {
       if (b.action === "worldban") {
         const wid = clean(b.wid, 40), who = clean(b.who, 48);
         if (!wid || !who) return json({ error: "Missing world or player." }, 400);
-        this.sql.exec("INSERT OR REPLACE INTO worldbans (wid, who, label, wname, until, reason, at) VALUES (?, ?, ?, ?, ?, ?, ?)", wid, who.toLowerCase().startsWith("c:") ? who : who.toLowerCase(), clean(b.label, 24), clean(b.wname, 48), until, reason, now);
+        this.sql.exec("INSERT OR REPLACE INTO worldbans (wid, who, label, wname, until, reason, at) VALUES (?, ?, ?, ?, ?, ?, ?)", wid, who.toLowerCase().startsWith("c:") ? who.split(".")[0] : who.toLowerCase(), clean(b.label, 24), clean(b.wname, 48), until, reason, now);
         return json({ ok: true });
       }
       if (b.action === "worldunban") { this.sql.exec("DELETE FROM worldbans WHERE wid = ? AND who = ?", clean(b.wid, 40), clean(b.who, 48)); return json({ ok: true }); }
@@ -516,7 +516,7 @@ export class Registry {
     }
     if (url.pathname === "/online") {
       const now = Date.now();
-      const rows = this.sql.exec("SELECT cid, name, acct, state, world, kind, mode, seen, wid FROM online WHERE seen > ? ORDER BY state DESC, name", now - 60000).toArray();
+      const rows = this.sql.exec("SELECT cid, name, acct, state, world, kind, mode, seen, wid FROM online WHERE seen > ? ORDER BY state DESC, name", now - 120000).toArray();
       return json({ online: rows, now });
     }
     if (url.pathname === "/list") {

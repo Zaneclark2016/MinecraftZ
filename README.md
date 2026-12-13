@@ -6,6 +6,9 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.58.1
+- Fixed: Realms (and the admin page) showed nobody playing when two tabs or accounts shared one browser. Each tab now counts as its own player, and tabs in the background keep checking in.
+
 ### v5.58.0
 - New **Realms** page on the main menu: public worlds that belong to the game and are always open to everyone. It starts with the Arena and a Hide & Seek realm, and shows how many people are playing in each. Realms are shared rooms: they are not saved on your device and a realm's world only lasts while someone is in it.
 - Server: new `/api/realms` for the player counts (worker redeploys from main).
