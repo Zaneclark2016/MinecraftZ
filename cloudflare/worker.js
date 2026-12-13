@@ -323,9 +323,10 @@ export class World {
         }
         const now = Date.now();
         for (const [pid, q] of this.players) if (q.seen_at < now - 12000) this.players.delete(pid);
-        this.players.set(id, { id, name, x: values[0], y: values[1], z: values[2], yaw: values[3], pitch: values[4], dim, cart, seen_at: now });
+        const ar = Array.isArray(body.ar) ? body.ar.slice(0, 4).map((v) => (Number.isInteger(v) && v > 0 && v < 1000 ? v : 0)) : [0, 0, 0, 0];
+        this.players.set(id, { id, name, x: values[0], y: values[1], z: values[2], yaw: values[3], pitch: values[4], dim, cart, ar, seen_at: now });
         const players = [...this.players.values()].sort((a, b) => b.seen_at - a.seen_at).slice(0, 8)
-          .map((q) => ({ id: q.id, name: q.name, x: q.x, y: q.y, z: q.z, yaw: q.yaw, pitch: q.pitch, dim: q.dim, cart: q.cart | 0 }));
+          .map((q) => ({ id: q.id, name: q.name, x: q.x, y: q.y, z: q.z, yaw: q.yaw, pitch: q.pitch, dim: q.dim, cart: q.cart | 0, ar: q.ar || [0, 0, 0, 0] }));
         return json({ ok: true, players });
       }
 

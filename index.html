@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.59.0</title>
+<title>MinecraftZ v5.59.1</title>
 <script>
 // Admin page from this same file: add #admin (or ?admin) to the end of the address, e.g. MinecraftZ-v5.53.1.html#admin
 (function () {
@@ -5243,7 +5243,7 @@ function cloudPresence(pid, v) {
   if (!e) { e = { id: 'c' + pid, name: 'Player', x: 0, y: 0, z: 0, yaw: 0, pitch: 0, t: 0, seen: 0 }; cloudPlayers.set(pid, e); }
   if (e.t !== v.t) { e.t = v.t; e.seen = performance.now(); }
   e.name = String(v.n || 'Player').slice(0, 16);
-  e.x = num(v.x); e.y = num(v.y); e.z = num(v.z); e.yaw = num(v.yaw); e.pitch = num(v.pitch); e.dim = v.d === 1 ? 1 : 0; e.cart = v.c === 2 ? 2 : v.c === 1 ? 1 : 0; e.cloud = true;
+  e.x = num(v.x); e.y = num(v.y); e.z = num(v.z); e.yaw = num(v.yaw); e.pitch = num(v.pitch); e.dim = v.d === 1 ? 1 : 0; e.cart = v.c === 2 ? 2 : v.c === 1 ? 1 : 0; e.armor = armorClean(v.ar); e.cloud = true;
 }
 function cloudVisiblePlayers() {
   if (MP.players.size) return MP.players.values();
@@ -5260,11 +5260,11 @@ function cloudSendPresence(dt) {
   const w = currentWorld;
   cloudReq(CLOUD_API, '/api/worlds/' + w.cid + '/players', 'POST', {
     id: settings.pid, name: myName(), x: player.x, y: player.y, z: player.z,
-    yaw: player.yaw, pitch: player.pitch, dim: netherMode ? 1 : 0, cart: (ridingCart ? (ridingCart.type === 'furnace' ? 2 : 1) : 0)
+    yaw: player.yaw, pitch: player.pitch, dim: netherMode ? 1 : 0, ar: armorList(), cart: (ridingCart ? (ridingCart.type === 'furnace' ? 2 : 1) : 0)
   }, w.ownerToken || w.cloudToken).then(d => {
     const stamp = Date.now();
     for (const p of (d.players || [])) if (p.id !== settings.pid) {
-      cloudPresence(p.id, { n: p.name, x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, d: p.dim, c: p.cart, t: stamp });
+      cloudPresence(p.id, { n: p.name, x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, d: p.dim, c: p.cart, ar: p.ar, t: stamp });
     }
   }).catch(() => {});
 }
@@ -5695,7 +5695,7 @@ function mpHostMsg(conn, m) {
     mpToast(name + ' joined');
   } else if (m.t === 'pos') {
     const p = MP.players.get(conn.peer);
-    if (p) { p.x = num(m.x); p.y = num(m.y); p.z = num(m.z); p.yaw = num(m.yaw); p.pitch = num(m.pitch); p.dim = m.d === 1 ? 1 : 0; p.held = num(m.h) | 0; p.cart = m.c === 2 ? 2 : m.c === 1 ? 1 : 0; p.sleep = m.s === 1; }
+    if (p) { p.x = num(m.x); p.y = num(m.y); p.z = num(m.z); p.yaw = num(m.yaw); p.pitch = num(m.pitch); p.dim = m.d === 1 ? 1 : 0; p.held = num(m.h) | 0; p.cart = m.c === 2 ? 2 : m.c === 1 ? 1 : 0; p.sleep = m.s === 1; p.armor = armorClean(m.a); }
   } else if (m.t === 'carts') {
     if (MP.conns.has(conn.peer)) mpCartsFromClient(conn.peer, m);
   } else if (m.t === 'cartdel') {
@@ -5943,8 +5943,8 @@ $('hsBtn').addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPro
 
 function mpHostTick() {
   if (MP.role !== 'host' || !MP.conns.size) return;
-  const list = [{ id: MP.myId, name: myName(), x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch, dim: netherMode ? 1 : 0, h: heldId() || 0, c: (ridingCart ? (ridingCart.type === 'furnace' ? 2 : 1) : 0), s: sleeping ? 1 : 0 }];
-  for (const p of MP.players.values()) list.push({ id: p.id, name: p.name, x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, dim: p.dim === 1 ? 1 : 0, h: p.held | 0, c: p.cart | 0, s: p.sleep ? 1 : 0 });
+  const list = [{ id: MP.myId, name: myName(), x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch, dim: netherMode ? 1 : 0, h: heldId() || 0, c: (ridingCart ? (ridingCart.type === 'furnace' ? 2 : 1) : 0), s: sleeping ? 1 : 0 , a: armorList() }];
+  for (const p of MP.players.values()) list.push({ id: p.id, name: p.name, x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, dim: p.dim === 1 ? 1 : 0, h: p.held | 0, c: p.cart | 0, a: p.armor || [0, 0, 0, 0], s: p.sleep ? 1 : 0 });
   const msg = { t: 'players', list, wt: worldTime, day: dayCount, dl: settings.dayLen };
   for (const c of MP.conns.values()) { try { c.send(msg); } catch (e) {} }
   mpCartsHostTick();
@@ -5953,7 +5953,7 @@ function mpHostTick() {
 // ----- client side -----
 function mpClientTick() {
   if (MP.role !== 'client' || !MP.hostConn || !MP.hostConn.open) return;
-  MP.hostConn.send({ t: 'pos', x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch, d: netherMode ? 1 : 0, h: heldId() || 0, c: (ridingCart ? (ridingCart.type === 'furnace' ? 2 : 1) : 0), s: sleeping ? 1 : 0 });
+  MP.hostConn.send({ t: 'pos', x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch, d: netherMode ? 1 : 0, h: heldId() || 0, c: (ridingCart ? (ridingCart.type === 'furnace' ? 2 : 1) : 0), s: sleeping ? 1 : 0, a: armorList() });
   mpCartsClientTick();
 }
 
@@ -6015,7 +6015,7 @@ function mpClientMsg(m) {
       let p = MP.players.get(q.id);
       if (!p) { p = { id: q.id }; MP.players.set(q.id, p); if (MP.role === 'client') mpToast(String(q.name || 'Player').slice(0, 16) + ' is here'); }
       p.name = String(q.name || 'Player').slice(0, 16);
-      p.x = num(q.x); p.y = num(q.y); p.z = num(q.z); p.yaw = num(q.yaw); p.pitch = num(q.pitch); p.dim = q.dim === 1 ? 1 : 0; p.held = num(q.h) | 0; p.cart = q.c === 2 ? 2 : q.c === 1 ? 1 : 0; p.sleep = q.s === 1;
+      p.x = num(q.x); p.y = num(q.y); p.z = num(q.z); p.yaw = num(q.yaw); p.pitch = num(q.pitch); p.dim = q.dim === 1 ? 1 : 0; p.held = num(q.h) | 0; p.cart = q.c === 2 ? 2 : q.c === 1 ? 1 : 0; p.sleep = q.s === 1; p.armor = armorClean(q.a);
     }
     for (const [id, p] of [...MP.players]) if (!seen.has(id)) { MP.players.delete(id); mpToast(p.name + ' left'); }
     if (Number.isFinite(m.dl) && m.dl > 0 && !isCloud()) netDayLen = m.dl;
@@ -6268,6 +6268,12 @@ function armorTileOf(id) {
   const i = ARMOR_NAMES.indexOf(String((itemInfo(id) || {}).name || '').split(' ')[0]);
   return i < 0 ? -1 : ARMOR_TILE0 + i;
 }
+const armorList = () => [armor.head | 0, armor.chest | 0, armor.legs | 0, armor.feet | 0];
+function armorClean(a) {   // worn armor from the network: four known item ids (or 0)
+  const out = [0, 0, 0, 0];
+  if (Array.isArray(a)) for (let i = 0; i < 4; i++) { const id = a[i] | 0; const it = id > 0 && id < 1000 ? ITEM_DEFS[id] : null; if (it && it.armor === ARMOR_KEYS[i]) out[i] = id; }
+  return out;
+}
 function armorModel(head, chest, legs, feet) {
   const key = head + '|' + chest + '|' + legs + '|' + feet;
   let m = armorModelCache.get(key);
@@ -6294,9 +6300,10 @@ function armorModel(head, chest, legs, feet) {
   armorModelCache.set(key, m);
   return m;
 }
-function drawArmorOverlay(ox, oy, oz, yaw, anim) {
-  if (!armor.head && !armor.chest && !armor.legs && !armor.feet) return;
-  const m = armorModel(armor.head, armor.chest, armor.legs, armor.feet);
+function drawArmorOverlay(ox, oy, oz, yaw, anim, a) {   // a = [head, chest, legs, feet]; yours when left out
+  a = a || armorList();
+  if (!a[0] && !a[1] && !a[2] && !a[3]) return;
+  const m = armorModel(a[0], a[1], a[2], a[3]);
   if (!m.count) return;
   gl.bindVertexArray(m.vao);
   gl.uniform3f(uOffsetLoc, ox, oy, oz); gl.uniform1f(uYawLoc, yaw);
@@ -6445,11 +6452,12 @@ function mpDrawPlayers(dt) {
     if (p.sleep) {
       const hb = getBlock(Math.floor(p.x), Math.floor(p.y - 0.3), Math.floor(p.z));
       const L = bedLiePose(Math.floor(p.x), Math.floor(p.y - 0.3), Math.floor(p.z), isBedHead(hb) ? BED_LUT[hb] & 3 : 0);
-      p.anim.lie = true; drawPlayerModel(L.x, L.y, L.z, L.yaw, p.anim); p.anim.lie = false;
+      p.anim.lie = true; drawPlayerModel(L.x, L.y, L.z, L.yaw, p.anim); drawArmorOverlay(L.x, L.y, L.z, L.yaw, p.anim, p.armor); p.anim.lie = false;
       gl.uniform1f(uFlashLoc, 0);
       continue;
     }
     drawPlayerModel(p.sx + ox, p.cart ? p.sy - 0.1 : p.sy, p.sz + oz, p.syaw + Math.PI, p.anim);
+    if (p.armor) drawArmorOverlay(p.sx + ox, p.cart ? p.sy - 0.1 : p.sy, p.sz + oz, p.syaw + Math.PI, p.anim, p.armor);
     drawHeldWorld(p.sx + ox, p.sy, p.sz + oz, p.syaw + Math.PI, p.held | 0, p.anim);
     gl.uniform1f(uFlashLoc, 0);
   }
