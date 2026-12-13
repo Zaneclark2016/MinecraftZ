@@ -6,6 +6,9 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.57.0
+- Waves now mixes in the game's other mobs: bombers are creepers, archers are skeletons with bows, and spiders (from wave 2) climb and chase you, alongside the zombies, runners, brutes and bosses.
+
 ### v5.56.2
 - Background music now only plays in Creative and Survival worlds (not Waves, Arena or Hide & Seek).
 

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.56.2</title>
+<title>MinecraftZ v5.57.0</title>
 <script>
 // Admin page from this same file: add #admin (or ?admin) to the end of the address, e.g. MinecraftZ-v5.53.1.html#admin
 (function () {
@@ -8581,6 +8581,7 @@ const BRAWL_MOBS = {
   brute:  { hp: 45, speed: 1.7, dmg: 8, sc: 1.35, pts: 20 },
   bomber: { hp: 10, speed: 3.3, dmg: 9, sc: 0.95, pts: 9 },
   archer: { hp: 9, speed: 2.2, dmg: 5, sc: 1, pts: 12 },
+  spider: { hp: 12, speed: 3.3, dmg: 3, sc: 1, pts: 8 },
   boss:   { hp: 320, speed: 1.6, dmg: 14, sc: 2.0, pts: 150 }
 };
 function brawlShoot(m) {
@@ -8635,6 +8636,7 @@ function brawlStartWave() {
   const add = (type, n) => { for (let i = 0; i < n; i++) list.push(type); };
   add('zombie', 3 + 2 * w);
   if (w >= 3) add('runner', Math.min(12, w - 1));
+  if (w >= 2) add('spider', Math.min(10, w - 1));
   if (w >= 4) add('bomber', Math.min(8, Math.floor((w - 2) / 2)));
   if (w >= 5) add('brute', Math.min(8, Math.floor((w - 3) / 2)) + (w % 5 === 0 ? 2 : 0));
   if (w >= 6) add('archer', Math.min(6, Math.floor((w - 4) / 2)));
@@ -8656,6 +8658,10 @@ function brawlSpawn(type) {
   m.type = type; m.sc = def.sc; m.speed = def.speed * Math.min(1.5, 1 + 0.015 * (w - 1));
   m.hp = Math.round(def.hp * (1 + 0.1 * (w - 1)));
   m.dmg = Math.round(def.dmg * (1 + 0.04 * (w - 1)));  m.pts = def.pts;
+  // the other mobs of the game: bombers are creepers, archers are skeletons (with their bows), and spiders climb
+  if (type === 'bomber') { m.skin = 'creeper'; m.burns = false; m.hw = 0.3; m.hh = 1.65; }
+  else if (type === 'archer') m.skin = 'skeleton';
+  else if (type === 'spider') { m.burns = false; m.hw = 0.5; m.hh = 0.75; m.angry = 1e6; }
   mobs.push(m);
 }
 function brawlKill(m) {
