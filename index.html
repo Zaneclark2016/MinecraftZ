@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.58.1</title>
+<title>MinecraftZ v5.58.2</title>
 <script>
 // Admin page from this same file: add #admin (or ?admin) to the end of the address, e.g. MinecraftZ-v5.53.1.html#admin
 (function () {
@@ -471,7 +471,10 @@ const gl = canvas.getContext('webgl2', { antialias: false });
 if (!gl) alert('WebGL2 is required to run MinecraftZ.');
 
 // Texture Atlas (16x16 pixel tiles, painted procedurally)
-const T = 16, COLS = 8, ROWS = 26;   // rows 20-23 (tiles 160-191) are kept for mod textures; rows 24-25 hold the 10 block-breaking crack stages
+const ARMOR_NAMES = ['Wooden', 'Leather', 'Copper', 'Iron', 'Gold', 'Diamond', 'Obsidian', 'Netherite'];
+const ARMOR_COLORS = [[150, 105, 60], [140, 85, 45], [196, 112, 70], [200, 200, 206], [235, 200, 60], [80, 220, 215], [48, 30, 74], [74, 66, 72]];
+const ARMOR_TILE0 = 208;
+const T = 16, COLS = 8, ROWS = 27;   // rows 20-23 (tiles 160-191) are kept for mod textures; rows 24-25 hold the 10 block-breaking crack stages
 const CRACK0 = 192, CRACK_N = 10;
 const TILE = {
   GRASS_TOP: 0, GRASS_SIDE: 1, DIRT: 2, GLASS: 3, LOG_SIDE: 4, LOG_TOP: 5, PLANKS: 6, STONE: 7,
@@ -738,6 +741,11 @@ atlasCanvas.height = ROWS * T;
       if (ax < 1 && y > 1 && y < 5) return [180 + n, 150 + n, 70];   // clasp
       return [128 + n + rib + edge, 120 + n + rib + edge, 150 + n * 1.2 + rib + edge];
     });
+    // v5.58.2: plain armor plates for the third-person body (tiles 208-215, the new row 26)
+    ARMOR_COLORS.forEach((c, i) => paint(ARMOR_TILE0 + i, (x, y) => {
+      const n = br() * 9, edge = (x === 0 || y === 0 || x === 15 || y === 15) ? -34 : ((x + y) % 7 === 0 ? 10 : 0);
+      return [c[0] + n + edge, c[1] + n + edge, c[2] + n + edge];
+    }));
     paint(TILE.FLINT, (x, y) => {
       const cx = x - 7.5, cy = y - 8;
       const inside = Math.abs(cx) * 1.15 + Math.abs(cy) * 0.8 < 6.2 && y > 1 && y < 15 && !(y < 6 && x > 10);
@@ -6233,6 +6241,47 @@ function drawPlayerModel(ox, oy, oz, yaw, anim) {
   gl.uniform1f(uSwingLoc, 0);
 }
 const selfAnim = { ph: 0, amp: 0, x: 0, z: 0, init: false };
+// ---------- Armor and elytra shown on your body (third person) ----------
+const armorModelCache = new Map();
+function armorTileOf(id) {
+  if (!id) return -1;
+  const i = ARMOR_NAMES.indexOf(String((itemInfo(id) || {}).name || '').split(' ')[0]);
+  return i < 0 ? -1 : ARMOR_TILE0 + i;
+}
+function armorModel(head, chest) {
+  const key = head + '|' + chest;
+  let m = armorModelCache.get(key);
+  if (m) return m;
+  const v = [], ht = armorTileOf(head), ct = armorTileOf(chest);
+  if (ht >= 0) pushBox(v, -0.29, 1.31, -0.29, 0.29, 1.89, 0.29, ht, ht, ht, 0);
+  if (ct >= 0) {
+    pushBox(v, -0.29, 0.62, -0.16, 0.29, 1.38, 0.16, ct, ct, ct, 0);
+    pushBox(v, 0.25, 1.05, -0.16, 0.56, 1.4, 0.16, ct, ct, ct, 0);
+    pushBox(v, -0.56, 1.05, -0.16, -0.25, 1.4, 0.16, ct, ct, ct, 0);
+  }
+  if (chest === 257) {   // elytra: two wings hanging on the back
+    const P = [[-0.55, 1.35, -0.17], [0.55, 1.35, -0.17], [0.55, 0.4, -0.17], [-0.55, 0.4, -0.17]];
+    pushQuad2(v, P, TILE.ELYTRA, 0);
+  }
+  const vao = gl.createVertexArray(), vbo = gl.createBuffer();
+  gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW); setupAttribs();
+  m = { vao, count: v.length / 7 };
+  armorModelCache.set(key, m);
+  return m;
+}
+function drawArmorOverlay(ox, oy, oz, yaw, anim) {
+  if (!armor.head && !armor.chest) return;
+  const m = armorModel(armor.head, armor.chest);
+  if (!m.count) return;
+  gl.bindVertexArray(m.vao);
+  gl.uniform3f(uOffsetLoc, ox, oy, oz); gl.uniform1f(uYawLoc, yaw);
+  if (anim && anim.lie) { gl.uniform1f(uPivotYLoc, 0); gl.uniform1f(uSwingLoc, -Math.PI / 2); }
+  else gl.uniform1f(uSwingLoc, 0);
+  gl.drawArrays(gl.TRIANGLES, 0, m.count);
+  gl.uniform1f(uSwingLoc, 0);
+  gl.bindVertexArray(pVao);
+}
 
 // ---------- What you are holding: shown in your hand (first person) and in other views of a player ----------
 const hVao = gl.createVertexArray(), hVbo = gl.createBuffer();
@@ -9773,16 +9822,17 @@ function loop(now) {
   if (camMode !== 'first' && deadTimer <= 0 && sleeping) {
     gl.bindVertexArray(pVao);
     const L = bedLiePose(sleeping.x, sleeping.y, sleeping.z, sleeping.f);
-    selfAnim.lie = true; drawPlayerModel(L.x, L.y, L.z, L.yaw, selfAnim); selfAnim.lie = false;
+    selfAnim.lie = true; drawPlayerModel(L.x, L.y, L.z, L.yaw, selfAnim); drawArmorOverlay(L.x, L.y, L.z, L.yaw, selfAnim); selfAnim.lie = false;
     gl.uniform1f(uYawLoc, 0);
   } else if (camMode !== 'first' && deadTimer <= 0 && player.gliding) {
     gl.bindVertexArray(pVao);
-    selfAnim.lie = true; drawPlayerModel(player.x - Math.sin(player.yaw) * 0.0, player.y + 0.4, player.z, player.yaw + Math.PI, selfAnim); selfAnim.lie = false;
+    selfAnim.lie = true; drawPlayerModel(player.x, player.y + 0.4, player.z, player.yaw + Math.PI, selfAnim); drawArmorOverlay(player.x, player.y + 0.4, player.z, player.yaw + Math.PI, selfAnim); selfAnim.lie = false;
     gl.uniform1f(uYawLoc, 0);
   } else if (camMode !== 'first' && deadTimer <= 0) {
     gl.bindVertexArray(pVao);
     const by = ridingCart ? ridingCart.y + 0.05 : player.y;
     drawPlayerModel(player.x, by, player.z, player.yaw + Math.PI, selfAnim);
+    drawArmorOverlay(player.x, by, player.z, player.yaw + Math.PI, selfAnim);
     drawHeldWorld(player.x, by, player.z, player.yaw + Math.PI, heldId() || 0, selfAnim);
     gl.uniform1f(uYawLoc, 0);
   }

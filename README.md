@@ -6,6 +6,9 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.58.2
+- In third person (and front view) you can now see the armor you are wearing: helmets and chestplates in each material, and the elytra on your back.
+
 ### v5.58.1
 - Fixed: Realms (and the admin page) showed nobody playing when two tabs or accounts shared one browser. Each tab now counts as its own player, and tabs in the background keep checking in.
 
