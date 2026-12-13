@@ -6,6 +6,10 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.55.0
+- Keep inventory option for Survival worlds: tick it when creating a world, or change it any time in World Settings (owner only). With it on, you keep your items when you die instead of dropping them. Hard mode and Death 4 of 4 still erase the world, as before.
+- Server: the world settings endpoint accepts the new option (worker redeploys from main).
+
 ### v5.54.0
 - Background music: a gentle piano and strings track plays on loop while you are in a world. New Music volume slider in Settings. More songs can be added later; they will play in order.
 

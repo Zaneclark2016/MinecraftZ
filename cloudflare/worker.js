@@ -356,6 +356,7 @@ export class World {
         if (["peaceful", "normal", "hard"].includes(st.difficulty)) next.settings.difficulty = st.difficulty;
         if (typeof st.mobs === "boolean") next.settings.mobs = st.mobs;
         if (typeof st.pvp === "boolean") next.settings.pvp = st.pvp;
+        if (typeof st.keepInv === "boolean") next.settings.keepInv = st.keepInv;
         this.sql.exec("UPDATE world SET meta = ? WHERE id = ?", JSON.stringify(next), world.id);
         this.worldRow = null;
         this.ver++; this.snap = null;

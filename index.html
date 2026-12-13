@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.54.0</title>
+<title>MinecraftZ v5.55.0</title>
 <script>
 // Admin page from this same file: add #admin (or ?admin) to the end of the address, e.g. MinecraftZ-v5.53.1.html#admin
 (function () {
@@ -290,6 +290,7 @@ if ("serviceWorker" in navigator) {
     <div class="hint" id="cVisHint">Private and Public worlds are saved on MinecraftZ cloud, so friends can join any time. Public worlds appear in the Join list and anyone can build in them. Solo is saved only on this device.</div>
     <div class="row"><span>Mobs (Survival)</span><input type="checkbox" id="cMobs" checked></div>
     <div class="row"><span>PvP (players can hurt each other)</span><input type="checkbox" id="cPvp"></div>
+    <div class="row"><span>Keep inventory (Survival)</span><input type="checkbox" id="cKeep"></div>
     
     <div class="hint" style="margin-top:10px"><b>Mods</b>: add new blocks and items to this world. Everyone who joins gets them too.</div>
     <div id="cModList"></div>
@@ -359,6 +360,7 @@ if ("serviceWorker" in navigator) {
     <div class="row"><span>Difficulty</span><select id="wsDiff"><option value="peaceful">Peaceful</option><option value="normal">Normal</option><option value="hard">Hard</option></select></div>
     <div class="row"><span>Mobs</span><input type="checkbox" id="wsMobs"></div>
     <div class="row" id="wsPvpRow"><span>PvP (players can hurt each other)</span><input type="checkbox" id="wsPvp"></div>
+    <div class="row" id="wsKeepRow"><span>Keep inventory (Survival)</span><input type="checkbox" id="wsKeep"></div>
     <div class="hint" id="wsMsg"></div>
     <div style="text-align:center;margin-top:12px"><button class="btn primary" id="wsSave">Save</button><button class="btn" id="wsBack">Cancel</button></div>
   </div>
@@ -4199,6 +4201,8 @@ function wsetFill() {
   $('wsMobs').checked = mob;
   $('wsPvp').checked = pv;
   $('wsPvpRow').style.display = mode === 'survival' ? 'flex' : 'none';
+  $('wsKeep').checked = live ? !!settings.keepInv : w.keepInv === true;
+  $('wsKeepRow').style.display = mode === 'survival' ? 'flex' : 'none';
   $('wsMsg').textContent = '';
 }
 async function wsetSave() {
@@ -4210,22 +4214,23 @@ async function wsetSave() {
   const name = $('wsName').value.replace(/[\u0000-\u001f]/g, '').trim().slice(0, 32) || w.name;
   const diff = ['peaceful', 'normal', 'hard'].includes($('wsDiff').value) ? $('wsDiff').value : 'normal';
   const mobsOn = $('wsMobs').checked, pvp = isSurv ? $('wsPvp').checked : curPvp;
+  const keepInv = isSurv ? $('wsKeep').checked : (live ? !!settings.keepInv : w.keepInv === true);
   const vis = $('wsVis').value;
   if (w.cloud) {
     $('wsSave').disabled = true; $('wsMsg').textContent = 'Saving to the cloud...';
     try {
-      await cloudReq(CLOUD_API, '/api/worlds/' + w.cid + '/meta', 'POST', { name, visibility: vis, settings: { difficulty: diff, mobs: mobsOn, pvp } }, w.ownerToken);
+      await cloudReq(CLOUD_API, '/api/worlds/' + w.cid + '/meta', 'POST', { name, visibility: vis, settings: { difficulty: diff, mobs: mobsOn, pvp, keepInv } }, w.ownerToken);
     } catch (e) { $('wsMsg').textContent = 'Could not save: ' + e.message; $('wsSave').disabled = false; return; }
     $('wsSave').disabled = false;
     w.vis = vis;
   }
-  w.name = name; w.difficulty = diff; w.mobs = mobsOn; w.pvp = pvp;
+  w.name = name; w.difficulty = diff; w.mobs = mobsOn; w.pvp = pvp; w.keepInv = keepInv;
   if (live) {
-    settings.difficulty = diff; settings.mobs = mobsOn; settings.pvp = pvp;
+    settings.difficulty = diff; settings.mobs = mobsOn; settings.pvp = pvp; settings.keepInv = keepInv;
     if (!mobsOn) mobs.length = 0;
     applySettings();
     try { saveWorld(); } catch (er) {}
-    for (const c of MP.conns.values()) { try { c.send({ t: 'wrules', d: diff, m: mobsOn, p: pvp, n: name }); } catch (er) {} }
+    for (const c of MP.conns.values()) { try { c.send({ t: 'wrules', d: diff, m: mobsOn, p: pvp, k: keepInv, n: name }); } catch (er) {} }
     updatePauseInfo();
   }
   saveWorldList();
@@ -4953,6 +4958,7 @@ function startWorld(entry, pre) {
   settings.difficulty = entry.difficulty || 'normal';
   settings.mobs = entry.mobs !== false;
   settings.pvp = entry.pvp === true;
+  settings.keepInv = entry.keepInv === true;
   cavesOn = entry.caves === true;
   brawlWorld = entry.brawl === true;
   hsVar = 0; hsRandom = entry.mode === 'hideandseek' && (entry.hsMap | 0) === 4;
@@ -5032,7 +5038,7 @@ async function createAndPlay() {
   const name = ($('cName').value.trim() || 'New World').slice(0, 32);
   const ps = parseSeed($('cSeed').value);
   const isB = $('cMode').value === 'brawl';
-  const entry = { id: newId(), name, seed: ps.seed, seedText: ps.text, mode: isB ? 'survival' : $('cMode').value, difficulty: isB ? 'normal' : $('cDiff').value, mobs: isB ? true : $('cMobs').checked, pvp: isB ? false : $('cPvp').checked, caves: isB ? false : $('cCaves').checked, dayLen: DAY_MIN, rid: newRid(), created: Date.now(), played: Date.now() };
+  const entry = { id: newId(), name, seed: ps.seed, seedText: ps.text, mode: isB ? 'survival' : $('cMode').value, difficulty: isB ? 'normal' : $('cDiff').value, mobs: isB ? true : $('cMobs').checked, pvp: isB ? false : $('cPvp').checked, keepInv: isB ? false : $('cKeep').checked, caves: isB ? false : $('cCaves').checked, dayLen: DAY_MIN, rid: newRid(), created: Date.now(), played: Date.now() };
   if (isB) { entry.brawl = true; entry.best = 0; }
   else { const chosen = createMods.filter((q) => q.on).map((q) => q.mod); if (chosen.length) { const tb = modsBuildTable(chosen, null); entry.mods = chosen.filter((q) => !tb.bad.has(q.id)); entry.modIds = tb.ids; } }
   entry.hsMap = entry.mode === 'hideandseek' ? (+$('cHsMap').value | 0) : 0;
@@ -5175,7 +5181,7 @@ function cloudCode(w){if(!w||!w.inviteToken)return '';const j=JSON.stringify({u:
 function parseCloudCode(s){try{s=String(s||'').trim();const i=s.indexOf('MCZ2.');if(i<0)return null;s=s.slice(i+5).replace(/[^A-Za-z0-9_\-]/g,'').replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';const o=JSON.parse(atob(s));if(o.u!==CLOUD_API||!/^[a-f0-9]{24}$/.test(String(o.c))||typeof o.t!=='string'||o.t.length<32)return null;return{u:o.u,c:o.c,t:o.t};}catch(e){return null;}}
 function cloudLink(w){const c=cloudCode(w);return c?location.href.split('#')[0]+'#join='+c:'';}
 async function cloudReq(base,path,method='GET',body,token,keepalive){const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),15000),headers={'content-type':'application/json'};if(token)headers.authorization='Bearer '+token;try{const res=await fetch(base+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),signal:ctl.signal,keepalive:!!keepalive});let data=null;try{data=await res.json();}catch(e){}if(!res.ok){const er=new Error(data&&data.error||'HTTP '+res.status);er.status=res.status;throw er;}return data;}finally{clearTimeout(to);}}
-const cloudMeta=w=>({name:w.name,visibility:'private',settings:{seed:w.seed,seedText:w.seedText,mode:w.mode,difficulty:w.difficulty||'normal',mobs:w.mobs!==false,pvp:w.pvp===true,caves:w.caves===true,hsMap:w.hsMap|0,dayLen:w.dayLen||6,epoch:w.epoch||Date.now(),mods:Array.isArray(w.mods)?w.mods:[],modIds:w.modIds||{}}});
+const cloudMeta=w=>({name:w.name,visibility:'private',settings:{seed:w.seed,seedText:w.seedText,mode:w.mode,difficulty:w.difficulty||'normal',mobs:w.mobs!==false,pvp:w.pvp===true,keepInv:w.keepInv===true,caves:w.caves===true,hsMap:w.hsMap|0,dayLen:w.dayLen||6,epoch:w.epoch||Date.now(),mods:Array.isArray(w.mods)?w.mods:[],modIds:w.modIds||{}}});
 function cloudQueueBlock(wx,wy,wz,id){const cx=Math.floor(wx/CHUNK_SIZE),cz=Math.floor(wz/CHUNK_SIZE),lx=((wx%CHUNK_SIZE)+CHUNK_SIZE)%CHUNK_SIZE,lz=((wz%CHUNK_SIZE)+CHUNK_SIZE)%CHUNK_SIZE,ck=(netherMode?'n:':'o:')+cx+'_'+cz;cloudPending.set('edits/'+ck+'/'+((wy*CHUNK_SIZE+lz)*CHUNK_SIZE+lx),id);cloudDirty=true;}
 function cloudQueueSign(key,sign){if(isCloud()&&currentWorld.cloudRole==='visitor'){mpToast('You have visitor permission in this world.');return;}const p=key.split(',');cloudPending.set('signs/'+p[0]+'_'+p[1]+'_'+p[2],sign?{t:sign.text,f:sign.face}:null);cloudDirty=true;}
 const pendKey=w=>'minecraftz_cpend_'+w.cid;
@@ -5217,7 +5223,7 @@ function cloudSendPresence(dt) {
 }
 function cloudSetSign(k,v){if(String(k)==='~z'){if(v&&typeof v==='object'&&Number.isFinite(v.o)&&v.o>=0&&currentWorld)currentWorld.skipMs=Math.max(currentWorld.skipMs||0,v.o);return;}if(String(k).startsWith('~s_')){const sp=String(k).slice(3);if(v&&typeof v==='object'&&Number.isFinite(v.d))cloudSleep.set(sp,v.d);else cloudSleep.delete(sp);return;}if(String(k).startsWith('~t_')){const q=/^(-?\d+)_(\d+)_(-?\d+)$/.exec(String(k).slice(3));if(q&&v&&typeof v==='object')tttApplyRemote(q[1]+','+q[2]+','+q[3],v);return;}if(String(k).startsWith('~k_')){const q=/^(-?\d+)_(\d+)_(-?\d+)$/.exec(String(k).slice(3));if(q){const key=q[1]+','+q[2]+','+q[3];if(v&&typeof v==='object')chests.set(key,chestParse(v.k));else chests.delete(key);if(guiChest===key&&screen==='inv')renderInv();}return;}if(String(k).startsWith('~p_')){cloudPresence(String(k).slice(3),v);return;}if(String(k).startsWith('~c_')){cloudChat(String(k).slice(3),v);return;}const m=/^(-?\d+)_(\d+)_(-?\d+)$/.exec(k);if(!m)return;const key=m[1]+','+m[2]+','+m[3];if(v===null||typeof v!=='object')signs.delete(key);else signs.set(key,{text:cleanSign(v.t),face:v.f===1?1:0});markChunkDirty(Math.floor(+m[1]/CHUNK_SIZE),Math.floor(+m[3]/CHUNK_SIZE));}
 function cloudApply(path,data){const p=String(path).split('/').filter(Boolean);if(!p.length){if(data&&typeof data==='object'){if(data.edits)cloudApply('/edits',data.edits);if(data.signs)cloudApply('/signs',data.signs);}}else if(p[0]==='edits'){if(p.length===1&&Array.isArray(data))for(const e of data)cloudSetCell(e.chunk,e.blockIndex,e.value);else if(p.length===1&&data&&typeof data==='object')for(const k in data)cloudApply('/edits/'+k,data[k]);else if(p.length===2&&data&&typeof data==='object')for(const i in data)cloudSetCell(p[1],i,data[i]);else if(p.length===3&&data!==null)cloudSetCell(p[1],p[2],data);}else if(p[0]==='signs'){if(p.length===1&&Array.isArray(data))for(const e of data){let v=null;try{v=JSON.parse(e.value);}catch(x){}cloudSetSign(e.coords,v);}else if(p.length===1&&data&&typeof data==='object')for(const k in data)cloudSetSign(k,data[k]);else if(p.length===2){let v=data;if(typeof v==='string'){try{v=JSON.parse(v);}catch(e){v=null;}}cloudSetSign(p[1],v);}}}
-function cloudApplySnapshot(d){if(!d)return;if(d.meta&&currentWorld&&currentWorld.cloud&&currentWorld.cloudRole!=='owner'){const c=d.meta.settings||{},w=currentWorld;const df=['peaceful','normal','hard'].includes(c.difficulty)?c.difficulty:'normal',mb=c.mobs!==false,pv=c.pvp===true;if(df!==settings.difficulty||mb!==settings.mobs||(settings.mode==='survival'&&pv!==!!settings.pvp)){settings.difficulty=df;settings.mobs=mb;if(settings.mode==='survival')settings.pvp=pv;w.difficulty=df;w.mobs=mb;w.pvp=settings.pvp;if(!mb)mobs.length=0;applySettings();}if(d.meta.name&&d.meta.name!==w.name){w.name=String(d.meta.name).slice(0,32);if(inGame)$('pauseTitle').textContent=w.name;}}if(Array.isArray(d.edits))cloudApply('/edits',d.edits);if(Array.isArray(d.signs))cloudApply('/signs',d.signs);}
+function cloudApplySnapshot(d){if(!d)return;if(d.meta&&currentWorld&&currentWorld.cloud&&currentWorld.cloudRole!=='owner'){const c=d.meta.settings||{},w=currentWorld;const df=['peaceful','normal','hard'].includes(c.difficulty)?c.difficulty:'normal',mb=c.mobs!==false,pv=c.pvp===true;if(df!==settings.difficulty||mb!==settings.mobs||(settings.mode==='survival'&&pv!==!!settings.pvp)){settings.difficulty=df;settings.mobs=mb;if(settings.mode==='survival')settings.pvp=pv;w.difficulty=df;w.mobs=mb;w.pvp=settings.pvp;if(!mb)mobs.length=0;applySettings();}settings.keepInv=c.keepInv===true;w.keepInv=settings.keepInv;if(d.meta.name&&d.meta.name!==w.name){w.name=String(d.meta.name).slice(0,32);if(inGame)$('pauseTitle').textContent=w.name;}}if(Array.isArray(d.edits))cloudApply('/edits',d.edits);if(Array.isArray(d.signs))cloudApply('/signs',d.signs);}
 async function cloudPoll(){if(!isCloud()||cloudPollBusy)return;const w=currentWorld;cloudPollBusy=true;try{const d=await cloudReq(CLOUD_API,'/api/worlds/'+w.cid+(w.cloudVer?'?v='+w.cloudVer:''),'GET',undefined,w.cloudToken);if(d&&d.ver)w.cloudVer=d.ver;if(currentWorld===w&&!(d&&d.unchanged))cloudApplySnapshot(d);}catch(e){if(currentWorld===w)$('cloudDot').textContent='Cloud: '+e.message;}finally{cloudPollBusy=false;}}
 function cloudStart(){cloudStop();const w=currentWorld;cloudTimer=setInterval(()=>{cloudFlush(false);if(cloudDirty)cloudPersistPend(w);},700);cloudPollLoop(w);}
 function cloudPollLoop(w){ // polls every 2.5s with company, every 10s alone, every 20s while the tab is hidden
@@ -5623,7 +5629,7 @@ function mpHostMsg(conn, m) {
     MP.conns.set(conn.peer, conn);
     MP.players.set(conn.peer, { id: conn.peer, name, x: player.x, y: player.y, z: player.z, yaw: 0, pitch: 0, dim: netherMode ? 1 : 0 });
     conn.send({ t: 'welcome', seed: worldSeed, seedText: currentWorld ? currentWorld.seedText : String(worldSeed),
-               mode: settings.mode, difficulty: settings.difficulty, mobs: settings.mobs, pvp: !!settings.pvp, caves: cavesOn, hs: hsMap, hv: hsVar, wt: worldTime, day: dayCount, dl: settings.dayLen, mods: modState.mods, modIds: modState.ids,
+               mode: settings.mode, difficulty: settings.difficulty, mobs: settings.mobs, pvp: !!settings.pvp, ki: !!settings.keepInv, caves: cavesOn, hs: hsMap, hv: hsVar, wt: worldTime, day: dayCount, dl: settings.dayLen, mods: modState.mods, modIds: modState.ids,
                host: { name: myName(), x: player.x, y: player.y, z: player.z, dim: netherMode ? 1 : 0 }, netherMode: !!netherMode });
     if (!isCloud()) {
       for (const [k, mm] of overworldEdits) {
@@ -5934,7 +5940,7 @@ function mpClientMsg(m) {
   } else if (m.t === 'wrules') {
     if (iAmCloudOwner()) return;
     if (['peaceful', 'normal', 'hard'].includes(m.d)) settings.difficulty = m.d;
-    settings.mobs = m.m !== false; settings.pvp = m.p === true;
+    settings.mobs = m.m !== false; settings.pvp = m.p === true; settings.keepInv = m.k === true;
     if (currentWorld && typeof m.n === 'string') currentWorld.name = m.n.slice(0, 32);
     if (!settings.mobs) mobs.length = 0;
     applySettings(); mpToast('The host changed the world rules');
@@ -5990,6 +5996,7 @@ function mpFinishJoin() {
     settings.difficulty = ['peaceful', 'normal', 'hard'].includes(wl.difficulty) ? wl.difficulty : 'normal';
     settings.mobs = wl.mobs !== false;
     settings.pvp = wl.pvp === true;
+    settings.keepInv = wl.ki === true;
   }
   cavesOn = wl.caves === true;
   if (!isCloud()) modsApply(wl.mods, wl.modIds);
@@ -7941,7 +7948,7 @@ function die() {
       try { localStorage.removeItem(worldKey()); } catch (e) {}
     }
   }
-  if (deathOutcome === 'respawn' && isSurvival() && !brawlWorld) { dropDeathItems(); msg += ' Your items dropped where you died.'; }
+  if (deathOutcome === 'respawn' && isSurvival() && !brawlWorld) { if (settings.keepInv) msg += ' You kept your inventory.'; else { dropDeathItems(); msg += ' Your items dropped where you died.'; } }
   document.getElementById('deathTitle').textContent = deathOutcome === 'reset' ? 'You Died For Real' : 'You Died';
   msg = howLine + msg;
   document.getElementById('deathMsg').textContent = msg;
