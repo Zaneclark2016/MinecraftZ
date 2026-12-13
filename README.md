@@ -6,6 +6,9 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.59.0
+- New armor pieces: **leggings and boots** in all 8 materials (wooden, leather, copper, iron, gold, diamond, obsidian, netherite). Craft them like in Minecraft (7 and 4 of the material), wear them in two new armor slots, and they add protection. You can see them on your body in third person.
+
 ### v5.58.2
 - In third person (and front view) you can now see the armor you are wearing: helmets and chestplates in each material, and the elytra on your back.
 

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.58.2</title>
+<title>MinecraftZ v5.59.0</title>
 <script>
 // Admin page from this same file: add #admin (or ?admin) to the end of the address, e.g. MinecraftZ-v5.53.1.html#admin
 (function () {
@@ -471,10 +471,11 @@ const gl = canvas.getContext('webgl2', { antialias: false });
 if (!gl) alert('WebGL2 is required to run MinecraftZ.');
 
 // Texture Atlas (16x16 pixel tiles, painted procedurally)
+const ARMOR_KEYS = ['head', 'chest', 'legs', 'feet'];
 const ARMOR_NAMES = ['Wooden', 'Leather', 'Copper', 'Iron', 'Gold', 'Diamond', 'Obsidian', 'Netherite'];
 const ARMOR_COLORS = [[150, 105, 60], [140, 85, 45], [196, 112, 70], [200, 200, 206], [235, 200, 60], [80, 220, 215], [48, 30, 74], [74, 66, 72]];
-const ARMOR_TILE0 = 208;
-const T = 16, COLS = 8, ROWS = 27;   // rows 20-23 (tiles 160-191) are kept for mod textures; rows 24-25 hold the 10 block-breaking crack stages
+const ARMOR_TILE0 = 208, ARMOR_LEG_TILE0 = 216, ARMOR_BOOT_TILE0 = 224;
+const T = 16, COLS = 8, ROWS = 29;   // rows 20-23 (tiles 160-191) are kept for mod textures; rows 24-25 hold the 10 block-breaking crack stages
 const CRACK0 = 192, CRACK_N = 10;
 const TILE = {
   GRASS_TOP: 0, GRASS_SIDE: 1, DIRT: 2, GLASS: 3, LOG_SIDE: 4, LOG_TOP: 5, PLANKS: 6, STONE: 7,
@@ -1038,6 +1039,14 @@ atlasCanvas.height = ROWS * T;
     art(TILE[m + '_AXE'], AXE_ROWS, { a: c.mid, e: c.mid.map((v, i) => Math.round(v * 0.62 + c.hi[i] * 0.38)), k: WK });
     if (m !== 'I') art(TILE[m + '_PICK'], PICK_ROWS, { p: c.mid, k: WK });
   }
+  // v5.59.0: leggings and boots icons (tiles 216-231, rows 27-28)
+  const LEG_ROWS = ['................', '...kkkkkkkkkkk..', '...wwwwwwwwwww..', '...wwwwwwwwwww..', '...wwwwwwwwwww..', '...wwwwwwwwwww..', '...wwwww.wwwww..', '...wwwww.wwwww..', '...wwww...wwww..', '...wwww...wwww..', '...wwww...wwww..', '...wwww...wwww..', '...wwww...wwww..', '...kkkk...kkkk..', '................', '................'];
+  const BOOT_ROWS = ['................', '................', '................', '................', '................', '....kkkk..kkkk..', '....wwww..wwww..', '....wwww..wwww..', '....wwww..wwww..', '....wwww..wwww..', '...wwwww..wwwww.', '..wwwwww..wwwwww', '..kkkkkk..kkkkkk', '................', '................', '................'];
+  ARMOR_COLORS.forEach((c, i) => {
+    const dk = c.map((v) => Math.round(v * 0.6));
+    art(ARMOR_LEG_TILE0 + i, LEG_ROWS, { w: c, k: dk });
+    art(ARMOR_BOOT_TILE0 + i, BOOT_ROWS, { w: c, k: dk });
+  });
   // stone tools: grey stone with a lighter edge
   const STONE_MAT = { hi: [176, 176, 182], mid: [128, 128, 134], dk: [88, 88, 94] };
   art(TILE.S_SWORD, SWORD_ROWS, { l: STONE_MAT.mid, k: WK });
@@ -2091,8 +2100,15 @@ const ITEM_DEFS = {
   256: { id: 256, name: 'Flint', icon: TILE.FLINT },
   257: { id: 257, name: 'Elytra', icon: TILE.ELYTRA, armor: 'chest', points: 0 }   // v5.41: an item only (never a block), so it can sit above the 0-255 block ids
 };
+// v5.59.0: leggings (258-265) and boots (266-273), one of each per armor material
+const LEG_POINTS = [1, 1, 2, 3, 2, 3, 4, 4], BOOT_POINTS = [1, 1, 1, 1, 1, 2, 2, 2];
+ARMOR_NAMES.forEach((n, i) => {
+  ITEM_DEFS[258 + i] = { id: 258 + i, name: n + ' Leggings', icon: ARMOR_LEG_TILE0 + i, armor: 'legs', points: LEG_POINTS[i] };
+  ITEM_DEFS[266 + i] = { id: 266 + i, name: n + ' Boots', icon: ARMOR_BOOT_TILE0 + i, armor: 'feet', points: BOOT_POINTS[i] };
+});
 const ALL_ITEM_IDS = [...ITEMS.map(i => i.id), 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 105, 106, 107, 108, 109, 110, 111, 112, 115, 116, 117, 118];
 ALL_ITEM_IDS.push(120, 137, 146, 151, 186, 188, 190, 162, 163, 164, 166, 189, 254, 255, 256, 257);
+for (let i = 258; i <= 273; i++) ALL_ITEM_IDS.push(i);
 function itemInfo(id) { return ITEM_DEFS[id] || BLOCK_MAP[id]; }
 function stackMax(id) { return ITEM_DEFS[id] && ITEM_DEFS[id].tool || ITEM_DEFS[id] && ITEM_DEFS[id].armor ? 1 : 64; }
 
@@ -2211,7 +2227,7 @@ const modeLabel = (mode = settings.mode, brawl = false, arenaFlag = false) => br
 // ---------- Inventory ----------
 const emptySlot = () => ({ id: 0, count: 0 });
 const inv = Array.from({ length: 36 }, emptySlot);   // survival inventory, slots 0-8 are the hotbar
-const armor = { head: 0, chest: 0 };
+const armor = { head: 0, chest: 0, legs: 0, feet: 0 };
 const creativeBar = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(id => ({ id, count: 1 }));
 let selectedSlot = 0;
 let hp = 20, maxHp = 20, deaths = 0;
@@ -2237,7 +2253,7 @@ function removeItem(id, count) {
 }
 function armorPoints() {
   let p = 0;
-  for (const k of ['head', 'chest']) if (armor[k]) p += itemInfo(armor[k]).points;
+  for (const k of ARMOR_KEYS) if (armor[k]) p += itemInfo(armor[k]).points;
   return p;
 }
 
@@ -2253,7 +2269,7 @@ function renderHearts() {
     html += `<span class="h ${v >= 2 ? 'full' : v === 1 ? 'half' : ''}">&#9829;</span>`;
   }
   html += '<span id="armorRow">';
-  for (const k of ['head', 'chest']) if (armor[k]) html += `<img src="${tileIconURL(itemInfo(armor[k]).icon)}" alt="">`;
+  for (const k of ARMOR_KEYS) if (armor[k]) html += `<img src="${tileIconURL(itemInfo(armor[k]).icon)}" alt="">`;
   heartsEl.innerHTML = html + '</span>';
 }
 function renderHotbar() {
@@ -4058,7 +4074,7 @@ function newWorld() {
   pendingReset = false; maxHp = 20; deaths = 0; hp = 20; deadTimer = 0;
   if (isSurvival()) {
     for (let i = 0; i < 36; i++) inv[i] = emptySlot();
-    armor.head = 0; armor.chest = 0;
+    armor.head = 0; armor.chest = 0; armor.legs = 0; armor.feet = 0;
     selectedSlot = 0;
   }
   document.getElementById('death').style.display = 'none';
@@ -4458,13 +4474,17 @@ shaped(82, 1, ['M.M', '.M.'], { M: 26 });
 shaped(85, 1, ['CCC', 'CMC', 'CCC'], { C: 48, M: 9 });
 shaped(86, 2, ['I.I', 'SSS'], { I: 26, S: 20 });
 // gear: material item, then sword / pickaxe / axe / helmet / chestplate
+let gearIdx = 0;
 for (const [m, sw, pk, ax, hm, ch] of [
   [5, 21, 24, 25, 22, 23], [63, 0, 0, 0, 65, 66], [62, 67, 70, 71, 68, 69], [26, 30, 29, 33, 31, 32], [27, 34, 37, 38, 35, 36],
   [28, 39, 42, 43, 40, 41], [53, 72, 75, 76, 73, 74], [64, 77, 80, 81, 78, 79]]) {
   const key = { M: m, S: 20 };
+  const lg = 258 + gearIdx, bt = 266 + gearIdx; gearIdx++;
   if (sw) { shaped(sw, 1, ['M', 'M', 'S'], key); shaped(pk, 1, ['MMM', '.S.', '.S.'], key); shaped(ax, 1, ['MM', 'MS', '.S'], key); }
   shaped(hm, 1, ['MMM', 'M.M'], key);
   shaped(ch, 1, ['M.M', 'MMM', 'MMM'], key);
+  shaped(lg, 1, ['MMM', 'M.M', 'M.M'], key);
+  shaped(bt, 1, ['M.M', 'M.M'], key);
 }
 shaped(165, 1, ['GSG', 'SGS', 'GSG'], { G: 166, S: 13 });   // TNT: 5 gunpowder + 4 sand
 shapeless(115, 1, [26, 256]);
@@ -4750,9 +4770,9 @@ function renderInv() {
   if (isSurvival()) {
     armorSlotsEl.style.display = 'flex';
     armorSlotsEl.append('Armor:');
-    for (const k of ['head', 'chest']) {
+    for (const k of ARMOR_KEYS) {
       const d = slotEl(armor[k] ? { id: armor[k], count: 1 } : null, false);
-      if (!armor[k]) d.title = k === 'head' ? 'Helmet slot' : 'Chestplate slot';
+      if (!armor[k]) d.title = { head: 'Helmet slot', chest: 'Chestplate slot', legs: 'Leggings slot', feet: 'Boots slot' }[k];
       d.addEventListener('click', () => { armorClick(k); redraw(); });
       armorSlotsEl.appendChild(d);
     }
@@ -4891,7 +4911,7 @@ function saveWorld() {
       hp: deadTimer > 0 ? maxHp : hp, maxHp, deaths, worldTime, dayCount,
       inv: inv.map(s => [s.id, s.count]),
       known: [...known],
-      armor: { head: armor.head, chest: armor.chest },
+      armor: { head: armor.head, chest: armor.chest, legs: armor.legs, feet: armor.feet },
       deathDrops: drops.filter(q => q.keep).slice(0, 80).map(q => [+q.x.toFixed(2), +q.y.toFixed(2), +q.z.toFixed(2), q.id, q.count]),
       creativeBar: creativeBar.map(s => s.id),
       carts: minecarts.map(c => [c.x, c.y, c.z, c.type === 'furnace' ? 1 : 0, c.burn, c.run ? 1 : 0, c.sl.map(q => [q.id, q.count]), c.front ? minecarts.indexOf(c.front) : -1, c.cook]),
@@ -4949,7 +4969,7 @@ function loadSaveInto(entry) {
     bedSpawn = Array.isArray(d.bed) && d.bed.length === 3 && d.bed.every(Number.isInteger) ? { x: d.bed[0], y: d.bed[1], z: d.bed[2] } : null;
     (d.inv || []).forEach((p, i) => { if (i < 36 && p[0] && ITEMS_OK(p[0])) inv[i] = { id: p[0], count: p[1] }; });
     (d.known || []).forEach((id) => { if (ITEMS_OK(id)) known.add(id); });
-    for (const k of ['head', 'chest']) armor[k] = ITEMS_OK(d.armor && d.armor[k]) ? d.armor[k] : 0;
+    for (const k of ARMOR_KEYS) armor[k] = ITEMS_OK(d.armor && d.armor[k]) ? d.armor[k] : 0;
     (d.creativeBar || []).forEach((id, i) => { if (i < 9 && ITEMS_OK(id)) creativeBar[i] = { id, count: 1 }; });
     drops.length = 0;
     (d.deathDrops || []).forEach(q => { if (Array.isArray(q) && q.length === 5 && q.slice(0, 3).every(Number.isFinite) && ITEMS_OK(q[3]) && q[4] > 0) drops.push({ x: q[0], y: q[1], z: q[2], id: q[3], count: Math.min(64, q[4] | 0), vx: 0, vy: 0, vz: 0, age: 0, keep: true }); });
@@ -5004,7 +5024,7 @@ function startWorld(entry, pre) {
   maxHp = 20; deaths = 0; hp = 20; worldTime = 0.08; dayCount = 1;
   bedSpawn = null; sleeping = null; cloudSleep.clear();
   for (let i = 0; i < 36; i++) inv[i] = emptySlot();
-  armor.head = 0; armor.chest = 0; selectedSlot = 0;
+  armor.head = 0; armor.chest = 0; armor.legs = 0; armor.feet = 0; selectedSlot = 0;
   for (let i = 0; i < 9; i++) creativeBar[i] = { id: i + 1, count: 1 };
   player.x = 8.5; player.z = 8.5;
   if (hsMap) { player.x = HS_MAPS[hsMap].spawn[0]; player.z = HS_MAPS[hsMap].spawn[1]; }
@@ -6248,41 +6268,54 @@ function armorTileOf(id) {
   const i = ARMOR_NAMES.indexOf(String((itemInfo(id) || {}).name || '').split(' ')[0]);
   return i < 0 ? -1 : ARMOR_TILE0 + i;
 }
-function armorModel(head, chest) {
-  const key = head + '|' + chest;
+function armorModel(head, chest, legs, feet) {
+  const key = head + '|' + chest + '|' + legs + '|' + feet;
   let m = armorModelCache.get(key);
   if (m) return m;
-  const v = [], ht = armorTileOf(head), ct = armorTileOf(chest);
+  const v = [], mk = [0], ht = armorTileOf(head), ct = armorTileOf(chest), lt = armorTileOf(legs), ft = armorTileOf(feet);
   if (ht >= 0) pushBox(v, -0.29, 1.31, -0.29, 0.29, 1.89, 0.29, ht, ht, ht, 0);
-  if (ct >= 0) {
-    pushBox(v, -0.29, 0.62, -0.16, 0.29, 1.38, 0.16, ct, ct, ct, 0);
-    pushBox(v, 0.25, 1.05, -0.16, 0.56, 1.4, 0.16, ct, ct, ct, 0);
-    pushBox(v, -0.56, 1.05, -0.16, -0.25, 1.4, 0.16, ct, ct, ct, 0);
-  }
-  if (chest === 257) {   // elytra: two wings hanging on the back
-    const P = [[-0.55, 1.35, -0.17], [0.55, 1.35, -0.17], [0.55, 0.4, -0.17], [-0.55, 0.4, -0.17]];
-    pushQuad2(v, P, TILE.ELYTRA, 0);
+  if (ct >= 0) pushBox(v, -0.29, 0.62, -0.16, 0.29, 1.38, 0.16, ct, ct, ct, 0);
+  if (chest === 257) pushQuad2(v, [[-0.55, 1.35, -0.17], [0.55, 1.35, -0.17], [0.55, 0.4, -0.17], [-0.55, 0.4, -0.17]], TILE.ELYTRA, 0);   // elytra: two wings on the back
+  mk.push(v.length / 7);
+  if (ct >= 0) pushBox(v, 0.25, 1.05, -0.16, 0.56, 1.4, 0.16, ct, ct, ct, 0);   // shoulder pads swing with the arms
+  mk.push(v.length / 7);
+  if (ct >= 0) pushBox(v, -0.56, 1.05, -0.16, -0.25, 1.4, 0.16, ct, ct, ct, 0);
+  mk.push(v.length / 7);
+  for (const sg of [-1, 1]) {   // -x leg, then +x leg
+    const x0 = sg < 0 ? -0.3 : 0, x1 = sg < 0 ? 0 : 0.3;
+    if (lt >= 0) pushBox(v, x0, 0.28, -0.17, x1, 0.68, 0.17, lt, lt, lt, 0);
+    if (ft >= 0) pushBox(v, x0 - (sg < 0 ? 0.01 : 0), 0, -0.18, x1 + (sg > 0 ? 0.01 : 0), 0.28, 0.18, ft, ft, ft, 0);
+    mk.push(v.length / 7);
   }
   const vao = gl.createVertexArray(), vbo = gl.createBuffer();
   gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW); setupAttribs();
-  m = { vao, count: v.length / 7 };
+  m = { vao, count: v.length / 7, mk };
   armorModelCache.set(key, m);
   return m;
 }
 function drawArmorOverlay(ox, oy, oz, yaw, anim) {
-  if (!armor.head && !armor.chest) return;
-  const m = armorModel(armor.head, armor.chest);
+  if (!armor.head && !armor.chest && !armor.legs && !armor.feet) return;
+  const m = armorModel(armor.head, armor.chest, armor.legs, armor.feet);
   if (!m.count) return;
   gl.bindVertexArray(m.vao);
   gl.uniform3f(uOffsetLoc, ox, oy, oz); gl.uniform1f(uYawLoc, yaw);
-  if (anim && anim.lie) { gl.uniform1f(uPivotYLoc, 0); gl.uniform1f(uSwingLoc, -Math.PI / 2); }
-  else gl.uniform1f(uSwingLoc, 0);
-  gl.drawArrays(gl.TRIANGLES, 0, m.count);
+  if (anim && anim.lie) {
+    gl.uniform1f(uPivotYLoc, 0); gl.uniform1f(uSwingLoc, -Math.PI / 2);
+    gl.drawArrays(gl.TRIANGLES, 0, m.count);
+  } else {
+    const sit = !!(anim && anim.sit), sw = anim ? Math.sin(anim.ph) * anim.amp * 0.85 : 0, k = m.mk;
+    gl.uniform1f(uSwingLoc, 0);
+    gl.drawArrays(gl.TRIANGLES, 0, k[1]);
+    const limb = (from, to, pivotY, ang) => { if (to <= from) return; gl.uniform1f(uPivotYLoc, pivotY); gl.uniform1f(uSwingLoc, ang || 1e-4); gl.drawArrays(gl.TRIANGLES, from, to - from); };
+    limb(k[1], k[2], 1.35, sit ? -0.6 : sw);
+    limb(k[2], k[3], 1.35, sit ? -0.6 : -sw);
+    limb(k[3], k[4], 0.65, sit ? -1.3 : sw);
+    limb(k[4], k[5], 0.65, sit ? -1.3 : -sw);
+  }
   gl.uniform1f(uSwingLoc, 0);
   gl.bindVertexArray(pVao);
 }
-
 // ---------- What you are holding: shown in your hand (first person) and in other views of a player ----------
 const hVao = gl.createVertexArray(), hVbo = gl.createBuffer();
 gl.bindVertexArray(hVao); gl.bindBuffer(gl.ARRAY_BUFFER, hVbo); gl.bufferData(gl.ARRAY_BUFFER, 4096, gl.DYNAMIC_DRAW); setupAttribs();
@@ -7800,7 +7833,7 @@ function spawnDrop(x, y, z, id, count, keep) {
 function dropDeathItems() {
   const put = (id, count) => { if (id && count > 0) spawnDrop(player.x, player.y + 0.6, player.z, id, count, true); };
   for (const sl of inv) { put(sl.id, sl.count); sl.id = 0; sl.count = 0; }
-  for (const k of ['head', 'chest']) { put(armor[k], 1); armor[k] = 0; }
+  for (const k of ARMOR_KEYS) { put(armor[k], 1); armor[k] = 0; }
   put(cursor.id, cursor.count); cursor = { id: 0, count: 0 };
   try { renderHotbar(); } catch (e) {}
 }
@@ -8681,7 +8714,7 @@ function brawlReset() {
   mobs.length = 0; drops.length = 0; tnts.length = 0;
   for (let i = 0; i < 36; i++) inv[i] = emptySlot();
   inv[0] = { id: 21, count: 1 };
-  armor.head = 0; armor.chest = 0; selectedSlot = 0;
+  armor.head = 0; armor.chest = 0; armor.legs = 0; armor.feet = 0; selectedSlot = 0;
   maxHp = 20; hp = 20; deaths = 0; deadTimer = 0; lastHurt = 99;
   player.x = 10.5; player.z = 10.5; player.y = 21; player.vx = player.vy = player.vz = 0; player.yaw = 0; player.pitch = -0.2;
   Object.assign(brawl, { wave: 0, phase: 'break', timer: 10, queue: [], spawnT: 0, points: 0, kills: 0, hudKey: '', perk: { dmg: 0, hp: 0, spd: 0 } });
@@ -8816,6 +8849,7 @@ function arenaLoadout() {
   inv[0] = { id: arena.gear.sword in SWORD_TIER ? arena.gear.sword : 21, count: 1 };
   armor.head = arena.gear.head in ARMOR_TIER ? arena.gear.head : 0;
   armor.chest = arena.gear.chest in ARMOR_TIER ? arena.gear.chest : 0;
+  armor.legs = 0; armor.feet = 0;
   selectedSlot = 0; cursor = { id: 0, count: 0 };
   renderHotbar();
 }
