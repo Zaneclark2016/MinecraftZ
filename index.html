@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.56.1</title>
+<title>MinecraftZ v5.56.2</title>
 <script>
 // Admin page from this same file: add #admin (or ?admin) to the end of the address, e.g. MinecraftZ-v5.53.1.html#admin
 (function () {
@@ -5016,7 +5016,7 @@ function startWorld(entry, pre) {
   saveWorld();
   playClaim();
   presenceBeat();
-  musicPlay();
+  if (!brawlWorld && !arenaWorld && (settings.mode === 'creative' || settings.mode === 'survival')) musicPlay();   // music is for Creative and Survival only
 }
 
 function quitToMenu() {

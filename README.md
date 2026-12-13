@@ -6,6 +6,9 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.56.2
+- Background music now only plays in Creative and Survival worlds (not Waves, Arena or Hide & Seek).
+
 ### v5.56.1
 - The Brawl game mode is now called **Waves** (mode list, shop title, world list).
 
