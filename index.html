@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.56.0</title>
+<title>MinecraftZ v5.56.1</title>
 <script>
 // Admin page from this same file: add #admin (or ?admin) to the end of the address, e.g. MinecraftZ-v5.53.1.html#admin
 (function () {
@@ -280,9 +280,9 @@ if ("serviceWorker" in navigator) {
     <div class="row"><span>World name</span><input type="text" id="cName" maxlength="32" value="New World"></div>
     <div class="row"><span>Seed</span><input type="text" id="cSeed" maxlength="40" placeholder="blank = random"></div>
     <div class="hint">The same seed gives the same terrain, but every world is its own separate world, even with the same seed, so nobody can land in yours by accident. To play together, use the Friends list or share your world's join code.</div>
-    <div class="row"><span>Mode</span><select id="cMode"><option value="creative">Creative</option><option value="hideandseek">Hide &amp; Seek</option><option value="survival">Survival</option><option value="arena">Arena (fight players + bots)</option><option value="brawl">Brawl (arena waves)</option></select></div>
+    <div class="row"><span>Mode</span><select id="cMode"><option value="creative">Creative</option><option value="hideandseek">Hide &amp; Seek</option><option value="survival">Survival</option><option value="arena">Arena (fight players + bots)</option><option value="brawl">Waves (fight waves of mobs)</option></select></div>
     <div class="hint" id="cArenaHint" style="display:none">Arena: a closed arena where everyone who picks Arena meets in the same room to fight. Win fights to earn coins and spend them in the shop on better swords and armor. When nobody else is there, training bots fight you instead. The other world options are ignored.</div>
-    <div class="hint" id="cBrawlHint" style="display:none">Brawl: fight waves of mobs in a closed 20x20 arena. Earn points for every kill and spend them in the shop between waves. The other world options are ignored.</div>
+    <div class="hint" id="cBrawlHint" style="display:none">Waves: fight waves of mobs in a closed 20x20 arena. Earn points for every kill and spend them in the shop between waves. The other world options are ignored.</div>
     <div class="row" id="cHsRow" style="display:none"><span>Map</span><select id="cHsMap"><option value="4">Random each round</option><option value="1">Whispering Woods (80x80)</option><option value="2">Sandstone Town (80x80)</option><option value="3">Stone Maze (80x80)</option><option value="5">Frozen Tundra (80x80)</option><option value="6">Brick Castle (80x80)</option><option value="7">Crystal Cavern (80x80)</option><option value="0">Open world (no limits)</option></select></div>
     <div class="hint" id="cHideHint" style="display:none">Hide &amp; Seek uses Creative rules with hidden nametags. Pick a map: each is a closed 80x80 arena with a boundary wall and a height limit. In multiplayer the host starts a round (button or H): a random player becomes the seeker and is frozen and blind for 30 seconds while everyone else hides. Then the seeker has 5 minutes to tag hiders by clicking or tapping near them, and every tagged hider becomes another seeker.</div>
     <div class="row"><span>Difficulty</span><select id="cDiff"><option value="peaceful">Peaceful</option><option value="normal" selected>Normal</option><option value="hard">Hard</option></select></div>
@@ -442,7 +442,7 @@ if ("serviceWorker" in navigator) {
   <div id="mpList"></div>
   <div style="text-align:center;margin-top:10px"><button class="btn" id="mpClose" type="button">Back</button></div>
 </div></div>
-<div id="shop"><div class="panel" style="min-width:380px;max-width:520px"><h2 id="shopTitle">Brawl Shop</h2><div id="shopPts" style="color:#ffd166;margin-bottom:6px"></div><div id="shopList" style="max-height:52vh;overflow:auto"></div><div style="margin-top:10px;display:flex;gap:8px;justify-content:center"><button class="btn primary" id="shopStart">Start next wave now</button><button class="btn" id="shopClose">Back to the arena</button></div></div></div>
+<div id="shop"><div class="panel" style="min-width:380px;max-width:520px"><h2 id="shopTitle">Waves Shop</h2><div id="shopPts" style="color:#ffd166;margin-bottom:6px"></div><div id="shopList" style="max-height:52vh;overflow:auto"></div><div style="margin-top:10px;display:flex;gap:8px;justify-content:center"><button class="btn primary" id="shopStart">Start next wave now</button><button class="btn" id="shopClose">Back to the arena</button></div></div></div>
 <div id="crosshair"></div>
 <div id="prompt">Press [E] or [Right-Click] to Ride Minecart</div>
 <div id="touchUI">
@@ -2190,7 +2190,7 @@ class WSPeer {
   };
 })();
 const isSurvival = () => settings.mode === 'survival';
-const modeLabel = (mode = settings.mode, brawl = false, arenaFlag = false) => brawl ? (arenaFlag ? 'Arena' : 'Brawl') : mode === 'survival' ? 'Survival' : mode === 'hideandseek' ? 'Hide & Seek' : 'Creative';
+const modeLabel = (mode = settings.mode, brawl = false, arenaFlag = false) => brawl ? (arenaFlag ? 'Arena' : 'Waves') : mode === 'survival' ? 'Survival' : mode === 'hideandseek' ? 'Hide & Seek' : 'Creative';
 
 // ---------- Inventory ----------
 const emptySlot = () => ({ id: 0, count: 0 });
@@ -8835,7 +8835,7 @@ function brawlOpenShop() { openScreen('shop'); renderShop(); }
 const shopBal = () => arenaWorld ? arena.coins : brawl.points;
 const shopPay = (n) => { if (arenaWorld) { arena.coins -= n; saveArena(); } else brawl.points -= n; };
 function renderShop() {
-  $('shopTitle').textContent = arenaWorld ? 'Arena Shop' : 'Brawl Shop';
+  $('shopTitle').textContent = arenaWorld ? 'Arena Shop' : 'Waves Shop';
   $('shopStart').style.display = arenaWorld ? 'none' : '';
   $('shopPts').textContent = arenaWorld ? `Coins: ${arena.coins}   ·   Wins: ${arena.wins}   ·   Your gear stays with you every time you respawn` : `Points: ${brawl.points}   ·   Health: ${Math.ceil(hp / 2)} / ${maxHp / 2} hearts`;
   const list = $('shopList'); list.textContent = '';

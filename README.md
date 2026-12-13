@@ -6,6 +6,9 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.56.1
+- The Brawl game mode is now called **Waves** (mode list, shop title, world list).
+
 ### v5.56.0
 - New **Arena** mode (pick it when creating a world). Everyone who creates an Arena world meets in the same closed arena and can fight each other (PvP always on). Beat a player for 60 coins.
 - When nobody else is there, training bots fight you instead (2 at a time, they get tougher as you beat more of them) and pay a few coins each.
