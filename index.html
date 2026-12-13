@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.55.0</title>
+<title>MinecraftZ v5.56.0</title>
 <script>
 // Admin page from this same file: add #admin (or ?admin) to the end of the address, e.g. MinecraftZ-v5.53.1.html#admin
 (function () {
@@ -280,7 +280,8 @@ if ("serviceWorker" in navigator) {
     <div class="row"><span>World name</span><input type="text" id="cName" maxlength="32" value="New World"></div>
     <div class="row"><span>Seed</span><input type="text" id="cSeed" maxlength="40" placeholder="blank = random"></div>
     <div class="hint">The same seed gives the same terrain, but every world is its own separate world, even with the same seed, so nobody can land in yours by accident. To play together, use the Friends list or share your world's join code.</div>
-    <div class="row"><span>Mode</span><select id="cMode"><option value="creative">Creative</option><option value="hideandseek">Hide &amp; Seek</option><option value="survival">Survival</option><option value="brawl">Brawl (arena waves)</option></select></div>
+    <div class="row"><span>Mode</span><select id="cMode"><option value="creative">Creative</option><option value="hideandseek">Hide &amp; Seek</option><option value="survival">Survival</option><option value="arena">Arena (fight players + bots)</option><option value="brawl">Brawl (arena waves)</option></select></div>
+    <div class="hint" id="cArenaHint" style="display:none">Arena: a closed arena where everyone who picks Arena meets in the same room to fight. Win fights to earn coins and spend them in the shop on better swords and armor. When nobody else is there, training bots fight you instead. The other world options are ignored.</div>
     <div class="hint" id="cBrawlHint" style="display:none">Brawl: fight waves of mobs in a closed 20x20 arena. Earn points for every kill and spend them in the shop between waves. The other world options are ignored.</div>
     <div class="row" id="cHsRow" style="display:none"><span>Map</span><select id="cHsMap"><option value="4">Random each round</option><option value="1">Whispering Woods (80x80)</option><option value="2">Sandstone Town (80x80)</option><option value="3">Stone Maze (80x80)</option><option value="5">Frozen Tundra (80x80)</option><option value="6">Brick Castle (80x80)</option><option value="7">Crystal Cavern (80x80)</option><option value="0">Open world (no limits)</option></select></div>
     <div class="hint" id="cHideHint" style="display:none">Hide &amp; Seek uses Creative rules with hidden nametags. Pick a map: each is a closed 80x80 arena with a boundary wall and a height limit. In multiplayer the host starts a round (button or H): a random player becomes the seeker and is frozen and blind for 30 seconds while everyone else hides. Then the seeker has 5 minutes to tag hiders by clicking or tapping near them, and every tagged hider becomes another seeker.</div>
@@ -441,7 +442,7 @@ if ("serviceWorker" in navigator) {
   <div id="mpList"></div>
   <div style="text-align:center;margin-top:10px"><button class="btn" id="mpClose" type="button">Back</button></div>
 </div></div>
-<div id="shop"><div class="panel" style="min-width:380px;max-width:520px"><h2>Brawl Shop</h2><div id="shopPts" style="color:#ffd166;margin-bottom:6px"></div><div id="shopList" style="max-height:52vh;overflow:auto"></div><div style="margin-top:10px;display:flex;gap:8px;justify-content:center"><button class="btn primary" id="shopStart">Start next wave now</button><button class="btn" id="shopClose">Back to the arena</button></div></div></div>
+<div id="shop"><div class="panel" style="min-width:380px;max-width:520px"><h2 id="shopTitle">Brawl Shop</h2><div id="shopPts" style="color:#ffd166;margin-bottom:6px"></div><div id="shopList" style="max-height:52vh;overflow:auto"></div><div style="margin-top:10px;display:flex;gap:8px;justify-content:center"><button class="btn primary" id="shopStart">Start next wave now</button><button class="btn" id="shopClose">Back to the arena</button></div></div></div>
 <div id="crosshair"></div>
 <div id="prompt">Press [E] or [Right-Click] to Ride Minecart</div>
 <div id="touchUI">
@@ -2189,7 +2190,7 @@ class WSPeer {
   };
 })();
 const isSurvival = () => settings.mode === 'survival';
-const modeLabel = (mode = settings.mode, brawl = false) => brawl ? 'Brawl' : mode === 'survival' ? 'Survival' : mode === 'hideandseek' ? 'Hide & Seek' : 'Creative';
+const modeLabel = (mode = settings.mode, brawl = false, arenaFlag = false) => brawl ? (arenaFlag ? 'Arena' : 'Brawl') : mode === 'survival' ? 'Survival' : mode === 'hideandseek' ? 'Hide & Seek' : 'Creative';
 
 // ---------- Inventory ----------
 const emptySlot = () => ({ id: 0, count: 0 });
@@ -2435,6 +2436,7 @@ function terrainHeight(wx, wz) {
 
 // 3D value noise for caves and ore veins
 let cavesOn = false;
+let arenaWorld = false;   // Arena: the same closed arena, but with other players, training bots and a coin shop
 let brawlWorld = false;   // Brawl: a closed 20x20 arena floating in the sky
 function hash3(x, y, z, s) {
   const n = Math.sin(x * 127.1 + y * 269.5 + z * 311.7 + s * 74.7 + worldSeed * 0.13) * 43758.5453123;
@@ -4060,7 +4062,7 @@ function syncSettingsUI() {
   $('sWeather').checked = settings.weather !== false;
   $('sSound').checked = settings.sound !== false;
   $('sMusic').value = settings.music == null ? 40 : settings.music; $('vMusic').textContent = $('sMusic').value + '%';
-  $('sModeText').textContent = inGame ? modeLabel(settings.mode, brawlWorld) : 'Set when you create a world';
+  $('sModeText').textContent = inGame ? modeLabel(settings.mode, brawlWorld, arenaWorld) : 'Set when you create a world';
   $('sDiff').value = settings.difficulty; $('sDiff').disabled = true;
   $('sMobs').checked = settings.mobs;     $('sMobs').disabled = true;
   $('sPvp').checked = !!settings.pvp;     $('sPvp').disabled = !inGame || MP.role === 'client' || settings.mode !== 'survival';
@@ -4173,7 +4175,7 @@ $('settingsBack').onclick = () => closeScreen();
 // ---- World Settings: only the person who created the world ever sees this ----
 let wsTarget = null;   // the world entry the page is editing (from the home page, or the world you are in)
 function ownsEntry(w) {
-  if (!w || w.remote || w.brawl) return false;
+  if (!w || w.remote || w.brawl || w.arena) return false;
   if (w.cloud) return w.cloudRole === 'owner' && !!w.ownerToken;
   return true;
 }
@@ -4285,9 +4287,9 @@ $('invBook').onclick = () => openScreen('book');
 $('rbClose').onclick = () => closeScreen();
 setInterval(() => { try { if (inGame && screen !== 'book') rbScan(true); } catch (e) {} }, 700);
 $('mmSettings').onclick = () => openScreen('settings');
-$('mmNew').onclick = () => { modsResetCreate(); $('cBrawlHint').style.display = $('cMode').value === 'brawl' ? 'block' : 'none'; $('cHideHint').style.display = $('cHsRow').style.display = $('cMode').value === 'hideandseek' ? 'block' : 'none'; $('cName').value = 'New World'; $('cSeed').value = ''; $('cMobs').checked = true; $('cCaves').checked = true; $('cPvp').checked = false; $('cVis').value = 'public'; openScreen('create'); };
+$('mmNew').onclick = () => { modsResetCreate(); $('cBrawlHint').style.display = $('cMode').value === 'brawl' ? 'block' : 'none'; $('cArenaHint').style.display = $('cMode').value === 'arena' ? 'block' : 'none'; $('cHideHint').style.display = $('cHsRow').style.display = $('cMode').value === 'hideandseek' ? 'block' : 'none'; $('cName').value = 'New World'; $('cSeed').value = ''; $('cMobs').checked = true; $('cCaves').checked = true; $('cPvp').checked = false; $('cVis').value = 'public'; openScreen('create'); };
 $('cCancel').onclick = () => closeScreen();
-$('cMode').onchange = () => { $('cBrawlHint').style.display = $('cMode').value === 'brawl' ? 'block' : 'none'; $('cHideHint').style.display = $('cHsRow').style.display = $('cMode').value === 'hideandseek' ? 'block' : 'none'; };
+$('cMode').onchange = () => { $('cBrawlHint').style.display = $('cMode').value === 'brawl' ? 'block' : 'none'; $('cArenaHint').style.display = $('cMode').value === 'arena' ? 'block' : 'none'; $('cHideHint').style.display = $('cHsRow').style.display = $('cMode').value === 'hideandseek' ? 'block' : 'none'; };
 $('cPlay').onclick = () => createAndPlay();
 // ---- My mods: saved on this device, and on the account when signed in ----
 const MYMODS_KEY = 'minecraftz_mymods_v1', DELMODS_KEY = 'minecraftz_deletedmods_v1', MYMODS_MAX = 8;
@@ -4849,6 +4851,7 @@ function migrateOldWorlds() {
 
 function saveWorld() {
   if (!inGame || !currentWorld || guestSession || pendingReset) return;
+  if (arenaWorld) { currentWorld.played = Date.now(); saveWorldList(); saveArena(); return; }
   if (brawlWorld) { currentWorld.best = brawl.best; currentWorld.played = Date.now(); saveWorldList(); return; }
   try {
     const e = {};
@@ -4960,7 +4963,9 @@ function startWorld(entry, pre) {
   settings.pvp = entry.pvp === true;
   settings.keepInv = entry.keepInv === true;
   cavesOn = entry.caves === true;
-  brawlWorld = entry.brawl === true;
+  arenaWorld = entry.arena === true;
+  brawlWorld = entry.brawl === true || arenaWorld;
+  if (arenaWorld) { settings.pvp = true; settings.mobs = true; settings.mode = 'survival'; settings.difficulty = 'normal'; settings.keepInv = false; }
   hsVar = 0; hsRandom = entry.mode === 'hideandseek' && (entry.hsMap | 0) === 4;
   hsMap = entry.mode === 'hideandseek' ? (hsRandom ? hsPickMap(0) : ((entry.hsMap | 0) === 0 || HS_MAPS[entry.hsMap | 0] ? entry.hsMap | 0 : 0)) : 0;
   settings.dayLen = DAY_MIN;
@@ -4987,7 +4992,8 @@ function startWorld(entry, pre) {
   player.y = terrainHeight(Math.floor(player.x), Math.floor(player.z)) + 3;
   player.vx = player.vy = player.vz = 0;
   const hadSave = brawlWorld ? false : loadSaveInto(entry);
-  if (brawlWorld) { brawl.best = entry.best || 0; brawlReset(); }
+  if (arenaWorld) arenaReset();
+  else if (brawlWorld) { brawl.best = entry.best || 0; brawlReset(); }
   if (entry.cloud) {
     edits.clear(); torches.clear(); signs.clear(); chests.clear();
     cloudApply('/', pre);
@@ -5005,7 +5011,7 @@ function startWorld(entry, pre) {
   applySettings();
   renderHotbar();
   refreshUI();
-  if (!brawlWorld) mpStart();
+  if (!brawlWorld || arenaWorld) mpStart();
   if (entry.cloud) cloudStart();
   saveWorld();
   playClaim();
@@ -5021,7 +5027,7 @@ function quitToMenu() {
   cloudStop();
   $('cloudDot').textContent = '';
   mpStop();
-  inGame = false; screen = null; currentWorld = null; guestSession = false; brawlWorld = false; hsMap = 0; hsVar = 0; hsRandom = false;
+  inGame = false; screen = null; currentWorld = null; guestSession = false; brawlWorld = false; arenaWorld = false; hsMap = 0; hsVar = 0; hsRandom = false;
   $('brawlHud').style.display = 'none'; $('brawlBanner').style.display = 'none';
   mobs.length = 0; drops.length = 0; tnts.length = 0; minecarts.length = 0; ridingCart = null;
   deadTimer = 0;
@@ -5038,13 +5044,15 @@ async function createAndPlay() {
   const name = ($('cName').value.trim() || 'New World').slice(0, 32);
   const ps = parseSeed($('cSeed').value);
   const isB = $('cMode').value === 'brawl';
+  const isA = $('cMode').value === 'arena';
   const entry = { id: newId(), name, seed: ps.seed, seedText: ps.text, mode: isB ? 'survival' : $('cMode').value, difficulty: isB ? 'normal' : $('cDiff').value, mobs: isB ? true : $('cMobs').checked, pvp: isB ? false : $('cPvp').checked, keepInv: isB ? false : $('cKeep').checked, caves: isB ? false : $('cCaves').checked, dayLen: DAY_MIN, rid: newRid(), created: Date.now(), played: Date.now() };
   if (isB) { entry.brawl = true; entry.best = 0; }
+  else if (isA) { entry.mode = 'survival'; entry.arena = true; entry.rid = 'ARENA-GLOBAL'; entry.pvp = true; entry.difficulty = 'normal'; entry.mobs = true; entry.keepInv = false; }
   else { const chosen = createMods.filter((q) => q.on).map((q) => q.mod); if (chosen.length) { const tb = modsBuildTable(chosen, null); entry.mods = chosen.filter((q) => !tb.bad.has(q.id)); entry.modIds = tb.ids; } }
   entry.hsMap = entry.mode === 'hideandseek' ? (+$('cHsMap').value | 0) : 0;
-  entry.vis = isB ? 'solo' : $('cVis').value;
+  entry.vis = isB ? 'solo' : isA ? 'arena' : $('cVis').value;
   if (entry.vis === 'solo') entry.solo = true;
-  if (entry.vis !== 'solo') {
+  if (entry.vis !== 'solo' && entry.vis !== 'arena') {
     $('cPlay').disabled = true;
     const ok = await createCloudEntry(entry);
     $('cPlay').disabled = false;
@@ -5083,7 +5091,7 @@ function renderWorldList() {
     const b = document.createElement('b');
     b.textContent = w.name;
     const sp = document.createElement('span');
-    sp.textContent = `${w.cloud ? 'Cloud world · ' : w.remote ? 'Shared world · ' : ''}Seed ${w.seedText || w.seed} · ${modeLabel(w.mode, w.brawl)} · ${w.brawl ? 'Best wave ' + (w.best || 0) : w.difficulty}${Array.isArray(w.mods) && w.mods.length ? ' · Mods: ' + w.mods.map((q) => q.name).join(', ') : ''} · ${timeAgo(w.played)}`;
+    sp.textContent = `${w.cloud ? 'Cloud world · ' : w.remote ? 'Shared world · ' : ''}Seed ${w.seedText || w.seed} · ${modeLabel(w.mode, w.brawl || w.arena, w.arena)} · ${w.arena ? 'Shared with everyone' : w.brawl ? 'Best wave ' + (w.best || 0) : w.difficulty}${Array.isArray(w.mods) && w.mods.length ? ' · Mods: ' + w.mods.map((q) => q.name).join(', ') : ''} · ${timeAgo(w.played)}`;
     info.append(b, sp);
     const mk = (label, fn, cls) => {
       const btn = document.createElement('button');
@@ -5135,7 +5143,7 @@ function updatePauseInfo() {
     e.stopPropagation();
     try { navigator.clipboard.writeText(seedTxt); mpToast('Seed copied'); } catch (err) {}
   };
-  l1.append('Seed: ', sp, ` | ${modeLabel(settings.mode, brawlWorld)} | ${settings.difficulty}`);
+  l1.append('Seed: ', sp, ` | ${modeLabel(settings.mode, brawlWorld, arenaWorld)} | ${settings.difficulty}`);
   const l1b = document.createElement('div');
   const cs = document.createElement('span');
   cs.id = 'pauseSeed'; cs.textContent = currentWorld.rid || ''; cs.title = 'Click to copy the join code';
@@ -5254,7 +5262,7 @@ const myName = () => (settings.name || 'Player').slice(0, 16);
 function chatBarUi() {
   const bar = $('chatBar'), inp = $('chatIn'), active = screen === 'chat';
   let avail = false;
-  try { avail = inGame && !brawlWorld && (isCloud() || MP.role !== 'none'); } catch (e) {}
+  try { avail = inGame && (!brawlWorld || arenaWorld) && (isCloud() || MP.role !== 'none'); } catch (e) {}
   bar.style.display = avail && (active || screen === null) ? 'flex' : 'none';
   bar.classList.toggle('idle', !active);
   inp.readOnly = !active;
@@ -5437,7 +5445,7 @@ function tttRender() {
 }
 let chatLast = 0, chatJoinAt = Date.now();
 function openChat() {
-  if (!inGame || screen !== null || brawlWorld) return;
+  if (!inGame || screen !== null || (brawlWorld && !arenaWorld)) return;
   if (!isCloud() && MP.role === 'none') { mpToast('Chat works in multiplayer worlds (Public or Private).'); return; }
   $('chatIn').value = '';
   openScreen('chat');
@@ -5685,6 +5693,10 @@ function mpHostMsg(conn, m) {
     for (const [id, c] of MP.conns) if (id !== conn.peer) { try { c.send(out); } catch (e) {} }
   } else if (m.t === 'pvp') {
     pvpHost(conn.peer, String(m.id || ''));
+  } else if (m.t === 'akill') {
+    const vn = ((MP.players.get(conn.peer) || {}).name || 'Player').slice(0, 16), by = String(m.by || '');
+    if (by === MP.myId) arenaWin(vn);
+    else { const kc = MP.conns.get(by); if (kc && by !== conn.peer) { try { kc.send({ t: 'awin', n: vn }); } catch (e) {} } }
   } else if (m.t === 'block') {
     if (!MP.conns.has(conn.peer)) return;
     mpApplyBlock(m);
@@ -5711,8 +5723,8 @@ function pvpHost(by, target) {
   const dmg = ((ITEM_DEFS[held] && ITEM_DEFS[held].damage) || (held ? 2 : 3));   // a bare hand does 3 (one and a half hearts)
   const kd = Math.hypot(b.x - a.x, b.z - a.z) || 1, kx = (b.x - a.x) / kd, kz = (b.z - a.z) / kd;
   const name = by === MP.myId ? myName() : (a.name || 'Player');
-  if (target === MP.myId) pvpReceive(dmg, name, kx, kz);
-  else { const c = MP.conns.get(target); if (c) { try { c.send({ t: 'hit', d: dmg, n: name, kx, kz }); } catch (e) {} } }
+  if (target === MP.myId) pvpReceive(dmg, name, kx, kz, by);
+  else { const c = MP.conns.get(target); if (c) { try { c.send({ t: 'hit', d: dmg, n: name, kx, kz, i: by }); } catch (e) {} } }
   // everyone sees the red hit flash on the player who was struck, like a mob
   pvpFlash(target, kx, kz);
   for (const [id, c] of MP.conns) { try { c.send({ t: 'phit', id: target, kx, kz }); } catch (e) {} }
@@ -5724,9 +5736,9 @@ function pvpFlash(id, kx, kz) {
   // the struck player visibly jerks away right away; their real knockback catches up a moment later
   if (Number.isFinite(kx) && Number.isFinite(kz)) q.ko = { x: kx * 0.8, z: kz * 0.8 };
 }
-function pvpReceive(dmg, name, kx, kz) {
+function pvpReceive(dmg, name, kx, kz, byId) {
   if (!settings.pvp || !isSurvival() || deadTimer > 0 || !(dmg > 0)) return;
-  lastPvp = { name, t: performance.now() };
+  lastPvp = { name, t: performance.now(), id: String(byId || '') };
   damagePlayer(Math.min(20, dmg), false, 'were slain by ' + name);
   // knocked back and up, the same push a mob gets
   kx = Number.isFinite(kx) ? kx : 0; kz = Number.isFinite(kz) ? kz : 0;
@@ -5947,7 +5959,9 @@ function mpClientMsg(m) {
   } else if (m.t === 'pvp') {
     settings.pvp = m.on === true; mpToast(settings.pvp ? 'PvP is now on' : 'PvP is now off');
   } else if (m.t === 'hit') {
-    pvpReceive(num(m.d), String(m.n || 'Player').slice(0, 16), num(m.kx), num(m.kz));
+    pvpReceive(num(m.d), String(m.n || 'Player').slice(0, 16), num(m.kx), num(m.kz), String(m.i || '').slice(0, 60));
+  } else if (m.t === 'awin') {
+    arenaWin(String(m.n || 'Player').slice(0, 16));
   } else if (m.t === 'phit') {
     if (String(m.id) !== MP.myId) pvpFlash(String(m.id), num(m.kx), num(m.kz));
   } else if (m.t === 'chat') {
@@ -6899,7 +6913,8 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyC' || e.code === 'KeyI') openScreen('inv');
   if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey) { openScreen('book'); return; }
   if (e.code === 'KeyV') { cycleView(); return; }
-  if (e.code === 'KeyB' && brawlWorld && brawl.phase === 'break') { brawlOpenShop(); return; }
+  if (e.code === 'KeyB' && arenaWorld && screen === null && deadTimer <= 0) { arenaOpenShop(); return; }
+  if (e.code === 'KeyB' && brawlWorld && !arenaWorld && brawl.phase === 'break') { brawlOpenShop(); return; }
   if (e.code === 'KeyN') toggleNoclip();
   if (e.code === 'KeyE') handleUseOrPlace(true);
   if (e.code === 'KeyT') { e.preventDefault(); openChat(); return; }
@@ -7861,7 +7876,7 @@ function tickClock() {
 function clockText() {
   const hrs = (6 + worldTime * 24) % 24;
   const h = Math.floor(hrs), m = Math.floor((hrs - h) * 60);
-  const label = netherMode ? 'The Nether' : modeLabel(settings.mode, brawlWorld);
+  const label = netherMode ? 'The Nether' : modeLabel(settings.mode, brawlWorld, arenaWorld);
   return `${label} | Day ${dayCount} ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}` + (wx.storm > 0.5 ? ' | Thunderstorm' : wx.rain > 0.5 ? ' | Rain' : '') + (wx.lift > 0 ? ' | STRONG WIND' : '') + (saveFailed ? ' | SAVE FAILED (storage full)' : '');
 }
 
@@ -7907,6 +7922,7 @@ function die() {
   if (ridingCart) dismountCart();
   mouseHeld = false;
   resetMining();
+  if (arenaWorld) { arenaDie(howLine); return; }
   if (brawlWorld) {
     const done = brawl.phase === 'fight' ? brawl.wave - 1 : brawl.wave;
     const newBest = done > brawl.best;
@@ -7957,6 +7973,7 @@ function die() {
 }
 function respawn() {
   player.gliding = false;
+  if (deathOutcome === 'arena') { arenaRespawn(); document.getElementById('death').style.display = 'none'; return; }
   if (deathOutcome === 'brawl') { brawlReset(); document.getElementById('death').style.display = 'none'; return; }
   if (deathOutcome === 'reset') { newWorld(); return; }
   player.x = 8.5; player.z = 8.5;
@@ -8356,6 +8373,7 @@ function updateTnts(dt) {
 function killMob(m) {
   const i = mobs.indexOf(m);
   if (i >= 0) mobs.splice(i, 1);
+  if (arenaWorld) { if (m.isBot) arenaBotKill(m); return; }
   if (brawlWorld) { brawlKill(m); return; }
   const DR = MOB_DROPS[m.skin || m.type];
   if (DR) {
@@ -8645,7 +8663,7 @@ function brawlKill(m) {
   if (Math.random() < 0.12 && hp < maxHp) { hp = Math.min(maxHp, hp + 2); renderHearts(); mpToast('+1 heart'); }
 }
 function brawlTick(dt) {
-  if (!brawlWorld) return;
+  if (!brawlWorld || arenaWorld) return;
   if (deadTimer <= 0) {
     if (brawl.phase === 'break') {
       brawl.timer -= dt;
@@ -8680,6 +8698,108 @@ function brawlTick(dt) {
     $('brawlHud').style.display = 'block';
   }
 }
+
+// ---------- Arena: fight other players (or training bots when nobody is around), win coins, buy better gear ----------
+const ARENA_KEY = 'minecraftz_arena_v1';
+const arena = { coins: 0, wins: 0, botKills: 0, pk: 0, deaths: 0, gear: { sword: 21, head: 0, chest: 0 }, botT: 3, hudKey: '' };
+try {
+  const sv = JSON.parse(localStorage.getItem(ARENA_KEY) || '{}');
+  for (const k of ['coins', 'wins', 'botKills', 'pk', 'deaths']) if (Number.isFinite(sv[k]) && sv[k] >= 0) arena[k] = Math.floor(sv[k]);
+  if (sv.gear && typeof sv.gear === 'object') for (const k of ['sword', 'head', 'chest']) if (Number.isFinite(sv.gear[k])) arena.gear[k] = sv.gear[k] | 0;
+} catch (e) {}
+function saveArena() { try { localStorage.setItem(ARENA_KEY, JSON.stringify({ coins: arena.coins, wins: arena.wins, botKills: arena.botKills, pk: arena.pk, deaths: arena.deaths, gear: arena.gear })); } catch (e) {} }
+const ARENA_WIN_COINS = 60;
+const arenaBotLevel = () => Math.min(8, 1 + Math.floor(arena.botKills / 6));
+function arenaLoadout() {
+  for (let i = 0; i < 36; i++) inv[i] = emptySlot();
+  inv[0] = { id: arena.gear.sword in SWORD_TIER ? arena.gear.sword : 21, count: 1 };
+  armor.head = arena.gear.head in ARMOR_TIER ? arena.gear.head : 0;
+  armor.chest = arena.gear.chest in ARMOR_TIER ? arena.gear.chest : 0;
+  selectedSlot = 0; cursor = { id: 0, count: 0 };
+  renderHotbar();
+}
+function arenaPlace() {
+  const a = Math.random() * 6.283;
+  player.x = 10 + Math.cos(a) * 7; player.z = 10 + Math.sin(a) * 7; player.y = 21;
+  player.vx = player.vy = player.vz = 0; player.yaw = Math.atan2(10 - player.x, 10 - player.z) + Math.PI; player.pitch = -0.1;
+}
+function arenaReset() {
+  mobs.length = 0; drops.length = 0; tnts.length = 0; arrows.length = 0;
+  maxHp = 20; hp = 20; deaths = 0; deadTimer = 0; lastHurt = 99; lastPvp = { name: '', t: 0, id: '' };
+  arenaLoadout(); arenaPlace(); arena.botT = 2; arena.hudKey = '';
+  renderHearts();
+  brawlBanner('Arena: fight!');
+}
+function arenaRespawn() {
+  player.gliding = false;
+  maxHp = 20; hp = 20; deadTimer = 0; lastHurt = 99;
+  arenaLoadout(); arenaPlace(); renderHearts();
+}
+function arenaOpenShop() { openScreen('shop'); renderShop(); }
+function arenaWin(name) {
+  arena.coins += ARENA_WIN_COINS; arena.wins++; arena.pk++; saveArena();
+  hp = Math.min(maxHp, hp + 8); renderHearts();
+  brawlBanner('You beat ' + name + '!  +' + ARENA_WIN_COINS + ' coins');
+  arena.hudKey = '';
+  if (screen === 'shop') renderShop();
+}
+function arenaBotKill(m) {
+  const lvl = m.lvl || 1, gain = 8 + 2 * lvl;
+  arena.coins += gain; arena.wins++; arena.botKills++; saveArena();
+  if (hp < maxHp) { hp = Math.min(maxHp, hp + 2); renderHearts(); }
+  mpToast('Bot beaten  +' + gain + ' coins');
+  arena.hudKey = '';
+  arena.botT = 2.5;
+  if (screen === 'shop') renderShop();
+}
+function arenaDie(howLine) {
+  deathOutcome = 'arena'; arena.deaths++;
+  let by = '', byName = '';
+  if (lastPvp.id && performance.now() - lastPvp.t < 10000) { by = lastPvp.id; byName = lastPvp.name; }
+  lastPvp = { name: '', t: 0, id: '' };
+  if (by) {
+    if (MP.role === 'client' && MP.hostConn) { try { MP.hostConn.send({ t: 'akill', by }); } catch (e) {} }
+    else if (MP.role === 'host') { const kc = MP.conns.get(by); if (kc) { try { kc.send({ t: 'awin', n: myName() }); } catch (e) {} } }
+  }
+  $('deathTitle').textContent = 'Defeated';
+  $('deathMsg').textContent = howLine + (byName ? 'You were beaten by ' + byName + '. ' : '') + 'Respawning with your gear...';
+  $('death').style.display = 'flex';
+  saveArena(); renderHearts(); arena.hudKey = '';
+}
+function arenaSpawnBot() {
+  const lvl = arenaBotLevel();
+  let x = 10, z = 10;
+  for (let tries = 0; tries < 10; tries++) {
+    const side = Math.floor(Math.random() * 4), t = 1.5 + Math.random() * 17;
+    x = side === 0 ? 1.5 : side === 1 ? 18.5 : t; z = side === 2 ? 1.5 : side === 3 ? 18.5 : t;
+    if (Math.hypot(x - player.x, z - player.z) > 8) break;
+  }
+  const m = makeZombie(x, 21, z);
+  m.type = 'zombie'; m.sc = 1; m.isBot = true; m.lvl = lvl;
+  m.speed = 2.3 + 0.17 * lvl; m.hp = 8 + 4 * lvl; m.dmg = 2 + lvl;
+  mobs.push(m);
+}
+function arenaTick(dt) {
+  if (!arenaWorld) return;
+  const humans = MP.players.size;
+  if (humans > 0) {
+    let had = false;
+    for (let i = mobs.length - 1; i >= 0; i--) if (mobs[i].isBot) { mobs.splice(i, 1); had = true; }
+    if (had) mpToast('A player is here, so the bots are gone');
+  } else if (deadTimer <= 0 && MP.role !== 'client') {
+    arena.botT -= dt;
+    let n = 0; for (const m of mobs) if (m.isBot) n++;
+    if (n < 2 && arena.botT <= 0) { arenaSpawnBot(); arena.botT = 3; }
+  }
+  const top = `ARENA &nbsp;·&nbsp; <b>${arena.coins}</b> coins &nbsp;·&nbsp; Wins ${arena.wins}`;
+  const sub = humans > 0 ? `${humans + 1} players here · beat a player for ${ARENA_WIN_COINS} coins` : `Training bots Lv ${arenaBotLevel()} · waiting for players`;
+  const key = top + sub;
+  if (key !== arena.hudKey) {
+    arena.hudKey = key;
+    $('bhTop').innerHTML = top; $('bhSub').textContent = sub;
+    $('bhShop').style.display = 'inline-block'; $('brawlHud').style.display = 'block';
+  }
+}
 // ----- shop -----
 const PERKS = [
   { key: 'dmg', name: 'Sharpness', note: '+1 damage with every weapon', base: 60, icon: () => TILE.I_SWORD },
@@ -8712,8 +8832,12 @@ const SHOP_ITEMS = [
 ];
 function brawlSwordTier() { let t = -1; for (const s of inv) if (s.id in SWORD_TIER) t = Math.max(t, SWORD_TIER[s.id]); return t; }
 function brawlOpenShop() { openScreen('shop'); renderShop(); }
+const shopBal = () => arenaWorld ? arena.coins : brawl.points;
+const shopPay = (n) => { if (arenaWorld) { arena.coins -= n; saveArena(); } else brawl.points -= n; };
 function renderShop() {
-  $('shopPts').textContent = `Points: ${brawl.points}   ·   Health: ${Math.ceil(hp / 2)} / ${maxHp / 2} hearts`;
+  $('shopTitle').textContent = arenaWorld ? 'Arena Shop' : 'Brawl Shop';
+  $('shopStart').style.display = arenaWorld ? 'none' : '';
+  $('shopPts').textContent = arenaWorld ? `Coins: ${arena.coins}   ·   Wins: ${arena.wins}   ·   Your gear stays with you every time you respawn` : `Points: ${brawl.points}   ·   Health: ${Math.ceil(hp / 2)} / ${maxHp / 2} hearts`;
   const list = $('shopList'); list.textContent = '';
   const row = (iconTile, name, note, cost, owned, fn) => {
     const r = document.createElement('div'); r.className = 'shoprow';
@@ -8722,11 +8846,11 @@ function renderShop() {
     const sp = document.createElement('span'); sp.textContent = note; nm.appendChild(sp);
     const btn = document.createElement('button'); btn.className = 'btn';
     if (owned) { btn.textContent = 'Have it'; btn.disabled = true; r.classList.add('no'); }
-    else { btn.textContent = cost + ' pts'; if (brawl.points < cost) { btn.disabled = true; r.classList.add('no'); } btn.onclick = () => { fn(); renderShop(); }; }
+    else { btn.textContent = cost + (arenaWorld ? ' coins' : ' pts'); if (shopBal() < cost) { btn.disabled = true; r.classList.add('no'); } btn.onclick = () => { fn(); renderShop(); }; }
     r.append(img, nm, btn); list.appendChild(r);
   };
-  row(TILE.DIAMOND_ICON, 'Heal to full', 'Refill every heart', 25, hp >= maxHp, () => { brawl.points -= 25; hp = maxHp; renderHearts(); });
-  for (const pk of PERKS) {
+  if (!arenaWorld) row(TILE.DIAMOND_ICON, 'Heal to full', 'Refill every heart', 25, hp >= maxHp, () => { brawl.points -= 25; hp = maxHp; renderHearts(); });
+  if (!arenaWorld) for (const pk of PERKS) {
     const lvl = brawl.perk[pk.key], cost = pk.base * (lvl + 1);
     row(pk.icon(), `${pk.name} ${lvl}/${PERK_MAX}`, pk.note, cost, lvl >= PERK_MAX, () => {
       brawl.points -= cost; brawl.perk[pk.key]++;
@@ -8737,16 +8861,17 @@ function renderShop() {
     const info = itemInfo(it.item);
     const have = it.kind === 'sword' ? brawlSwordTier() >= it.tier : (armor[it.kind] in ARMOR_TIER ? ARMOR_TIER[armor[it.kind]] >= it.tier : false);
     row(info.icon, info.name, it.note, it.cost, have, () => {
-      brawl.points -= it.cost;
+      shopPay(it.cost);
+      if (arenaWorld) { arena.gear[it.kind] = it.item; saveArena(); }
       if (it.kind === 'sword') { let k = inv.findIndex(s => s.id in SWORD_TIER); if (k < 0) k = 0; inv[k] = { id: it.item, count: 1 }; }
       else armor[it.kind] = it.item;
       renderHotbar(); renderHearts();
     });
   }
 }
-$('bhShop').onclick = (e) => { e.stopPropagation(); if (brawlWorld && brawl.phase === 'break') brawlOpenShop(); };
+$('bhShop').onclick = (e) => { e.stopPropagation(); if (arenaWorld) { if (screen === null && deadTimer <= 0) arenaOpenShop(); return; } if (brawlWorld && brawl.phase === 'break') brawlOpenShop(); };
 $('shopClose').onclick = () => closeScreen();
-$('shopStart').onclick = () => { if (brawlWorld && brawl.phase === 'break') brawlStartWave(); closeScreen(); };
+$('shopStart').onclick = () => { if (brawlWorld && !arenaWorld && brawl.phase === 'break') brawlStartWave(); closeScreen(); };
 
 
 
@@ -9215,7 +9340,7 @@ function loop(now) {
     $('tFly').style.display = (isSurvival() || settings.mode === 'hideandseek') ? 'none' : 'flex';
     if ((isSurvival() || settings.mode === 'hideandseek') && player.noclip) { player.noclip = false; document.body.classList.remove('noclipping'); }
   }
-  document.getElementById('mpLine').textContent = MP.role === 'none' ? (inGame && settings.online && !brawlWorld ? 'Online: ' + MP.status : '') : (MP.role === 'host' ? 'Hosting' : 'Joined') + ' · ' + (MP.players.size + 1) + ' online';
+  document.getElementById('mpLine').textContent = MP.role === 'none' ? (inGame && settings.online && (!brawlWorld || arenaWorld) ? 'Online: ' + MP.status : '') : (MP.role === 'host' ? 'Hosting' : 'Joined') + ' · ' + (MP.players.size + 1) + ' online';
 
   // Stream chunks around player: generate at most 1 new chunk per frame (nearest first) so flying doesn't hitch, mesh within a time budget
   const pcx = Math.floor(player.x / CHUNK_SIZE);
@@ -9362,6 +9487,7 @@ function loop(now) {
     updateSurvival(dt);
     updateSpawning(dt);
     brawlTick(dt);
+    arenaTick(dt);
     if (!brawlWorld) updateFluids(dt);
     updateFurnaces(dt);
     if (settings.mode === 'hideandseek' && player.noclip) { player.noclip = false; document.body.classList.remove('noclipping'); document.getElementById('mode').textContent = 'Walking'; }
@@ -9797,7 +9923,7 @@ setInterval(playCheck, 5000);
 function presenceBeat() {
   if (document.hidden) return;
   const inW = inGame && currentWorld;
-  const kind = !inW ? '' : brawlWorld ? 'brawl' : isCloud() ? 'cloud' : (currentWorld.solo || currentWorld.vis === 'solo') ? 'solo' : 'local';
+  const kind = !inW ? '' : arenaWorld ? 'arena' : brawlWorld ? 'brawl' : isCloud() ? 'cloud' : (currentWorld.solo || currentWorld.vis === 'solo') ? 'solo' : 'local';
   const body = { cid: settings.pid, name: myName(), acct: acct ? acct.u : '', state: inW ? 'world' : 'menu', world: inW ? String(currentWorld.name || 'World') : '', kind, mode: inW ? String(settings.mode || '') : '', wid: inW ? String(currentWorld.cid || currentWorld.rid || currentWorld.id || '') : '' };
   try {
     fetch(CLOUD_API + '/api/presence', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), keepalive: true })

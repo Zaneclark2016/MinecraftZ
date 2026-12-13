@@ -88,7 +88,7 @@ const API = 'https://minecraftz-worlds.zaneclark16.workers.dev';
 const $ = (id) => document.getElementById(id);
 let key = '', timer = null, tab = 'online', online = [], lists = { accounts: [], worldbans: [] };
 try { key = sessionStorage.getItem('mzAdminKey') || ''; } catch (e) {}
-const KIND = { cloud: 'Cloud', solo: 'Solo', local: 'Local / hosted', brawl: 'Brawl' };
+const KIND = { arena: 'Arena', cloud: 'Cloud', solo: 'Solo', local: 'Local / hosted', brawl: 'Brawl' };
 const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const PERM = 9e15;
 const untilText = (u) => u > PERM ? 'permanently' : 'until ' + new Date(u).toLocaleString();

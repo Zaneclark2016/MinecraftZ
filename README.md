@@ -6,6 +6,12 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.56.0
+- New **Arena** mode (pick it when creating a world). Everyone who creates an Arena world meets in the same closed arena and can fight each other (PvP always on). Beat a player for 60 coins.
+- When nobody else is there, training bots fight you instead (2 at a time, they get tougher as you beat more of them) and pay a few coins each.
+- Press **B** (or the Shop button) for the Arena Shop: buy better swords and armor with your coins. You respawn with your gear after every defeat. Coins and gear are saved on the device.
+- The admin page shows Arena players.
+
 ### v5.55.0
 - Keep inventory option for Survival worlds: tick it when creating a world, or change it any time in World Settings (owner only). With it on, you keep your items when you die instead of dropping them. Hard mode and Death 4 of 4 still erase the world, as before.
 - Server: the world settings endpoint accepts the new option (worker redeploys from main).
