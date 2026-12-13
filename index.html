@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.57.2</title>
+<title>MinecraftZ v5.58.0</title>
 <script>
 // Admin page from this same file: add #admin (or ?admin) to the end of the address, e.g. MinecraftZ-v5.53.1.html#admin
 (function () {
@@ -88,7 +88,7 @@
   .btn:hover { background: #666; border-color: #ffd166; }
   .btn.primary { background: #3d8f3d; border-color: #8fd68f; }
   .btn:disabled { opacity: 0.4; cursor: default; }
-  #settings, #wset, #invScreen, #recipeBook, #friends, #signEditor, #joinPanel, #acctPanel, #shop, #ttt, #modsPage {
+  #settings, #wset, #realms, #invScreen, #recipeBook, #friends, #signEditor, #joinPanel, #acctPanel, #shop, #ttt, #modsPage {
     display: none; position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,0.78);
     color: #fff; align-items: center; justify-content: center; overflow: auto;
   }
@@ -271,7 +271,7 @@ if ("serviceWorker" in navigator) {
     <div class="row"><span>Go online (join others in the same seed)</span><input type="checkbox" id="mmOnline"></div>
     <h2 style="margin-top:12px">Worlds</h2>
     <div id="worldList"></div>
-    <div style="text-align:center;margin-top:12px"><button class="btn primary" id="mmNew">Create World</button><button class="btn" id="mmJoin">Worlds</button><button class="btn" id="mmMods">Mods</button><button class="btn" id="mmAcct">Account</button><button class="btn" id="mmFriends">Friends</button><button class="btn" id="mmSettings">Settings</button></div>
+    <div style="text-align:center;margin-top:12px"><button class="btn primary" id="mmNew">Create World</button><button class="btn" id="mmJoin">Worlds</button><button class="btn" id="mmRealms">Realms</button><button class="btn" id="mmMods">Mods</button><button class="btn" id="mmAcct">Account</button><button class="btn" id="mmFriends">Friends</button><button class="btn" id="mmSettings">Settings</button></div>
   </div>
 </div>
 <div id="createPanel">
@@ -350,6 +350,14 @@ if ("serviceWorker" in navigator) {
     <div class="hint" id="frState"></div>
     <div id="frList" style="max-height:42vh;overflow:auto"></div>
     <div style="text-align:center;margin-top:12px"><button class="btn primary" id="frBack">Done</button></div>
+  </div>
+</div>
+<div id="realms">
+  <div class="panel" style="min-width:380px;max-width:560px">
+    <h2>Realms</h2>
+    <div class="hint">Realms are public worlds that belong to MinecraftZ. They are always open to everyone: just pick one and join.</div>
+    <div id="realmList" style="max-height:56vh;overflow:auto"></div>
+    <div style="text-align:center;margin-top:12px"><button class="btn" id="realmsBack">Back</button></div>
   </div>
 </div>
 <div id="wset">
@@ -4132,6 +4140,7 @@ function refreshUI() {
   $('createPanel').style.display = (!inGame && screen === 'create') ? 'flex' : 'none';
   $('settings').style.display = screen === 'settings' ? 'flex' : 'none';
   $('wset').style.display = screen === 'wset' ? 'flex' : 'none';
+  $('realms').style.display = (!inGame && screen === 'realms') ? 'flex' : 'none';
   $('friends').style.display = screen === 'friends' ? 'flex' : 'none';
   $('shop').style.display = screen === 'shop' ? 'flex' : 'none';
   $('ttt').style.display = screen === 'ttt' ? 'flex' : 'none';
@@ -4152,6 +4161,7 @@ function openScreen(name) {
   if (name === 'book') { rbScan(false); rbRender(); }
   if (name === 'settings') syncSettingsUI();
   if (name === 'wset') wsetFill();
+  if (name === 'realms') realmsRender();
   if (locked) unlockGame(); else refreshUI();
 }
 function closeScreen() {
@@ -4175,7 +4185,7 @@ $('settingsBack').onclick = () => closeScreen();
 // ---- World Settings: only the person who created the world ever sees this ----
 let wsTarget = null;   // the world entry the page is editing (from the home page, or the world you are in)
 function ownsEntry(w) {
-  if (!w || w.remote || w.brawl || w.arena) return false;
+  if (!w || w.remote || w.brawl || w.arena || w.realm) return false;
   if (w.cloud) return w.cloudRole === 'owner' && !!w.ownerToken;
   return true;
 }
@@ -4851,7 +4861,8 @@ function migrateOldWorlds() {
 
 function saveWorld() {
   if (!inGame || !currentWorld || guestSession || pendingReset) return;
-  if (arenaWorld) { currentWorld.played = Date.now(); saveWorldList(); saveArena(); return; }
+  if (arenaWorld) { saveArena(); return; }
+  if (currentWorld.realm) return;   // realms are not saved on your device
   if (brawlWorld) { currentWorld.best = brawl.best; currentWorld.played = Date.now(); saveWorldList(); return; }
   try {
     const e = {};
@@ -4991,7 +5002,7 @@ function startWorld(entry, pre) {
   if (hsMap) { player.x = HS_MAPS[hsMap].spawn[0]; player.z = HS_MAPS[hsMap].spawn[1]; }
   player.y = terrainHeight(Math.floor(player.x), Math.floor(player.z)) + 3;
   player.vx = player.vy = player.vz = 0;
-  const hadSave = brawlWorld ? false : loadSaveInto(entry);
+  const hadSave = (brawlWorld || entry.realm) ? false : loadSaveInto(entry);
   if (arenaWorld) arenaReset();
   else if (brawlWorld) { brawl.best = entry.best || 0; brawlReset(); }
   if (entry.cloud) {
@@ -6894,7 +6905,7 @@ window.addEventListener('wheel', (e) => {
 });
 
 window.addEventListener('keydown', (e) => {
-  if (e.code === 'Escape' && (screen === 'inv' || screen === 'settings' || screen === 'wset' || screen === 'create' || screen === 'friends' || screen === 'joincode' || screen === 'account' || screen === 'shop' || screen === 'chat' || screen === 'ttt' || screen === 'mods' || screen === 'book')) { closeScreen(); return; }
+  if (e.code === 'Escape' && (screen === 'inv' || screen === 'settings' || screen === 'wset' || screen === 'realms' || screen === 'create' || screen === 'friends' || screen === 'joincode' || screen === 'account' || screen === 'shop' || screen === 'chat' || screen === 'ttt' || screen === 'mods' || screen === 'book')) { closeScreen(); return; }
   if (e.code === 'Escape' && screen === 'sign') { finishSign(true); return; }
   if (screen === 'inv' && (e.code === 'KeyC' || e.code === 'KeyI')) { closeScreen(); return; }
   if (screen === 'shop' && e.code === 'KeyB') { closeScreen(); return; }
@@ -8705,6 +8716,41 @@ function brawlTick(dt) {
   }
 }
 
+
+// ---------- Realms: public worlds that belong to the game, always open to everyone ----------
+// Everyone who joins a realm meets in the same room. (To add a realm, add an entry here.)
+const REALMS = [
+  { id: 'arena', name: 'Arena', wid: 'ARENA-GLOBAL', desc: 'Fight other players in a closed arena. Beat a player for coins and buy better swords and armor. Training bots fill in when it is empty.',
+    entry: () => ({ id: 'realm-arena', name: 'Arena', seed: 1, seedText: '1', mode: 'survival', arena: true, rid: 'ARENA-GLOBAL', vis: 'arena', pvp: true, difficulty: 'normal', mobs: true, realm: true, created: Date.now(), played: Date.now() }) },
+  { id: 'hide', name: 'Hide & Seek', wid: 'REALM-HIDE', desc: 'Rounds of hide and seek on a random map. Press Start round when everyone is in.',
+    entry: () => ({ id: 'realm-hide', name: 'Hide & Seek Realm', seed: 7, seedText: '7', mode: 'hideandseek', hsMap: 4, rid: 'REALM-HIDE', vis: 'realm', difficulty: 'normal', mobs: false, pvp: false, realm: true, created: Date.now(), played: Date.now() }) }
+];
+let realmsCounts = {};
+function realmsRender() {
+  const list = $('realmList'); list.textContent = '';
+  for (const r of REALMS) {
+    const row = document.createElement('div'); row.className = 'shoprow';
+    const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = r.name;
+    const sp = document.createElement('span'); sp.textContent = r.desc; nm.appendChild(sp);
+    const cnt = document.createElement('div'); cnt.style.cssText = 'font-size:12px;color:#9cd67f;margin-top:3px'; cnt.dataset.wid = r.wid; cnt.textContent = ' '; nm.appendChild(cnt);
+    const btn = document.createElement('button'); btn.className = 'btn primary'; btn.textContent = 'Join';
+    btn.onclick = () => { if (inGame) return; screen = null; startWorld(r.entry()); lockGame(); };
+    row.append(nm, btn); list.appendChild(row);
+  }
+  realmsRefreshCounts();
+}
+function realmsRefreshCounts() {
+  fetch(CLOUD_API + '/api/realms').then((r) => r.json()).then((d) => {
+    realmsCounts = (d && d.counts) || {};
+    for (const el of document.querySelectorAll('#realmList [data-wid]')) {
+      const n = realmsCounts[el.dataset.wid] | 0;
+      el.textContent = n > 0 ? n + ' playing now' : 'Nobody here right now';
+    }
+  }).catch(() => {});
+}
+$('mmRealms').onclick = () => openScreen('realms');
+$('realmsBack').onclick = () => closeScreen();
+setInterval(() => { if (screen === 'realms') realmsRefreshCounts(); }, 10000);
 // ---------- Arena: fight other players (or training bots when nobody is around), win coins, buy better gear ----------
 const ARENA_KEY = 'minecraftz_arena_v1';
 const arena = { coins: 0, wins: 0, botKills: 0, pk: 0, deaths: 0, gear: { sword: 21, head: 0, chest: 0 }, botT: 3, hudKey: '' };
@@ -9931,7 +9977,7 @@ setInterval(playCheck, 5000);
 function presenceBeat() {
   if (document.hidden) return;
   const inW = inGame && currentWorld;
-  const kind = !inW ? '' : arenaWorld ? 'arena' : brawlWorld ? 'brawl' : isCloud() ? 'cloud' : (currentWorld.solo || currentWorld.vis === 'solo') ? 'solo' : 'local';
+  const kind = !inW ? '' : arenaWorld ? 'arena' : currentWorld.realm ? 'realm' : brawlWorld ? 'brawl' : isCloud() ? 'cloud' : (currentWorld.solo || currentWorld.vis === 'solo') ? 'solo' : 'local';
   const body = { cid: settings.pid, name: myName(), acct: acct ? acct.u : '', state: inW ? 'world' : 'menu', world: inW ? String(currentWorld.name || 'World') : '', kind, mode: inW ? String(settings.mode || '') : '', wid: inW ? String(currentWorld.cid || currentWorld.rid || currentWorld.id || '') : '' };
   try {
     fetch(CLOUD_API + '/api/presence', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), keepalive: true })

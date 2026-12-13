@@ -139,6 +139,10 @@ export default {
         return cors(json({ error: "Not found." }, 404));
       }
 
+      if (url.pathname === "/api/realms" && request.method === "GET") {
+        return cors(await env.REGISTRY.get(env.REGISTRY.idFromName("registry")).fetch("https://registry.internal/counts"));
+      }
+
       if (url.pathname === "/api/public" && request.method === "GET") {
         return cors(await env.REGISTRY.get(env.REGISTRY.idFromName("registry")).fetch("https://registry.internal/list"));
       }
@@ -457,6 +461,11 @@ export class Registry {
         if (wb) return json({ ok: true, kick: { type: "worldban", until: wb.until, reason: wb.reason } });
       }
       return json({ ok: true });
+    }
+    if (url.pathname === "/counts") {
+      const rows = this.sql.exec("SELECT wid, COUNT(*) AS n FROM online WHERE state = 'world' AND wid != '' AND seen > ? GROUP BY wid", Date.now() - 60000).toArray();
+      const counts = {}; for (const r of rows) counts[r.wid] = r.n;
+      return json({ counts });
     }
     if (url.pathname === "/banned") {
       const u = String(url.searchParams.get("u") || "").toLowerCase();

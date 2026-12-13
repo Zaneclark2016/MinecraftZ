@@ -6,6 +6,10 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.58.0
+- New **Realms** page on the main menu: public worlds that belong to the game and are always open to everyone. It starts with the Arena and a Hide & Seek realm, and shows how many people are playing in each. Realms are shared rooms: they are not saved on your device and a realm's world only lasts while someone is in it.
+- Server: new `/api/realms` for the player counts (worker redeploys from main).
+
 ### v5.57.2
 - Waves shop prices (10% off) are now rounded to the nearest 5, e.g. 81 is now 80.
 
