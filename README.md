@@ -6,6 +6,9 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.57.1
+- Waves shop: every price is now 10% lower (heal, upgrades, swords and armor). The Arena shop is unchanged.
+
 ### v5.57.0
 - Waves now mixes in the game's other mobs: bombers are creepers, archers are skeletons with bows, and spiders (from wave 2) climb and chase you, alongside the zombies, runners, brutes and bosses.
 

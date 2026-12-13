@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.57.0</title>
+<title>MinecraftZ v5.57.1</title>
 <script>
 // Admin page from this same file: add #admin (or ?admin) to the end of the address, e.g. MinecraftZ-v5.53.1.html#admin
 (function () {
@@ -8838,6 +8838,8 @@ const SHOP_ITEMS = [
 ];
 function brawlSwordTier() { let t = -1; for (const s of inv) if (s.id in SWORD_TIER) t = Math.max(t, SWORD_TIER[s.id]); return t; }
 function brawlOpenShop() { openScreen('shop'); renderShop(); }
+// Waves shop prices are 10% off (the Arena shop keeps its normal prices)
+const shopCost = (c) => arenaWorld ? c : Math.max(1, Math.round(c * 0.9));
 const shopBal = () => arenaWorld ? arena.coins : brawl.points;
 const shopPay = (n) => { if (arenaWorld) { arena.coins -= n; saveArena(); } else brawl.points -= n; };
 function renderShop() {
@@ -8855,9 +8857,9 @@ function renderShop() {
     else { btn.textContent = cost + (arenaWorld ? ' coins' : ' pts'); if (shopBal() < cost) { btn.disabled = true; r.classList.add('no'); } btn.onclick = () => { fn(); renderShop(); }; }
     r.append(img, nm, btn); list.appendChild(r);
   };
-  if (!arenaWorld) row(TILE.DIAMOND_ICON, 'Heal to full', 'Refill every heart', 25, hp >= maxHp, () => { brawl.points -= 25; hp = maxHp; renderHearts(); });
+  if (!arenaWorld) row(TILE.DIAMOND_ICON, 'Heal to full', 'Refill every heart', shopCost(25), hp >= maxHp, () => { brawl.points -= shopCost(25); hp = maxHp; renderHearts(); });
   if (!arenaWorld) for (const pk of PERKS) {
-    const lvl = brawl.perk[pk.key], cost = pk.base * (lvl + 1);
+    const lvl = brawl.perk[pk.key], cost = shopCost(pk.base * (lvl + 1));
     row(pk.icon(), `${pk.name} ${lvl}/${PERK_MAX}`, pk.note, cost, lvl >= PERK_MAX, () => {
       brawl.points -= cost; brawl.perk[pk.key]++;
       if (pk.key === 'hp') { maxHp += 2; hp += 2; renderHearts(); }
@@ -8866,8 +8868,8 @@ function renderShop() {
   for (const it of SHOP_ITEMS) {
     const info = itemInfo(it.item);
     const have = it.kind === 'sword' ? brawlSwordTier() >= it.tier : (armor[it.kind] in ARMOR_TIER ? ARMOR_TIER[armor[it.kind]] >= it.tier : false);
-    row(info.icon, info.name, it.note, it.cost, have, () => {
-      shopPay(it.cost);
+    row(info.icon, info.name, it.note, shopCost(it.cost), have, () => {
+      shopPay(shopCost(it.cost));
       if (arenaWorld) { arena.gear[it.kind] = it.item; saveArena(); }
       if (it.kind === 'sword') { let k = inv.findIndex(s => s.id in SWORD_TIER); if (k < 0) k = 0; inv[k] = { id: it.item, count: 1 }; }
       else armor[it.kind] = it.item;
