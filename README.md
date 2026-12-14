@@ -6,6 +6,10 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.60.0
+- **Command blocks**: a new block (Creative only, or world owner) that runs a command each time it gets redstone power. Right-click it to type the command; "Test run" tries it right away.
+- **Chat commands**: type `/` in chat (works in single player too): `/time set`, `/weather`, `/give`, `/tp`, `/setblock`, `/summon`, `/say`, `/heal`, `/help`. They need creative mode or world ownership.
+
 ### v5.59.1
 - Other players can now see the armor you wear (helmet, chestplate, leggings, boots and elytra), in direct multiplayer and in cloud worlds. The worker redeploys from main for the cloud part.
 

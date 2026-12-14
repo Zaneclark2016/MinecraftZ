@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.59.1</title>
+<title>MinecraftZ v5.60.0</title>
 <script>
 // Admin page from this same file: add #admin (or ?admin) to the end of the address, e.g. MinecraftZ-v5.53.1.html#admin
 (function () {
@@ -303,7 +303,14 @@ if ("serviceWorker" in navigator) {
   </div>
 </div>
 <div id="signEditor">
-  <div class="panel" style="width:min(94vw,360px)">
+  <div class="panel" id="cmdPanel" style="width:min(94vw,460px);display:none">
+    <h2>Command Block</h2>
+    <input type="text" id="cmdIn" maxlength="100" placeholder="/time set night" style="width:100%;box-sizing:border-box;padding:8px;font:15px monospace;background:#1d1d1d;color:#9cf29c;border:2px solid #555">
+    <div class="hint">Runs when it gets redstone power (lever, dust). Try /give diamond 5, /time set night, /weather rain, /tp 0 40 0, /setblock ~ ~1 ~ glass, /say hello, /summon pig. Type /help in chat for the full list.</div>
+    <div id="cmdOut" class="hint" style="color:#9cd67f;min-height:1.2em"></div>
+    <div style="text-align:center;margin-top:8px"><button class="btn" id="cmdTest">Test run</button><button class="btn primary" id="cmdOk">Done</button></div>
+  </div>
+  <div class="panel" id="signPanel" style="width:min(94vw,360px)">
     <h2>Edit Sign</h2>
     <input type="text" id="sl0" maxlength="15"><input type="text" id="sl1" maxlength="15"><input type="text" id="sl2" maxlength="15"><input type="text" id="sl3" maxlength="15">
     <div class="hint">Up to 4 lines of 15 characters. Enter moves to the next line. Right-click a sign later to edit it.</div>
@@ -475,7 +482,7 @@ const ARMOR_KEYS = ['head', 'chest', 'legs', 'feet'];
 const ARMOR_NAMES = ['Wooden', 'Leather', 'Copper', 'Iron', 'Gold', 'Diamond', 'Obsidian', 'Netherite'];
 const ARMOR_COLORS = [[150, 105, 60], [140, 85, 45], [196, 112, 70], [200, 200, 206], [235, 200, 60], [80, 220, 215], [48, 30, 74], [74, 66, 72]];
 const ARMOR_TILE0 = 208, ARMOR_LEG_TILE0 = 216, ARMOR_BOOT_TILE0 = 224;
-const T = 16, COLS = 8, ROWS = 29;   // rows 20-23 (tiles 160-191) are kept for mod textures; rows 24-25 hold the 10 block-breaking crack stages
+const T = 16, COLS = 8, ROWS = 30;   // rows 20-23 (tiles 160-191) are kept for mod textures; rows 24-25 hold the 10 block-breaking crack stages
 const CRACK0 = 192, CRACK_N = 10;
 const TILE = {
   GRASS_TOP: 0, GRASS_SIDE: 1, DIRT: 2, GLASS: 3, LOG_SIDE: 4, LOG_TOP: 5, PLANKS: 6, STONE: 7,
@@ -509,6 +516,7 @@ const TILE = {
   BED_RED: 202, BED_WHITE: 203, BED_ICON: 204,  // v5.40: beds (row 25, after the crack stages)
   FLINT: 205,                                    // v5.41: flint (from gravel)
   ELYTRA: 206,                                   // v5.44: elytra
+  CMD: 232, CMD_ON: 233,                         // v5.60: command block (row 29)
   CRAFT_TOP: 207, CRAFT_SIDE: 159                // v5.45: crafting table
 };
 // Fluids: 90 water source, 91-97 flowing water (distance from the source), 98 falling water;
@@ -747,6 +755,12 @@ atlasCanvas.height = ROWS * T;
       const n = br() * 9, edge = (x === 0 || y === 0 || x === 15 || y === 15) ? -34 : ((x + y) % 7 === 0 ? 10 : 0);
       return [c[0] + n + edge, c[1] + n + edge, c[2] + n + edge];
     }));
+    for (const on of [0, 1]) paint(on ? TILE.CMD_ON : TILE.CMD, (x, y) => {   // v5.60: command block, an orange-brown block with a ">_" prompt
+      const n = br() * 8, edge = (x === 0 || y === 0 || x === 15 || y === 15) ? -40 : (x === 1 || y === 1 || x === 14 || y === 14) ? -16 : 0;
+      const glyph = (x >= 3 && x <= 6 && Math.abs((y - 7) - (x <= 4 ? x - 3 : 6 - x)) <= 0 && y >= 4 && y <= 10) || (x >= 3 && x <= 6 && ((y === 4 + (x - 3)) || (y === 10 - (x - 3)))) || (y === 11 && x >= 8 && x <= 12);
+      if (glyph) return on ? [255, 255, 255] : [255, 220, 150];
+      return on ? [214 + n + edge, 128 + n + edge, 56 + n * 0.5 + edge] : [150 + n + edge, 92 + n + edge, 52 + n * 0.5 + edge];
+    });
     paint(TILE.FLINT, (x, y) => {
       const cx = x - 7.5, cy = y - 8;
       const inside = Math.abs(cx) * 1.15 + Math.abs(cy) * 0.8 < 6.2 && y > 1 && y < 15 && !(y < 6 && x > 10);
@@ -1349,7 +1363,7 @@ const chestKeyOk = (k) => typeof k === 'string' && /^-?\d+,\d+,-?\d+$/.test(k);
 const isLever = (id) => id >= 152 && id <= 161;
 const isDust = (id) => id >= 170 && id <= 185;
 const isLamp = (id) => id === 186 || id === 187;
-const isRsConsumer = (id) => isDoor(id) || isTrap(id) || isLamp(id) || id === 165;
+const isRsConsumer = (id) => isDoor(id) || isTrap(id) || isLamp(id) || id === 165 || id === 252 || id === 253;
 const rsConn = (id) => isDust(id) || isLever(id) || isLamp(id) || isDoor(id) || isTrap(id) || isModSrc(id);
 BLOCK_MAP[151] = { id: 151, name: 'Lever', top: TILE.LOG_SIDE, side: TILE.LOG_SIDE, bot: TILE.LOG_SIDE, icon: TILE.LEVER_ICON, solid: false, transparent: true, hidden: true };
 BLOCK_MAP[188] = { id: 188, name: 'Redstone Dust', top: TILE.DUST_ON, side: TILE.DUST_ON, bot: TILE.DUST_ON, icon: TILE.DUST_ICON, solid: false, transparent: true, hidden: true };
@@ -1357,6 +1371,9 @@ for (let i = 152; i <= 161; i++) BLOCK_MAP[i] = Object.assign({}, BLOCK_MAP[151]
 for (let i = 170; i <= 185; i++) BLOCK_MAP[i] = Object.assign({}, BLOCK_MAP[188], { id: i });
 BLOCK_MAP[186] = { id: 186, name: 'Redstone Lamp', top: TILE.LAMP_OFF, side: TILE.LAMP_OFF, bot: TILE.LAMP_OFF, icon: TILE.LAMP_OFF, solid: true, transparent: false };
 BLOCK_MAP[187] = { id: 187, name: 'Redstone Lamp', top: TILE.LAMP_ON, side: TILE.LAMP_ON, bot: TILE.LAMP_ON, icon: TILE.LAMP_ON, solid: true, transparent: false, hidden: true };
+BLOCK_MAP[252] = { id: 252, name: 'Command Block', top: TILE.CMD, side: TILE.CMD, bot: TILE.CMD, icon: TILE.CMD, solid: true, transparent: false };
+BLOCK_MAP[253] = { id: 253, name: 'Command Block', top: TILE.CMD_ON, side: TILE.CMD_ON, bot: TILE.CMD_ON, icon: TILE.CMD_ON, solid: true, transparent: false, hidden: true };
+const isCmdBlk = (id) => id === 252 || id === 253;
 BLOCK_MAP[190] = { id: 190, name: 'Redstone Ore', top: TILE.RS_ORE, side: TILE.RS_ORE, bot: TILE.RS_ORE, icon: TILE.RS_ORE, solid: true, transparent: false };
 let rsBusy = false;
 const RS_D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -1384,6 +1401,10 @@ function rsEval(a, b, c) {
   const id = getBlock(a, b, c);
   if (id === 186 || id === 187) { const P = rsPowered(a, b, c); if (P && id === 186) setBlock(a, b, c, 187); else if (!P && id === 187) setBlock(a, b, c, 186); }
   else if (id === 165) { if (rsPowered(a, b, c)) igniteTnt(a, b, c); }
+  else if (id === 252 || id === 253) {   // command block: runs its command each time it gets power
+    const P = rsPowered(a, b, c);
+    if (P && id === 252) { setBlock(a, b, c, 253); cmdBlockRun(a, b, c); } else if (!P && id === 253) setBlock(a, b, c, 252);
+  }
   else if (isTrap(id)) { const want = rsPowered(a, b, c) ? 1 : 0; if (((id - 138) & 1) !== want) setBlock(a, b, c, 138 + ((id - 138) & 6) + want); }
   else if (isDoor(id)) {
     const ly = id >= 129 ? b - 1 : b, lo = getBlock(a, ly, c), hi = getBlock(a, ly + 1, c);
@@ -1422,7 +1443,7 @@ function rsUpdate(x, y, z) {
 // A mod is plain data (JSON): textures, blocks, items and recipes. It never runs code, so it cannot touch your account or saves.
 // A world stores the full data of the mods it was created with, so everyone who joins gets the same mods. Mod blocks and items use
 // the ids 191-255; a table saved with the world keeps each one on the same id, even if mods are added later.
-const MOD_ID_LO = 191, MOD_ID_HI = 253, MOD_TILE_LO = 160, MOD_TILE_N = 32;
+const MOD_ID_LO = 191, MOD_ID_HI = 251, MOD_TILE_LO = 160, MOD_TILE_N = 32;
 const MOD_MAX_MODS = 6, MOD_MAX_BYTES = 30000;
 const MOD_SPAN = { cube: 1, table: 1, plate: 2, button: 11 };   // ids a block needs: the item itself plus its states
 const MOD_GAME_NAMES = { dirt: 2, glass: 3, log: 4, planks: 5, stone: 6, sand: 13, torch: 11, stick: 20, iron_ingot: 26, gold_ingot: 27, diamond: 28, obsidian: 53, copper_ingot: 62, leather: 63, charcoal: 87, apple: 88, lever: 151, lamp: 186, redstone: 188 };
@@ -2107,7 +2128,7 @@ ARMOR_NAMES.forEach((n, i) => {
   ITEM_DEFS[266 + i] = { id: 266 + i, name: n + ' Boots', icon: ARMOR_BOOT_TILE0 + i, armor: 'feet', points: BOOT_POINTS[i] };
 });
 const ALL_ITEM_IDS = [...ITEMS.map(i => i.id), 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 105, 106, 107, 108, 109, 110, 111, 112, 115, 116, 117, 118];
-ALL_ITEM_IDS.push(120, 137, 146, 151, 186, 188, 190, 162, 163, 164, 166, 189, 254, 255, 256, 257);
+ALL_ITEM_IDS.push(120, 137, 146, 151, 186, 188, 190, 162, 163, 164, 166, 189, 254, 255, 256, 257, 252);
 for (let i = 258; i <= 273; i++) ALL_ITEM_IDS.push(i);
 function itemInfo(id) { return ITEM_DEFS[id] || BLOCK_MAP[id]; }
 function stackMax(id) { return ITEM_DEFS[id] && ITEM_DEFS[id].tool || ITEM_DEFS[id] && ITEM_DEFS[id].armor ? 1 : 64; }
@@ -3073,7 +3094,7 @@ function setBlock(wx, wy, wz, id) {
   ch.data[cidx] = id;
   ch.em = undefined;
   const tkey = wx + ',' + wy + ',' + wz;
-  if (oldId === 14 && id !== 14) signs.delete(tkey);
+  if ((oldId === 14 && id !== 14) || (isCmdBlk(oldId) && !isCmdBlk(id))) signs.delete(tkey);
   if (isChestLike(oldId) && !isChestLike(id) && chests.has(tkey)) { chests.delete(tkey); if (!cloudApplying && isCloud()) cloudQueueChest(tkey, null); }
   if (oldId === 11 || oldId === 187) torches.delete(tkey);
   if (id === 11 || id === 187) torches.set(tkey, [wx, wy, wz]);
@@ -3100,7 +3121,7 @@ function setBlock(wx, wy, wz, id) {
   if (lz === CHUNK_SIZE - 1) markChunkDirty(cx, cz + 1);
   const fluidDerived = (isFluid(id) && !isFluidSource(id)) || (id === 0 && isFluid(oldId) && !isFluidSource(oldId));
   if (!mpApplying && MP.role !== 'none' && !fluidDerived) mpSendBlock(wx, wy, wz, id);
-  if (!cloudApplying && isCloud() && !fluidDerived) { cloudQueueBlock(wx, wy, wz, id); if (oldId === 14 && id !== 14) cloudQueueSign(tkey, null); }
+  if (!cloudApplying && isCloud() && !fluidDerived) { cloudQueueBlock(wx, wy, wz, id); if ((oldId === 14 && id !== 14) || (isCmdBlk(oldId) && !isCmdBlk(id))) cloudQueueSign(tkey, null); }
   if (modHasEv || oldId >= MOD_ID_LO || id >= MOD_ID_LO) modOnSet(wx, wy, wz, oldId, id);
   if (!rsBusy && !mpApplying && !cloudApplying && rsRelevant(oldId, id)) rsUpdate(wx, wy, wz);
 }
@@ -5485,10 +5506,127 @@ function tttRender() {
 let chatLast = 0, chatJoinAt = Date.now();
 function openChat() {
   if (!inGame || screen !== null || (brawlWorld && !arenaWorld)) return;
-  if (!isCloud() && MP.role === 'none') { mpToast('Chat works in multiplayer worlds (Public or Private).'); return; }
   $('chatIn').value = '';
   openScreen('chat');
   setTimeout(() => $('chatIn').focus(), 30);
+}
+
+// ---------- Commands: typed in chat with "/", or run by a Command Block when it gets redstone power ----------
+const CMD_MOBS = ['pig', 'cow', 'sheep', 'chicken', 'wolf', 'zombie', 'skeleton', 'creeper', 'spider'];
+function cmdFindItem(q) {
+  q = String(q || '').toLowerCase().replace(/^minecraft:/, '').replace(/_/g, ' ').trim();
+  if (!q) return 0;
+  if (/^\d+$/.test(q)) { const id = +q; return ALL_ITEM_IDS.includes(id) && itemInfo(id) ? id : 0; }
+  let part = 0;
+  for (const id of ALL_ITEM_IDS) {
+    const it = itemInfo(id); if (!it || !it.name) continue;
+    const n = it.name.toLowerCase();
+    if (n === q) return id;
+    if (!part && n.includes(q)) part = id;
+  }
+  return part;
+}
+function cmdCoord(tok, base) {   // 12, ~, ~5 (relative to the command block, or to you)
+  if (tok === undefined) return NaN;
+  if (tok[0] === '~') { const d = tok.length > 1 ? Number(tok.slice(1)) : 0; return Number.isFinite(d) ? base + d : NaN; }
+  const v = Number(tok); return Number.isFinite(v) ? v : NaN;
+}
+function broadcastChat(msg) {
+  if (MP.role === 'host' && MP.conns.size) {
+    chatPost(myName(), msg);
+    const out = { t: 'chat', n: myName(), m: msg };
+    for (const c of MP.conns.values()) { try { c.send(out); } catch (e) {} }
+  } else if (MP.role === 'client' && MP.hostConn) {
+    chatPost(myName(), msg);
+    try { MP.hostConn.send({ t: 'chat', m: msg }); } catch (e) {}
+  } else if (isCloud() && currentWorld.cloudRole !== 'visitor') {
+    chatPost(myName(), msg);
+    cloudReq(CLOUD_API, '/api/worlds/' + currentWorld.cid + '/signs', 'POST', { signs: [{ coords: '~c_' + settings.pid, value: JSON.stringify({ n: myName(), m: msg, t: Date.now() }) }] }, currentWorld.ownerToken || currentWorld.cloudToken).catch(() => {});
+  } else chatPost(myName(), msg);
+  return true;
+}
+// runs one command and returns what to tell the player. ctx.block = [x, y, z] when a command block runs it.
+function cmdExec(line, ctx) {
+  ctx = ctx || {};
+  const parts = String(line || '').trim().replace(/^\//, '').split(/\s+/).filter(Boolean);
+  const cmd = (parts.shift() || '').toLowerCase();
+  const ox = ctx.block ? ctx.block[0] + 0.5 : player.x, oy = ctx.block ? ctx.block[1] : player.y, oz = ctx.block ? ctx.block[2] + 0.5 : player.z;
+  if (!cmd) return 'Type a command, e.g. /help';
+  if (cmd === 'help') return 'Commands: /time set <day|noon|night|midnight|0-24000>, /weather <clear|rain|storm>, /give <item> [count], /tp <x> <y> <z>, /setblock <x> <y> <z> <block>, /summon <mob> [count], /say <text>, /heal';
+  if (cmd === 'say') { const t = parts.join(' ').slice(0, 120); if (!t) return 'Usage: /say <text>'; broadcastChat(t); return ''; }
+  if (cmd === 'time') {
+    if (parts[0] !== 'set' || !parts[1]) return 'Usage: /time set <day|noon|night|midnight|0-24000>';
+    const named = { sunrise: 0, day: 1000, noon: 6000, sunset: 12000, night: 13000, midnight: 18000 };
+    const v = parts[1].toLowerCase() in named ? named[parts[1].toLowerCase()] : Number(parts[1]);
+    if (!Number.isFinite(v) || v < 0 || v > 24000) return 'Time must be day, noon, night, midnight or a number from 0 to 24000';
+    if (!isSurvival() || brawlWorld) return 'The time is always noon in this world.';
+    if (MP.role === 'client' || isCloud() && currentWorld.cloudRole === 'visitor') return 'Only the host can change the time.';
+    worldTime = v / 24000;
+    return 'Time set.';
+  }
+  if (cmd === 'weather') {
+    const w = (parts[0] || '').toLowerCase(), st = { clear: 0, sun: 0, rain: 1, storm: 2, thunder: 2 }[w];
+    if (st === undefined) return 'Usage: /weather <clear|rain|storm>';
+    WX_DEBUG.state = st;
+    return 'Weather set to ' + w + ' (for you).';
+  }
+  if (cmd === 'give') {
+    let cnt = 1;
+    if (parts.length > 1 && /^\d+$/.test(parts[parts.length - 1])) cnt = +parts.pop();
+    const id = cmdFindItem(parts.join(' '));
+    if (!id) return parts.length ? 'No item called "' + parts.join(' ') + '".' : 'Usage: /give <item> [count]';
+    const n = Math.max(1, Math.min(576, cnt));
+    const left = addItem(id, n);
+    renderHotbar(); try { if (screen === 'inv') renderInv(); } catch (e) {}
+    return 'Gave ' + (n - left) + ' ' + itemInfo(id).name + (left ? ' (inventory full)' : '') + '.';
+  }
+  if (cmd === 'tp') {
+    const x = cmdCoord(parts[0], ox), y = cmdCoord(parts[1], oy), z = cmdCoord(parts[2], oz);
+    if (![x, y, z].every(Number.isFinite)) return 'Usage: /tp <x> <y> <z>';
+    if (y < 0 || y > CHUNK_HEIGHT || Math.abs(x) > 4e5 || Math.abs(z) > 4e5) return 'That place is out of range.';
+    player.x = x; player.y = y; player.z = z; player.vx = 0; player.vy = 0; player.vz = 0;
+    return 'Teleported.';
+  }
+  if (cmd === 'setblock') {
+    const x = Math.floor(cmdCoord(parts[0], ctx.block ? ctx.block[0] : Math.floor(player.x))), y = Math.floor(cmdCoord(parts[1], ctx.block ? ctx.block[1] : Math.floor(player.y))), z = Math.floor(cmdCoord(parts[2], ctx.block ? ctx.block[2] : Math.floor(player.z)));
+    if (![x, y, z].every(Number.isFinite) || !parts[3]) return 'Usage: /setblock <x> <y> <z> <block>';
+    if (y < 1 || y >= CHUNK_HEIGHT) return 'That height is out of range.';
+    const q = parts.slice(3).join(' ').toLowerCase().replace(/_/g, ' ');
+    let id = 0;
+    if (q === 'air') id = 0;
+    else {
+      id = /^\d+$/.test(q) ? +q : 0;
+      if (!id) for (const [k, b] of Object.entries(BLOCK_MAP)) { const kid = +k; if (kid && !b.hidden && String(b.name).toLowerCase() === q) { id = kid; break; } }
+      if (!id) return 'No block called "' + q + '".';
+      if (!BLOCK_MAP[id]) return 'No block with that id.';
+      if (isFluid(id) || id === 14) return 'That block cannot be placed this way.';
+    }
+    if (!chunkLoadedAt(x, z)) return 'That place is not loaded.';
+    setBlock(x, y, z, id);
+    return 'Block placed.';
+  }
+  if (cmd === 'summon') {
+    const t = (parts[0] || '').toLowerCase();
+    if (!CMD_MOBS.includes(t)) return 'Mobs: ' + CMD_MOBS.join(', ');
+    if (MP.role === 'client') return 'Only the host can summon mobs.';
+    if (brawlWorld) return 'Not in this game mode.';
+    const n = Math.max(1, Math.min(10, parts[1] ? Math.floor(Number(parts[1])) || 1 : 1));
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * 6.283, d = ctx.block ? 1.5 + Math.random() : 2.5 + Math.random() * 1.5;
+      mobs.push(makeMobOfType(t, ox + Math.cos(a) * d, oy + (ctx.block ? 1.2 : 0.1), oz + Math.sin(a) * d));
+    }
+    return 'Summoned ' + n + ' ' + t + '.';
+  }
+  if (cmd === 'heal') { hp = maxHp; try { renderHearts(); } catch (e) {} return 'Healed.'; }
+  return 'Unknown command "/' + cmd + '". Try /help';
+}
+function chunkLoadedAt(x, z) { return getBlock(x, 1, z) !== undefined && Number.isFinite(getBlock(x, 1, z)); }
+function cmdBlockRun(x, y, z, forTest) {
+  const sg = signs.get(x + ',' + y + ',' + z);
+  if (!sg || !sg.text.startsWith('#cmd ')) return forTest ? 'No command set.' : '';
+  const msg = cmdExec(sg.text.slice(5), { block: [x, y, z] });
+  if (msg && !forTest) mpToast(msg);
+  return msg;
 }
 function chatSend() {
   if (screen !== 'chat') { openChat(); return; }
@@ -5496,6 +5634,13 @@ function chatSend() {
   if (!msg) { closeScreen(); return; }
   if (Date.now() - chatLast < 600) return;
   chatLast = Date.now();
+  if (msg[0] === '/') {
+    $('chatIn').value = '';
+    const out = cmdAllowedHere() || msg.toLowerCase().startsWith('/help') ? cmdExec(msg) : 'Commands need creative mode, or you must be the world owner.';
+    if (out) chatPost('Server', out);
+    return;
+  }
+  if (!isCloud() && MP.role === 'none') { chatPost('Server', 'Nobody else is here to hear that. Type /help for commands.'); $('chatIn').value = ''; return; }
   if (MP.role === 'host' && MP.conns.size) {
     chatPost(myName(), msg);
     const out = { t: 'chat', n: myName(), m: msg };
@@ -6104,7 +6249,7 @@ function mpApplyBlock(m) {
     let ed = target.get(key); if (!ed) { ed = new Map(); target.set(key, ed); }
     ed.set(idx, id); worldDirty = true;
   }
-  if (id === 14 && !signs.has(x + ',' + y + ',' + z)) signs.set(x + ',' + y + ',' + z, { text: '', face: 0 });
+  if ((id === 14 || isCmdBlk(id)) && !signs.has(x + ',' + y + ',' + z)) signs.set(x + ',' + y + ',' + z, { text: '', face: 0 });
 }
 
 function mpSendBlock(x, y, z, id) {
@@ -6791,6 +6936,7 @@ $('frCopy').onclick = () => { try { navigator.clipboard.writeText(myFid()); mpTo
 const SIGN_LINES = 4, SIGN_W = 15;
 const getSignKeyOk = (k) => /^-?\d+,\d+,-?\d+$/.test(k);
 function cleanSign(t) {
+  if (typeof t === 'string' && t.startsWith('#cmd ')) return '#cmd ' + t.slice(5).replace(/[\u0000-\u001f]/g, ' ').slice(0, 100);   // a command block's command
   return String(t || '').replace(/[\u0000-\u0009\u000b-\u001f]/g, '').split('\n').slice(0, SIGN_LINES).map(l => l.slice(0, SIGN_W)).join('\n').replace(/\n+$/, '');
 }
 let editingSign = null;
@@ -6804,7 +6950,30 @@ function openSignEditor(x, y, z) {
   openScreen('sign');
   setTimeout(() => signEls[0].focus(), 50);
 }
+let editingCmd = null;
+function cmdAllowedHere() { return !isSurvival() || isWorldOwner(); }
+function openCmdEditor(x, y, z) {
+  if (!cmdAllowedHere()) { mpToast('Only creative mode or the world owner can edit command blocks'); return; }
+  const k = x + ',' + y + ',' + z;
+  if (!signs.has(k)) signs.set(k, { text: '', face: 0 });
+  editingCmd = [x, y, z];
+  const t = signs.get(k).text;
+  $('cmdIn').value = t.startsWith('#cmd ') ? t.slice(5) : '';
+  $('cmdOut').textContent = '';
+  $('cmdPanel').style.display = ''; $('signPanel').style.display = 'none';
+  openScreen('sign');
+  setTimeout(() => $('cmdIn').focus(), 50);
+}
+function saveCmdEditor() {
+  if (!editingCmd) return;
+  const [x, y, z] = editingCmd, s = signs.get(x + ',' + y + ',' + z);
+  if (s && isCmdBlk(getBlock(x, y, z))) { s.text = cleanSign('#cmd ' + $('cmdIn').value.trim()); mpSendSign(x, y, z); worldDirty = true; }
+}
+$('cmdIn').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); finishSign(true); } if (e.key === 'Escape') finishSign(true); });
+$('cmdOk').onclick = () => finishSign(true);
+$('cmdTest').onclick = () => { saveCmdEditor(); const [x, y, z] = editingCmd; $('cmdOut').textContent = cmdBlockRun(x, y, z, true) || 'Ran.'; };
 function finishSign(save) {
+  if (editingCmd) { if (save) saveCmdEditor(); editingCmd = null; $('cmdPanel').style.display = 'none'; $('signPanel').style.display = ''; closeScreen(); return; }
   if (editingSign && save) {
     const [x, y, z] = editingSign;
     const s = signs.get(x + ',' + y + ',' + z);
@@ -6853,7 +7022,7 @@ function mpSendSign(x, y, z) {
 }
 function mpApplySign(m) {
   const x = m.x | 0, y = m.y | 0, z = m.z | 0;
-  if (getBlock(x, y, z) !== 14) return;
+  if (getBlock(x, y, z) !== 14 && !isCmdBlk(getBlock(x, y, z))) return;
   signs.set(x + ',' + y + ',' + z, { text: cleanSign(m.text), face: m.face === 1 ? 1 : 0 });
   markChunkDirty(Math.floor(x / CHUNK_SIZE), Math.floor(z / CHUNK_SIZE));
 }
@@ -7475,6 +7644,7 @@ function handleUseOrPlace(viaKey, targetOverride) {
   }
 
   if (target && target.type === 'block' && target.id === 14) { openSignEditor(target.bx, target.by, target.bz); return; }
+  if (target && target.type === 'block' && isCmdBlk(target.id)) { openCmdEditor(target.bx, target.by, target.bz); return; }
   if (target && target.type === 'block') {
     const tid = target.id;
     if (isDoor(tid)) { toggleDoor(target.bx, target.by, target.bz); return; }
@@ -7584,6 +7754,14 @@ function handleUseOrPlace(viaKey, targetOverride) {
     openSignEditor(px, py, pz);
     return;
   }
+  if (item.id === 252) {
+    if (!isSurvival() ? false : !isWorldOwner()) { mpToast('Only creative mode or the world owner can place command blocks'); return; }
+    setBlock(px, py, pz, 252);
+    signs.set(px + ',' + py + ',' + pz, { text: '', face: 0 });
+    consumeHeld();
+    openCmdEditor(px, py, pz);
+    return;
+  }
   if (item.id === 189) {
     const lk = getLookDir(), f = Math.abs(lk.x) > Math.abs(lk.z) ? (lk.x > 0 ? 3 : 2) : (lk.z > 0 ? 1 : 0);
     const hx = px + BED_DIR[f][0], hz = pz + BED_DIR[f][1];
@@ -7666,7 +7844,7 @@ function handleUseOrPlace(viaKey, targetOverride) {
 }
 
 // What each block turns into when broken (0 = nothing)
-const DROP_OF = { 1: 2, 2: 2, 3: 0, 4: 4, 5: 5, 6: 6, 7: 7, 45: 7, 46: 7, 47: 7, 8: 8, 10: 10, 11: 11, 12: 12, 13: 13, 14: 14, 48: 48, 49: 49, 50: 50, 51: 51, 52: 52, 53: 53, 54: 54, 55: 55, 56: 56, 57: 57, 58: 58, 59: 59, 60: 60, 114: 114, 254: 254, 255: 255, 137: 137, 146: 146, 151: 151, 186: 186, 187: 186, 188: 188, 165: 165 };
+const DROP_OF = { 253: 252, 1: 2, 2: 2, 3: 0, 4: 4, 5: 5, 6: 6, 7: 7, 45: 7, 46: 7, 47: 7, 8: 8, 10: 10, 11: 11, 12: 12, 13: 13, 14: 14, 48: 48, 49: 49, 50: 50, 51: 51, 52: 52, 53: 53, 54: 54, 55: 55, 56: 56, 57: 57, 58: 58, 59: 59, 60: 60, 114: 114, 254: 254, 255: 255, 137: 137, 146: 146, 151: 151, 186: 186, 187: 186, 188: 188, 165: 165 };
 for (let i = 152; i <= 161; i++) DROP_OF[i] = 151;
 for (let i = 170; i <= 185; i++) DROP_OF[i] = 188;
 for (let i = 121; i <= 136; i++) DROP_OF[i] = 120;
