@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.60.0</title>
+<title>MinecraftZ v5.61.0</title>
 <script>
 // Admin page from this same file: add #admin (or ?admin) to the end of the address, e.g. MinecraftZ-v5.53.1.html#admin
 (function () {
@@ -4779,6 +4779,7 @@ function updateCartInfo() {
   if (!el || !c) return;
   el.textContent = !isSurvival() ? 'Creative: no fuel needed' : (c.burn > 0 ? 'Burning ' + Math.ceil(c.burn) + 's' : 'No fire') + (c.cook > 0 ? ' | cooking ' + Math.round(c.cook / COOK_TIME * 100) + '%' : '');
 }
+let creativeQuery = '';
 function renderInv() {
   $('invTitle').textContent = isSurvival() ? (craftTable ? 'Crafting Table' : 'Inventory & Crafting') : 'Creative Inventory';
   armorSlotsEl.innerHTML = '';
@@ -4820,17 +4821,33 @@ function renderInv() {
     h.style.cssText = 'font-size:13px;color:#bbb;margin-top:8px';
     h.textContent = 'Click an item to put it in the selected hotbar slot:';
     invExtra.appendChild(h);
+    const sb = document.createElement('input');
+    sb.type = 'text'; sb.placeholder = 'Search items...'; sb.value = creativeQuery; sb.maxLength = 30;
+    sb.style.cssText = 'width:100%;box-sizing:border-box;margin:6px 0;padding:7px 9px;font:14px sans-serif;background:#1d1d1d;color:#eee;border:2px solid #555;border-radius:6px';
+    sb.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); if (sb.value) { sb.value = ''; creativeQuery = ''; fillPal(); } else closeScreen(); } });
+    invExtra.appendChild(sb);
     const pal = document.createElement('div');
     pal.className = 'invgrid';
-    ALL_ITEM_IDS.forEach((id) => {
-      const d = slotEl({ id, count: 1 }, false);
-      d.addEventListener('click', () => {
-        const ca = guiChest && chests.get(guiChest);
-        if (ca) { const e = ca.find((q) => !q.id); if (e) { e.id = id; e.count = stackMax(id); chestChanged(); } redraw(); return; }
-        creativeBar[selectedSlot] = { id, count: 1 }; redraw();
+    const fillPal = () => {
+      pal.textContent = '';
+      const words = creativeQuery.toLowerCase().split(/\s+/).filter(Boolean);
+      let shown = 0;
+      ALL_ITEM_IDS.forEach((id) => {
+        if (words.length) { const nm = String((itemInfo(id) || {}).name || '').toLowerCase(); if (!words.every((w) => nm.includes(w))) return; }
+        shown++;
+        const d = slotEl({ id, count: 1 }, false);
+        d.title = (itemInfo(id) || {}).name || '';
+        d.addEventListener('click', () => {
+          const ca = guiChest && chests.get(guiChest);
+          if (ca) { const e = ca.find((q) => !q.id); if (e) { e.id = id; e.count = stackMax(id); chestChanged(); } redraw(); return; }
+          creativeBar[selectedSlot] = { id, count: 1 }; redraw();
+        });
+        pal.appendChild(d);
       });
-      pal.appendChild(d);
-    });
+      if (!shown) { const n = document.createElement('div'); n.style.cssText = 'font-size:13px;color:#bbb;padding:8px'; n.textContent = 'No items match "' + creativeQuery + '".'; pal.appendChild(n); }
+    };
+    sb.addEventListener('input', () => { creativeQuery = sb.value; fillPal(); });
+    fillPal();
     invExtra.appendChild(pal);
   }
   updateCursorImg();

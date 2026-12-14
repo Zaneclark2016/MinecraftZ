@@ -6,6 +6,9 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.61.0
+- The Creative inventory now has a **search bar**: type part of an item's name (like "iron" or "boots") to filter the item list. Hover an item to see its name.
+
 ### v5.60.0
 - **Command blocks**: a new block (Creative only, or world owner) that runs a command each time it gets redstone power. Right-click it to type the command; "Test run" tries it right away.
 - **Chat commands**: type `/` in chat (works in single player too): `/time set`, `/weather`, `/give`, `/tp`, `/setblock`, `/summon`, `/say`, `/heal`, `/help`. They need creative mode or world ownership.
