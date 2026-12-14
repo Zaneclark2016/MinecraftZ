@@ -6,6 +6,9 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.63.0
+- New admin commands for the **world owner**: `/kick <player> [reason]`, `/ban <player> [reason]`, `/unban <player>` and `/banlist`. A ban stops that player (by name and by device) from joining the world again. They work in worlds you host; cloud worlds are still handled from the admin page. They are also in the command block manual.
+
 ### v5.62.0
 - The command block editor is now a small **code editor**: several lines (one command per line, run top to bottom), line numbers, # comments, Tab to indent and Ctrl+Enter to test run. A **Help** button on the top bar opens a manual of every command with examples.
 

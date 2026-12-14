@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.62.0</title>
+<title>MinecraftZ v5.63.0</title>
 <script>
 // Admin page from this same file: add #admin (or ?admin) to the end of the address, e.g. MinecraftZ-v5.53.1.html#admin
 (function () {
@@ -5545,6 +5545,10 @@ const CMD_DOCS = [
   { u: '/time set <value>', d: 'Sets the time of day in Survival. Values: sunrise, day, noon, sunset, night, midnight or a number 0-24000. Host only in multiplayer.', e: ['/time set night', '/time set 6000'] },
   { u: '/weather <type>', d: 'Changes the weather for you: clear, rain or storm.', e: ['/weather storm'] },
   { u: '/say <text>', d: 'Sends a chat message to everyone in the world.', e: ['/say Welcome to my world!'] },
+  { u: '/kick <player> [reason]', d: 'World owner only. Removes a player from your world; they can join again.', e: ['/kick Player1234 stop griefing'] },
+  { u: '/ban <player> [reason]', d: 'World owner only. Removes a player and stops them from joining this world again (by name and by device).', e: ['/ban Player1234'] },
+  { u: '/unban <player>', d: 'World owner only. Lets a banned player join again.', e: ['/unban Player1234'] },
+  { u: '/banlist', d: 'World owner only. Shows who is banned from this world.', e: [] },
   { u: '/heal', d: 'Restores your health to full.', e: ['/heal'] },
   { u: '/help', d: 'Lists the commands in chat.', e: [] }
 ];
@@ -5672,6 +5676,35 @@ function cmdExec(line, ctx) {
       mobs.push(makeMobOfType(t, ox + Math.cos(a) * d, oy + (ctx.block ? 1.2 : 0.1), oz + Math.sin(a) * d));
     }
     return 'Summoned ' + n + ' ' + t + '.';
+  }
+  if (cmd === 'kick' || cmd === 'ban' || cmd === 'unban' || cmd === 'banlist') {
+    if (!isWorldOwner()) return 'Only the world owner can use /' + cmd + '.';
+    if (isCloud()) return '/' + cmd + ' does not work in cloud worlds yet. Use the admin page for those.';
+    const w = currentWorld;
+    if (!w) return '';
+    if (!Array.isArray(w.bans)) w.bans = [];
+    if (cmd === 'banlist') return w.bans.length ? 'Banned: ' + w.bans.map((b) => b.name || b.pid).join(', ') : 'Nobody is banned from this world.';
+    const who = (parts[0] || '').toLowerCase();
+    if (!who) return 'Usage: /' + cmd + ' <player>' + (cmd === 'unban' ? '' : ' [reason]');
+    if (cmd === 'unban') {
+      const n = w.bans.length; w.bans = w.bans.filter((b) => b.name !== who);
+      if (w.bans.length === n) return 'Nobody banned is called "' + parts[0] + '".';
+      saveWorldList(); return 'Unbanned ' + parts[0] + '.';
+    }
+    if (who === myName().toLowerCase()) return 'You cannot ' + cmd + ' yourself.';
+    const reason = parts.slice(1).join(' ').slice(0, 80);
+    let target = null;
+    for (const p of MP.players.values()) if (String(p.name).toLowerCase() === who) { target = p; break; }
+    if (cmd === 'kick' && !target) return 'No player called "' + parts[0] + '" is here.';
+    if (cmd === 'ban') {
+      if (!w.bans.some((b) => b.name === who)) w.bans.push({ name: who, pid: target ? target.pid || '' : '' });
+      saveWorldList();
+    }
+    if (target) {
+      const conn = MP.conns.get(target.id);
+      if (conn) { try { conn.send({ t: 'kick', why: reason, ban: cmd === 'ban' }); } catch (e) {} setTimeout(() => { try { conn.close(); } catch (e) {} }, 400); }
+    }
+    return (cmd === 'ban' ? 'Banned ' : 'Kicked ') + (target ? target.name : parts[0]) + (cmd === 'ban' && !target ? ' (they are not here now; they cannot join back)' : '') + '.';
   }
   if (cmd === 'heal') { hp = maxHp; try { renderHearts(); } catch (e) {} return 'Healed.'; }
   return 'Unknown command "/' + cmd + '". Try /help';
@@ -5835,7 +5868,7 @@ function mpJoinClient(gen) {
     conn.on('open', () => {
       opened = true;
       clearTimeout(giveUp);
-      conn.send({ t: 'hello', name: myName(), ver: MP_VER });
+      conn.send({ t: 'hello', name: myName(), ver: MP_VER, pid: settings.pid });
     });
     conn.on('data', (m) => { if (gen === MP.gen) mpClientMsg(m); });
     conn.on('close', () => { if (gen === MP.gen) { MP.status = 'host left, reconnecting...'; mpToast('The host left. Reconnecting...'); mpRestart(gen, 300); } });
@@ -5876,10 +5909,12 @@ function mpHostMsg(conn, m) {
   }
   if (m.t === 'hello') {
     if (m.ver !== MP_VER) { conn.send({ t: 'reject', why: 'Different game version' }); setTimeout(() => conn.close(), 300); return; }
+    { const bl = (currentWorld && currentWorld.bans) || [], nm = String(m.name || '').toLowerCase().slice(0, 16), pd = String(m.pid || '').slice(0, 12);
+      if (bl.some((b) => (b.pid && b.pid === pd) || (b.name && b.name === nm))) { conn.send({ t: 'reject', why: 'You are banned from this world' }); setTimeout(() => conn.close(), 300); return; } }
     if (MP.conns.size >= 7) { conn.send({ t: 'reject', why: 'This world is full (8 players)' }); setTimeout(() => conn.close(), 300); return; }
     const name = String(m.name || 'Player').slice(0, 16);
     MP.conns.set(conn.peer, conn);
-    MP.players.set(conn.peer, { id: conn.peer, name, x: player.x, y: player.y, z: player.z, yaw: 0, pitch: 0, dim: netherMode ? 1 : 0 });
+    MP.players.set(conn.peer, { id: conn.peer, name, pid: String(m.pid || '').slice(0, 12), x: player.x, y: player.y, z: player.z, yaw: 0, pitch: 0, dim: netherMode ? 1 : 0 });
     conn.send({ t: 'welcome', seed: worldSeed, seedText: currentWorld ? currentWorld.seedText : String(worldSeed),
                mode: settings.mode, difficulty: settings.difficulty, mobs: settings.mobs, pvp: !!settings.pvp, ki: !!settings.keepInv, caves: cavesOn, hs: hsMap, hv: hsVar, wt: worldTime, day: dayCount, dl: settings.dayLen, mods: modState.mods, modIds: modState.ids,
                host: { name: myName(), x: player.x, y: player.y, z: player.z, dim: netherMode ? 1 : 0 }, netherMode: !!netherMode });
@@ -6231,6 +6266,10 @@ function mpClientMsg(m) {
       if (worldTime < 0) worldTime += 1; if (worldTime >= 1) worldTime -= 1;
       dayCount = m.day || dayCount;
     }
+  } else if (m.t === 'kick') {
+    const why = String(m.why || '').slice(0, 80), ban = !!m.ban;
+    if (inGame) quitToMenu();
+    alert((ban ? 'You were banned from this world by the host.' : 'You were kicked from this world by the host.') + (why ? ' Reason: ' + why : ''));
   } else if (m.t === 'reject') {
     const why = String(m.why || 'Could not join');
     mpStop();
