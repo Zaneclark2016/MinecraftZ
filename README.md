@@ -6,6 +6,9 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.62.0
+- The command block editor is now a small **code editor**: several lines (one command per line, run top to bottom), line numbers, # comments, Tab to indent and Ctrl+Enter to test run. A **Help** button on the top bar opens a manual of every command with examples.
+
 ### v5.61.0
 - The Creative inventory now has a **search bar**: type part of an item's name (like "iron" or "boots") to filter the item list. Hover an item to see its name.
 

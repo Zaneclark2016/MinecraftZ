@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.61.0</title>
+<title>MinecraftZ v5.62.0</title>
 <script>
 // Admin page from this same file: add #admin (or ?admin) to the end of the address, e.g. MinecraftZ-v5.53.1.html#admin
 (function () {
@@ -303,12 +303,19 @@ if ("serviceWorker" in navigator) {
   </div>
 </div>
 <div id="signEditor">
-  <div class="panel" id="cmdPanel" style="width:min(94vw,460px);display:none">
-    <h2>Command Block</h2>
-    <input type="text" id="cmdIn" maxlength="100" placeholder="/time set night" style="width:100%;box-sizing:border-box;padding:8px;font:15px monospace;background:#1d1d1d;color:#9cf29c;border:2px solid #555">
-    <div class="hint">Runs when it gets redstone power (lever, dust). Try /give diamond 5, /time set night, /weather rain, /tp 0 40 0, /setblock ~ ~1 ~ glass, /say hello, /summon pig. Type /help in chat for the full list.</div>
-    <div id="cmdOut" class="hint" style="color:#9cd67f;min-height:1.2em"></div>
-    <div style="text-align:center;margin-top:8px"><button class="btn" id="cmdTest">Test run</button><button class="btn primary" id="cmdOk">Done</button></div>
+  <div class="panel" id="cmdPanel" style="width:min(96vw,680px);display:none;padding:0;overflow:hidden">
+    <div id="cmdBar" style="display:flex;align-items:center;gap:6px;padding:8px 12px;background:#2b2b2b;border-bottom:2px solid #555">
+      <b style="color:#ffd34d;font-size:16px;flex:1">Command Block</b>
+      <button class="btn" id="cmdHelp" style="margin:0;padding:5px 12px">Help</button>
+      <button class="btn" id="cmdTest" style="margin:0;padding:5px 12px">Test run</button>
+      <button class="btn primary" id="cmdOk" style="margin:0;padding:5px 12px">Done</button>
+    </div>
+    <div id="cmdEditWrap" style="display:flex;height:min(46vh,300px);background:#1a1a1a">
+      <div id="cmdGut" style="padding:8px 8px 8px 10px;font:13px/1.5 monospace;color:#666;text-align:right;user-select:none;overflow:hidden;background:#222;min-width:24px"></div>
+      <textarea id="cmdIn" spellcheck="false" wrap="off" placeholder="# One command per line, run from top to bottom&#10;/give diamond 5&#10;/time set night" style="flex:1;resize:none;border:0;outline:0;padding:8px;font:13px/1.5 monospace;background:#1a1a1a;color:#9cf29c;white-space:pre;overflow:auto"></textarea>
+    </div>
+    <div id="cmdManual" style="display:none;height:min(46vh,300px);overflow:auto;padding:10px 14px;background:#1a1a1a;color:#ddd;font-size:13px;text-align:left"></div>
+    <div id="cmdOut" style="padding:6px 12px;background:#222;border-top:2px solid #555;color:#9cd67f;font:12px monospace;min-height:34px;max-height:80px;overflow:auto;white-space:pre-wrap;text-align:left">Runs when it gets redstone power. Press Help for all commands.</div>
   </div>
   <div class="panel" id="signPanel" style="width:min(94vw,360px)">
     <h2>Edit Sign</h2>
@@ -5530,6 +5537,38 @@ function openChat() {
 
 // ---------- Commands: typed in chat with "/", or run by a Command Block when it gets redstone power ----------
 const CMD_MOBS = ['pig', 'cow', 'sheep', 'chicken', 'wolf', 'zombie', 'skeleton', 'creeper', 'spider'];
+const CMD_DOCS = [
+  { u: '/give <item> [count]', d: 'Puts items in your inventory. Use a name (or part of one) or an id number. Count is 1 to 576.', e: ['/give diamond 5', '/give iron sword', '/give 28 3'] },
+  { u: '/tp <x> <y> <z>', d: 'Teleports you. A ~ means "relative to the command block" (or to you when typed in chat).', e: ['/tp 0 40 0', '/tp ~ ~10 ~'] },
+  { u: '/setblock <x> <y> <z> <block>', d: 'Places a block (or air to remove one). Use a block name or id.', e: ['/setblock ~ ~1 ~ glass', '/setblock 10 20 10 air'] },
+  { u: '/summon <mob> [count]', d: 'Spawns up to 10 mobs next to the command block (or you). Mobs: ' + CMD_MOBS.join(', ') + '. Host only in multiplayer.', e: ['/summon pig 3', '/summon creeper'] },
+  { u: '/time set <value>', d: 'Sets the time of day in Survival. Values: sunrise, day, noon, sunset, night, midnight or a number 0-24000. Host only in multiplayer.', e: ['/time set night', '/time set 6000'] },
+  { u: '/weather <type>', d: 'Changes the weather for you: clear, rain or storm.', e: ['/weather storm'] },
+  { u: '/say <text>', d: 'Sends a chat message to everyone in the world.', e: ['/say Welcome to my world!'] },
+  { u: '/heal', d: 'Restores your health to full.', e: ['/heal'] },
+  { u: '/help', d: 'Lists the commands in chat.', e: [] }
+];
+function cmdManualFill(el) {
+  el.textContent = '';
+  const add = (tag, text, css) => { const n = document.createElement(tag); n.textContent = text; if (css) n.style.cssText = css; el.appendChild(n); return n; };
+  add('div', 'Command Block manual', 'font-size:16px;color:#ffd34d;font-weight:bold;margin-bottom:6px');
+  add('div', 'How it works', 'color:#9cd67f;font-weight:bold;margin-top:6px');
+  for (const t of ['Write one command per line. They run from top to bottom each time the block gets redstone power (lever, redstone dust).',
+    'Lines starting with # are notes and are skipped. Blank lines are skipped. Up to 20 lines.',
+    '~ means "where the command block is" (for /tp and /setblock), so ~ ~1 ~ is the block right above it.',
+    'Items and blocks can be written by name (iron sword, glass) or by id number.',
+    'Commands also work in chat when you type them with a /. They need Creative mode, or you must be the world owner.',
+    '"Test run" runs your code right now and shows the results below.'])
+    add('div', '\u2022 ' + t, 'margin:3px 0');
+  add('div', 'Commands', 'color:#9cd67f;font-weight:bold;margin-top:10px');
+  for (const c of CMD_DOCS) {
+    add('div', c.u, 'font:bold 13px monospace;color:#9cf29c;margin-top:8px');
+    add('div', c.d, 'margin:2px 0 2px 10px');
+    for (const x of c.e) add('div', x, 'font:12px monospace;color:#aaa;margin-left:20px');
+  }
+  add('div', 'Example', 'color:#9cd67f;font-weight:bold;margin-top:10px');
+  add('pre', '# a welcome trap\n/say Watch out!\n/summon zombie 2\n/setblock ~ ~1 ~ glass\n/give iron sword', 'font:12px monospace;color:#aaa;background:#111;padding:8px;border-radius:4px');
+}
 function cmdFindItem(q) {
   q = String(q || '').toLowerCase().replace(/^minecraft:/, '').replace(/_/g, ' ').trim();
   if (!q) return 0;
@@ -5569,7 +5608,7 @@ function cmdExec(line, ctx) {
   const cmd = (parts.shift() || '').toLowerCase();
   const ox = ctx.block ? ctx.block[0] + 0.5 : player.x, oy = ctx.block ? ctx.block[1] : player.y, oz = ctx.block ? ctx.block[2] + 0.5 : player.z;
   if (!cmd) return 'Type a command, e.g. /help';
-  if (cmd === 'help') return 'Commands: /time set <day|noon|night|midnight|0-24000>, /weather <clear|rain|storm>, /give <item> [count], /tp <x> <y> <z>, /setblock <x> <y> <z> <block>, /summon <mob> [count], /say <text>, /heal';
+  if (cmd === 'help') return 'Commands: ' + CMD_DOCS.map((c) => c.u).join(', ') + '. Command blocks have a full manual under Help.';
   if (cmd === 'say') { const t = parts.join(' ').slice(0, 120); if (!t) return 'Usage: /say <text>'; broadcastChat(t); return ''; }
   if (cmd === 'time') {
     if (parts[0] !== 'set' || !parts[1]) return 'Usage: /time set <day|noon|night|midnight|0-24000>';
@@ -5641,8 +5680,12 @@ function chunkLoadedAt(x, z) { return getBlock(x, 1, z) !== undefined && Number.
 function cmdBlockRun(x, y, z, forTest) {
   const sg = signs.get(x + ',' + y + ',' + z);
   if (!sg || !sg.text.startsWith('#cmd ')) return forTest ? 'No command set.' : '';
-  const msg = cmdExec(sg.text.slice(5), { block: [x, y, z] });
-  if (msg && !forTest) mpToast(msg);
+  const lines = sg.text.slice(5).split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#') && !l.startsWith('//')).slice(0, 20);
+  if (!lines.length) return forTest ? 'No command set.' : '';
+  const out = [];
+  for (const l of lines) { const m = cmdExec(l, { block: [x, y, z] }); if (m) out.push(forTest ? l + '  ->  ' + m : m); }
+  const msg = out.join('\n');
+  if (msg && !forTest) mpToast(out[out.length - 1]);
   return msg;
 }
 function chatSend() {
@@ -6953,7 +6996,7 @@ $('frCopy').onclick = () => { try { navigator.clipboard.writeText(myFid()); mpTo
 const SIGN_LINES = 4, SIGN_W = 15;
 const getSignKeyOk = (k) => /^-?\d+,\d+,-?\d+$/.test(k);
 function cleanSign(t) {
-  if (typeof t === 'string' && t.startsWith('#cmd ')) return '#cmd ' + t.slice(5).replace(/[\u0000-\u001f]/g, ' ').slice(0, 100);   // a command block's command
+  if (typeof t === 'string' && t.startsWith('#cmd ')) return '#cmd ' + t.slice(5).replace(/\r/g, '').split('\n').slice(0, 20).map((l) => l.replace(/[\u0000-\u001f]/g, ' ').slice(0, 100)).join('\n').slice(0, 700);   // a command block's command
   return String(t || '').replace(/[\u0000-\u0009\u000b-\u001f]/g, '').split('\n').slice(0, SIGN_LINES).map(l => l.slice(0, SIGN_W)).join('\n').replace(/\n+$/, '');
 }
 let editingSign = null;
@@ -6969,6 +7012,17 @@ function openSignEditor(x, y, z) {
 }
 let editingCmd = null;
 function cmdAllowedHere() { return !isSurvival() || isWorldOwner(); }
+function cmdGutter() {
+  const n = Math.max(1, $('cmdIn').value.split('\n').length);
+  let h = ''; for (let i = 1; i <= n; i++) h += i + '<br>';
+  $('cmdGut').innerHTML = h; $('cmdGut').scrollTop = $('cmdIn').scrollTop;
+}
+function cmdShowManual(on) {
+  $('cmdManual').style.display = on ? 'block' : 'none';
+  $('cmdEditWrap').style.display = on ? 'none' : 'flex';
+  $('cmdHelp').textContent = on ? 'Back to code' : 'Help';
+  if (on) { cmdManualFill($('cmdManual')); $('cmdManual').scrollTop = 0; } else $('cmdIn').focus();
+}
 function openCmdEditor(x, y, z) {
   if (!cmdAllowedHere()) { mpToast('Only creative mode or the world owner can edit command blocks'); return; }
   const k = x + ',' + y + ',' + z;
@@ -6976,7 +7030,8 @@ function openCmdEditor(x, y, z) {
   editingCmd = [x, y, z];
   const t = signs.get(k).text;
   $('cmdIn').value = t.startsWith('#cmd ') ? t.slice(5) : '';
-  $('cmdOut').textContent = '';
+  $('cmdOut').textContent = 'Runs when it gets redstone power. Press Help for all commands.';
+  cmdShowManual(false); cmdGutter();
   $('cmdPanel').style.display = ''; $('signPanel').style.display = 'none';
   openScreen('sign');
   setTimeout(() => $('cmdIn').focus(), 50);
@@ -6984,11 +7039,19 @@ function openCmdEditor(x, y, z) {
 function saveCmdEditor() {
   if (!editingCmd) return;
   const [x, y, z] = editingCmd, s = signs.get(x + ',' + y + ',' + z);
-  if (s && isCmdBlk(getBlock(x, y, z))) { s.text = cleanSign('#cmd ' + $('cmdIn').value.trim()); mpSendSign(x, y, z); worldDirty = true; }
+  if (s && isCmdBlk(getBlock(x, y, z))) { s.text = cleanSign('#cmd ' + $('cmdIn').value.replace(/\s+$/, '')); mpSendSign(x, y, z); worldDirty = true; }
 }
-$('cmdIn').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); finishSign(true); } if (e.key === 'Escape') finishSign(true); });
+$('cmdIn').addEventListener('keydown', (e) => {
+  e.stopPropagation();
+  if (e.key === 'Escape') { e.preventDefault(); finishSign(true); }
+  else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $('cmdTest').click(); }
+  else if (e.key === 'Tab') { e.preventDefault(); const t = $('cmdIn'), a = t.selectionStart; t.setRangeText('  ', a, t.selectionEnd, 'end'); cmdGutter(); }
+});
+$('cmdIn').addEventListener('input', cmdGutter);
+$('cmdIn').addEventListener('scroll', () => { $('cmdGut').scrollTop = $('cmdIn').scrollTop; });
+$('cmdHelp').onclick = () => cmdShowManual($('cmdManual').style.display === 'none');
 $('cmdOk').onclick = () => finishSign(true);
-$('cmdTest').onclick = () => { saveCmdEditor(); const [x, y, z] = editingCmd; $('cmdOut').textContent = cmdBlockRun(x, y, z, true) || 'Ran.'; };
+$('cmdTest').onclick = () => { if (!editingCmd) return; saveCmdEditor(); const [x, y, z] = editingCmd; $('cmdOut').textContent = cmdBlockRun(x, y, z, true) || 'Ran (nothing to report).'; };
 function finishSign(save) {
   if (editingCmd) { if (save) saveCmdEditor(); editingCmd = null; $('cmdPanel').style.display = 'none'; $('signPanel').style.display = ''; closeScreen(); return; }
   if (editingSign && save) {
