@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.63.0</title>
+<title>MinecraftZ v5.64.0</title>
 <script>
 // Admin page from this same file: add #admin (or ?admin) to the end of the address, e.g. MinecraftZ-v5.53.1.html#admin
 (function () {
@@ -350,7 +350,7 @@ if ("serviceWorker" in navigator) {
     <div id="pubList" style="max-height:34vh;overflow:auto;margin-bottom:6px"></div>
     <div style="text-align:center"><button class="btn" id="pubRefresh">Refresh list</button></div>
     <h3 style="margin:12px 0 4px;font-size:15px">Join by code</h3>
-    <div class="hint">Paste a join link or cloud code (long, starts with MCZ2.) to join a cloud world any time. For a normal world, enter its short code (like ABCD-1234); the owner must be online in it.</div>
+    <div class="hint">Enter a join code (like ABCD-1234). Codes for cloud worlds work any time; for a normal world the owner must be online in it. Old long codes (starting with MCZ2.) still work too.</div>
     <div class="row"><span>Join code</span><input type="text" id="jcCode" placeholder="Code or link" style="width:230px"></div>
     <div class="hint" id="jcStatus"></div>
     <div style="text-align:center;margin-top:12px"><button class="btn primary" id="jcGo">Join</button><button class="btn" id="jcBack">Back</button></div>
@@ -5190,7 +5190,7 @@ function renderWorldList() {
         if (!confirm(`Add caves and ores to "${w.name}"? They appear in the terrain under and around your builds. Your placed blocks stay as they are, but a cave can open beneath a build. This cannot be undone.`)) return;
         w.caves = true; saveWorldList(); renderWorldList();
       })]),
-      ...(w.cloud ? [mk('Create / copy builder invite', async () => { try { const link = await createCloudInvite(w, 'builder'); try { await navigator.clipboard.writeText(link); mpToast('Builder invite copied.'); } catch(e) { prompt('Builder invite link', link); } } catch(e) { mpToast('Could not create invite: '+e.message); } }), mk('Create / copy visitor invite', async () => { try { const link = await createCloudInvite(w, 'visitor'); try { await navigator.clipboard.writeText(link); mpToast('Visitor invite copied.'); } catch(e) { prompt('Visitor invite link', link); } } catch(e) { mpToast('Could not create invite: '+e.message); } })]
+      ...(w.cloud ? [mk('Create / copy builder invite', async () => { try { const link = await createCloudInvite(w, 'builder'); try { await navigator.clipboard.writeText(link); mpToast('Invite code copied.'); } catch(e) { prompt('Invite code (friends type it under Worlds > Join with a code)', link); } } catch(e) { mpToast('Could not create invite: '+e.message); } }), mk('Create / copy visitor invite', async () => { try { const link = await createCloudInvite(w, 'visitor'); try { await navigator.clipboard.writeText(link); mpToast('Visitor invite copied.'); } catch(e) { prompt('Visitor invite link', link); } } catch(e) { mpToast('Could not create invite: '+e.message); } })]
                   : w.remote || w.brawl ? [] : [mk('Upload to cloud', () => uploadToCloud(w))]),
       ...(ownsEntry(w) ? [mk('World Settings', () => { wsTarget = w; openScreen('wset'); })] : []),
       mk('Rename', () => {
@@ -5239,7 +5239,7 @@ function updatePauseInfo() {
     l1b.textContent = '';
     const ls = document.createElement('span');
     ls.id = 'pauseSeed'; ls.textContent = 'Copy join link'; ls.title = 'Friends can open this any time, even when you are away';
-    ls.onclick = async (e) => { e.stopPropagation(); try { const link = await createCloudInvite(currentWorld, 'builder'); try { await navigator.clipboard.writeText(link); mpToast('Builder invite copied'); } catch (err) { prompt('Friend invite link', link); } } catch (err) { mpToast('Could not create invite: ' + err.message); } };
+    ls.onclick = async (e) => { e.stopPropagation(); try { const link = await createCloudInvite(currentWorld, 'builder'); try { await navigator.clipboard.writeText(link); mpToast('Invite code copied'); } catch (err) { prompt('Invite code (friends type it under Worlds > Join with a code)', link); } } catch (err) { mpToast('Could not create invite: ' + err.message); } };
     l1b.append('Cloud world: ', ls);
   }
   info.append(l1, l1b, l2);
@@ -5327,8 +5327,9 @@ function cloudStop(){cloudPlayers.clear();clearInterval(cloudTimer);cloudTimer=n
 window.addEventListener('pagehide',()=>{if(isCloud())cloudFlush(true);});
 async function startCloudWorld(entry){if(cloudLoading)return;chatJoinAt=Date.now();cloudLoading=true;mpToast('Loading cloud world...');try{const d=await cloudReq(CLOUD_API,'/api/worlds/'+entry.cid,'GET',undefined,entry.cloudToken);if(!d||!d.meta)throw Error('World data missing.');const c=d.meta.settings||{};Object.assign(entry,{name:String(d.meta.name||entry.name).slice(0,32),seed:Number(c.seed)||entry.seed,seedText:String(c.seedText||c.seed||entry.seed),mode:['survival','hideandseek'].includes(c.mode)?c.mode:'creative',difficulty:c.difficulty||'normal',mobs:c.mobs!==false,pvp:entry.pvp===undefined?c.pvp===true:entry.pvp===true,caves:c.caves===true,hsMap:Number(c.hsMap)|0,dayLen:c.dayLen||6,epoch:Number(c.epoch)||entry.epoch||Date.now(),mods:Array.isArray(c.mods)?c.mods:[],modIds:c.modIds&&typeof c.modIds==='object'?c.modIds:{},cloudRole:d.role||entry.cloudRole||'visitor'});cloudLoading=false;startWorld(entry,d);lockGame();}catch(e){cloudLoading=false;mpToast('Could not open cloud world: '+e.message);}}
 async function createCloudEntry(entry){try{const d=await cloudReq(CLOUD_API,'/api/worlds','POST',{name:entry.name,visibility:entry.vis==='public'?'public':'private',settings:cloudMeta(entry).settings});Object.assign(entry,{cloud:true,cid:d.id,curl:CLOUD_API,cloudToken:d.ownerToken,ownerToken:d.ownerToken,cloudRole:'owner',epoch:Date.now(),rid:d.id});return true;}catch(e){mpToast('Could not create cloud world: '+e.message);return false;}}
-async function createCloudInvite(w,role='builder'){const d=await cloudReq(CLOUD_API,'/api/worlds/'+w.cid+'/invites','POST',{role},w.ownerToken||w.cloudToken);w.inviteToken=d.token;saveWorldList();return cloudLink(w);}
-async function joinCloudCode(code,setStatus){const pc=parseCloudCode(code);if(!pc){setStatus('That is not a valid MinecraftZ cloud invite.');return;}setStatus('Checking invite...');try{const j=await cloudReq(CLOUD_API,'/api/worlds/'+pc.c+'/join','POST',{invite:pc.t});let w=worlds.find(x=>x.cid===pc.c);if(!w){w={id:newId(),name:String(j.meta.name||'Cloud world').slice(0,32),seed:0,seedText:'',mode:'creative',difficulty:'normal',mobs:true,caves:false,dayLen:6,cloud:true,cid:pc.c,curl:CLOUD_API,created:Date.now(),played:Date.now()};worlds.push(w);}Object.assign(w,{cloud:true,cid:pc.c,rid:pc.c,curl:CLOUD_API,cloudToken:pc.t,inviteToken:pc.t,cloudRole:j.role});saveWorldList();if(inGame)quitToMenu();screen=null;startCloudWorld(w);}catch(e){setStatus(e.message||'Could not join that world.');}}
+async function createCloudInvite(w,role='builder'){const d=await cloudReq(CLOUD_API,'/api/worlds/'+w.cid+'/invites','POST',{role},w.ownerToken||w.cloudToken);w.inviteToken=d.token;saveWorldList();return await cloudShortCode(w);}
+async function cloudShortCode(w){try{const r=await cloudReq(CLOUD_API,'/api/codes','POST',{cid:w.cid,token:w.inviteToken});if(r&&/^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(r.code))return r.code;}catch(e){}return cloudLink(w);}
+async function joinCloudCode(code,setStatus){const pc=(code&&typeof code==='object')?code:parseCloudCode(code);if(!pc){setStatus('That is not a valid MinecraftZ cloud invite.');return;}setStatus('Checking invite...');try{const j=await cloudReq(CLOUD_API,'/api/worlds/'+pc.c+'/join','POST',{invite:pc.t});let w=worlds.find(x=>x.cid===pc.c);if(!w){w={id:newId(),name:String(j.meta.name||'Cloud world').slice(0,32),seed:0,seedText:'',mode:'creative',difficulty:'normal',mobs:true,caves:false,dayLen:6,cloud:true,cid:pc.c,curl:CLOUD_API,created:Date.now(),played:Date.now()};worlds.push(w);}Object.assign(w,{cloud:true,cid:pc.c,rid:pc.c,curl:CLOUD_API,cloudToken:pc.t,inviteToken:pc.t,cloudRole:j.role});saveWorldList();if(inGame)quitToMenu();screen=null;startCloudWorld(w);}catch(e){setStatus(e.message||'Could not join that world.');}}
 async function uploadToCloud(w){if(!confirm('Create a cloud copy of "'+w.name+'"? Your local world will remain available.'))return;let d=null;try{d=JSON.parse(localStorage.getItem(saveKeyFor(w))||'null');}catch(e){}const tmp=Object.assign({},w);if(!await createCloudEntry(tmp))return;try{const edits=[],ss=[];if(d&&d.edits)for(const ck in d.edits){const ar=d.edits[ck],chunk=ck.replace(',','_');for(let i=0;i+1<ar.length;i+=2)edits.push({chunk,blockIndex:ar[i],value:String(ar[i+1])});}if(d&&Array.isArray(d.signs))for(const q of d.signs){const p=String(q[0]).split(',');ss.push({coords:p.join('_'),value:JSON.stringify({t:cleanSign(q[1]),f:q[2]===1?1:0})});}for(let i=0;i<edits.length;i+=250)await cloudReq(CLOUD_API,'/api/worlds/'+tmp.cid+'/edits','POST',{edits:edits.slice(i,i+250)},tmp.ownerToken);for(let i=0;i<ss.length;i+=100)await cloudReq(CLOUD_API,'/api/worlds/'+tmp.cid+'/signs','POST',{signs:ss.slice(i,i+100)},tmp.ownerToken);}catch(e){mpToast('Cloud copy failed: '+e.message);return;}Object.assign(w,{cloud:true,cid:tmp.cid,curl:CLOUD_API,cloudToken:tmp.ownerToken,ownerToken:tmp.ownerToken,cloudRole:'owner',epoch:tmp.epoch,rid:tmp.cid});saveWorldList();renderWorldList();mpToast('Cloud copy created. Your local world is still safe.');}
 async function testCloud(){const m=$('sCloudMsg');m.textContent='Testing Cloudflare...';try{const d=await cloudReq(CLOUD_API,'/api/health');m.textContent=d.ok?'Connected to MinecraftZ cloud worlds.':'Unexpected response.';}catch(e){m.textContent='Could not connect: '+e.message;}}
 $('sCloud').value=CLOUD_API;$('sCloud').addEventListener('keydown',e=>e.stopPropagation());$('sCloudTest').onclick=testCloud;
@@ -6973,6 +6974,10 @@ $('jcGo').onclick = () => {
   let c = $('jcCode').value.trim().toUpperCase().replace(/\s+/g, '');
   if (c.length === 8 && !c.includes('-')) c = c.slice(0, 4) + '-' + c.slice(4);
   if (!ID_RE.test(c)) { $('jcStatus').textContent = 'That is not a join code. It looks like ABCD-1234.'; return; }
+  $('jcStatus').textContent = 'Checking that code...';
+  cloudReq(CLOUD_API, '/api/codes/' + c).then((r) => { if (screen === 'joincode' && r && r.c && r.t) joinCloudCode({ c: r.c, t: r.t }, (t) => { $('jcStatus').textContent = t; }); else joinRoomCode(c); }).catch(() => { if (screen === 'joincode') joinRoomCode(c); });
+};
+function joinRoomCode(c) {
   if (!settings.online) { $('jcStatus').textContent = 'Turn on Go online in Settings first.'; return; }
   $('jcStatus').textContent = 'Looking for that world...';
   mpPeek(c, (info) => {

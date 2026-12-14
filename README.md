@@ -6,6 +6,9 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.64.0
+- Cloud world invites are short join codes again (like `ABCD-1234`) instead of the long `MCZ2.` ones. "Create / copy invite" copies the short code; friends type it under Worlds > Join with a code. Old MCZ2 codes still work. The worker needs to redeploy for this (new `/api/codes`).
+
 ### v5.63.0
 - New admin commands for the **world owner**: `/kick <player> [reason]`, `/ban <player> [reason]`, `/unban <player>` and `/banlist`. A ban stops that player (by name and by device) from joining the world again. They work in worlds you host; cloud worlds are still handled from the admin page. They are also in the command block manual.
 

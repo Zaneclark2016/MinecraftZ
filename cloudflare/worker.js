@@ -139,6 +139,17 @@ export default {
         return cors(json({ error: "Not found." }, 404));
       }
 
+      if (url.pathname === "/api/codes" && request.method === "POST") {
+        const body = await request.json().catch(() => ({}));
+        if (!/^[a-f0-9]{24}$/.test(String(body.cid || "")) || typeof body.token !== "string" || body.token.length < 32 || body.token.length > 200) return cors(json({ error: "Bad request." }, 400));
+        return cors(await env.REGISTRY.get(env.REGISTRY.idFromName("registry")).fetch("https://registry.internal/code-new", { method: "POST", headers: { "x-ip": request.headers.get("cf-connecting-ip") || "?" }, body: JSON.stringify({ cid: body.cid, token: body.token }) }));
+      }
+      if (url.pathname.startsWith("/api/codes/") && request.method === "GET") {
+        const code = url.pathname.slice(11).toUpperCase();
+        if (!/^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code)) return cors(json({ error: "Not found." }, 404));
+        return cors(await env.REGISTRY.get(env.REGISTRY.idFromName("registry")).fetch("https://registry.internal/code-get?c=" + code, { headers: { "x-ip": request.headers.get("cf-connecting-ip") || "?" } }));
+      }
+
       if (url.pathname === "/api/realms" && request.method === "GET") {
         return cors(await env.REGISTRY.get(env.REGISTRY.idFromName("registry")).fetch("https://registry.internal/counts"));
       }
@@ -416,10 +427,19 @@ export class Registry {
     this.sql.exec("CREATE TABLE IF NOT EXISTS pub (id TEXT PRIMARY KEY, name TEXT NOT NULL, mode TEXT NOT NULL, created INTEGER NOT NULL, seen INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS online (cid TEXT PRIMARY KEY, name TEXT NOT NULL, acct TEXT NOT NULL, state TEXT NOT NULL, world TEXT NOT NULL, kind TEXT NOT NULL, mode TEXT NOT NULL, seen INTEGER NOT NULL)");
     try { this.sql.exec("ALTER TABLE online ADD COLUMN wid TEXT NOT NULL DEFAULT ''"); } catch (e) {}
+    this.sql.exec("CREATE TABLE IF NOT EXISTS codes (code TEXT PRIMARY KEY, cid TEXT NOT NULL, token TEXT NOT NULL, created INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS accts (username TEXT PRIMARY KEY, last_seen INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS bans (username TEXT PRIMARY KEY, until INTEGER NOT NULL, reason TEXT NOT NULL, at INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS kicks (cid TEXT PRIMARY KEY, reason TEXT NOT NULL, at INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS worldbans (wid TEXT NOT NULL, who TEXT NOT NULL, label TEXT NOT NULL, wname TEXT NOT NULL, until INTEGER NOT NULL, reason TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (wid, who))");
+  }
+  rl(ip, max) {   // simple per-IP limit: at most `max` calls per minute
+    const now = Date.now();
+    if (!this.rlMap) this.rlMap = new Map();
+    if (this.rlMap.size > 5000) this.rlMap.clear();
+    const k = String(ip || "?"), e = this.rlMap.get(k);
+    if (!e || now - e.t > 60000) { this.rlMap.set(k, { t: now, n: 1 }); return true; }
+    e.n++; return e.n <= max;
   }
   async fetch(request) {
     const url = new URL(request.url);
@@ -462,6 +482,28 @@ export class Registry {
         if (wb) return json({ ok: true, kick: { type: "worldban", until: wb.until, reason: wb.reason } });
       }
       return json({ ok: true });
+    }
+    if (url.pathname === "/code-new" && request.method === "POST") {
+      if (!this.rl(request.headers.get("x-ip"), 20)) return json({ error: "Too many requests. Wait a minute." }, 429);
+      const b = await request.json();
+      const old = this.sql.exec("SELECT code FROM codes WHERE cid = ? AND token = ?", String(b.cid), String(b.token)).toArray()[0];
+      if (old) return json({ code: old.code });
+      if (this.sql.exec("SELECT COUNT(*) AS n FROM codes").toArray()[0].n > 50000) return json({ error: "Too many codes." }, 503);
+      const AL = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      for (let tries = 0; tries < 8; tries++) {
+        const a = crypto.getRandomValues(new Uint8Array(8));
+        let c = ""; for (let i = 0; i < 8; i++) { c += AL[a[i] % 32]; if (i === 3) c += "-"; }
+        if (this.sql.exec("SELECT 1 FROM codes WHERE code = ?", c).toArray().length) continue;
+        this.sql.exec("INSERT INTO codes (code, cid, token, created) VALUES (?, ?, ?, ?)", c, String(b.cid), String(b.token), Date.now());
+        return json({ code: c });
+      }
+      return json({ error: "Try again." }, 503);
+    }
+    if (url.pathname === "/code-get") {
+      if (!this.rl(request.headers.get("x-ip"), 30)) return json({ error: "Too many tries. Wait a minute." }, 429);
+      const r = this.sql.exec("SELECT cid, token FROM codes WHERE code = ?", url.searchParams.get("c") || "").toArray()[0];
+      if (!r) return json({ error: "Not found." }, 404);
+      return json({ c: r.cid, t: r.token });
     }
     if (url.pathname === "/counts") {
       const rows = this.sql.exec("SELECT wid, COUNT(*) AS n FROM online WHERE state = 'world' AND wid != '' AND seen > ? GROUP BY wid", Date.now() - 120000).toArray();
