@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.64.0</title>
+<title>MinecraftZ v5.64.1</title>
 <script>
 // Admin page from this same file: add #admin (or ?admin) to the end of the address, e.g. MinecraftZ-v5.53.1.html#admin
 (function () {
@@ -5559,7 +5559,7 @@ function cmdManualFill(el) {
   add('div', 'Command Block manual', 'font-size:16px;color:#ffd34d;font-weight:bold;margin-bottom:6px');
   add('div', 'How it works', 'color:#9cd67f;font-weight:bold;margin-top:6px');
   for (const t of ['Write one command per line. They run from top to bottom each time the block gets redstone power (lever, redstone dust).',
-    'Lines starting with # are notes and are skipped. Blank lines are skipped. Up to 20 lines.',
+    'Lines starting with # are notes and are skipped. Blank lines are skipped. Up to 100 lines per block.',
     '~ means "where the command block is" (for /tp and /setblock), so ~ ~1 ~ is the block right above it.',
     'Items and blocks can be written by name (iron sword, glass) or by id number.',
     'Commands also work in chat when you type them with a /. They need Creative mode, or you must be the world owner.',
@@ -5663,6 +5663,7 @@ function cmdExec(line, ctx) {
       if (isFluid(id) || id === 14) return 'That block cannot be placed this way.';
     }
     if (!chunkLoadedAt(x, z)) return 'That place is not loaded.';
+    if (ctx.run && ++ctx.run.blocks > 300) return 'Too many /setblock in one run (300 at most).';
     setBlock(x, y, z, id);
     return 'Block placed.';
   }
@@ -5672,6 +5673,7 @@ function cmdExec(line, ctx) {
     if (MP.role === 'client') return 'Only the host can summon mobs.';
     if (brawlWorld) return 'Not in this game mode.';
     const n = Math.max(1, Math.min(10, parts[1] ? Math.floor(Number(parts[1])) || 1 : 1));
+    if (ctx.run && (ctx.run.mobs += n) > 30) return 'Too many mobs in one run (30 at most).';
     for (let i = 0; i < n; i++) {
       const a = Math.random() * 6.283, d = ctx.block ? 1.5 + Math.random() : 2.5 + Math.random() * 1.5;
       mobs.push(makeMobOfType(t, ox + Math.cos(a) * d, oy + (ctx.block ? 1.2 : 0.1), oz + Math.sin(a) * d));
@@ -5714,10 +5716,10 @@ function chunkLoadedAt(x, z) { return getBlock(x, 1, z) !== undefined && Number.
 function cmdBlockRun(x, y, z, forTest) {
   const sg = signs.get(x + ',' + y + ',' + z);
   if (!sg || !sg.text.startsWith('#cmd ')) return forTest ? 'No command set.' : '';
-  const lines = sg.text.slice(5).split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#') && !l.startsWith('//')).slice(0, 20);
+  const lines = sg.text.slice(5).split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#') && !l.startsWith('//')).slice(0, 100);
   if (!lines.length) return forTest ? 'No command set.' : '';
-  const out = [];
-  for (const l of lines) { const m = cmdExec(l, { block: [x, y, z] }); if (m) out.push(forTest ? l + '  ->  ' + m : m); }
+  const out = [], run = { mobs: 0, blocks: 0 };
+  for (const l of lines) { const m = cmdExec(l, { block: [x, y, z], run }); if (m) out.push(forTest ? l + '  ->  ' + m : m); }
   const msg = out.join('\n');
   if (msg && !forTest) mpToast(out[out.length - 1]);
   return msg;
@@ -7040,7 +7042,7 @@ $('frCopy').onclick = () => { try { navigator.clipboard.writeText(myFid()); mpTo
 const SIGN_LINES = 4, SIGN_W = 15;
 const getSignKeyOk = (k) => /^-?\d+,\d+,-?\d+$/.test(k);
 function cleanSign(t) {
-  if (typeof t === 'string' && t.startsWith('#cmd ')) return '#cmd ' + t.slice(5).replace(/\r/g, '').split('\n').slice(0, 20).map((l) => l.replace(/[\u0000-\u001f]/g, ' ').slice(0, 100)).join('\n').slice(0, 700);   // a command block's command
+  if (typeof t === 'string' && t.startsWith('#cmd ')) return '#cmd ' + t.slice(5).replace(/\r/g, '').split('\n').slice(0, 100).map((l) => l.replace(/[\u0000-\u001f]/g, ' ').slice(0, 100)).join('\n').slice(0, 5000);   // a command block's command
   return String(t || '').replace(/[\u0000-\u0009\u000b-\u001f]/g, '').split('\n').slice(0, SIGN_LINES).map(l => l.slice(0, SIGN_W)).join('\n').replace(/\n+$/, '');
 }
 let editingSign = null;

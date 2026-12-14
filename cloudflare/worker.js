@@ -403,7 +403,7 @@ export class World {
         if (!Array.isArray(body.signs) || body.signs.length > 100) return json({ error: "Send up to 100 signs per request." }, 400);
         for (const sign of body.signs) {
           if (typeof sign.coords !== "string" || sign.coords.length > 100 ||
-              typeof sign.value !== "string" || sign.value.length > 1000) continue;
+              typeof sign.value !== "string" || sign.value.length > (sign.value.includes('"t":"#cmd ') ? 8000 : 1000)) continue;
           this.sql.exec(
             "INSERT INTO signs (coords, value) VALUES (?, ?) ON CONFLICT(coords) DO UPDATE SET value = excluded.value",
             sign.coords, sign.value

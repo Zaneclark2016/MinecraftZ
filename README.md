@@ -6,6 +6,9 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.64.1
+- Command blocks now take up to **100 lines** (5,000 characters) instead of 20. To keep a block from freezing the game, one run can summon at most 30 mobs and place at most 300 blocks. (Cloud worlds need the worker redeploy for the longer code.)
+
 ### v5.64.0
 - Cloud world invites are short join codes again (like `ABCD-1234`) instead of the long `MCZ2.` ones. "Create / copy invite" copies the short code; friends type it under Worlds > Join with a code. Old MCZ2 codes still work. The worker needs to redeploy for this (new `/api/codes`).
 
