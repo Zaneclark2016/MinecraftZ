@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.68.0</title>
+<title>MinecraftZ v5.69.0</title>
 <script>
 // Admin page from this same file: add #admin (or ?admin) to the end of the address, e.g. MinecraftZ-v5.53.1.html#admin
 (function () {
@@ -88,10 +88,21 @@
   .btn:hover { background: #666; border-color: #ffd166; }
   .btn.primary { background: #3d8f3d; border-color: #8fd68f; }
   .btn:disabled { opacity: 0.4; cursor: default; }
-  #settings, #wset, #realms, #invScreen, #recipeBook, #friends, #signEditor, #joinPanel, #acctPanel, #shop, #ttt, #modsPage {
+  #settings, #wset, #realms, #character, #invScreen, #recipeBook, #friends, #signEditor, #joinPanel, #acctPanel, #shop, #ttt, #modsPage {
     display: none; position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,0.78);
     color: #fff; align-items: center; justify-content: center; overflow: auto;
   }
+  #character { align-items: flex-start; }
+  #character .panel { margin: auto; width: min(94vw, 760px); }
+  #character .opt { display: flex; align-items: center; gap: 6px; margin: 7px 0; flex-wrap: wrap; }
+  #character .opt > span { width: 74px; color: #ddd; font-size: 14px; }
+  #character .sw { width: 24px; height: 24px; border-radius: 6px; border: 2px solid #555; padding: 0; cursor: pointer; }
+  #character .sw:hover { border-color: #fff; }
+  #character .sw.on { border-color: #ffd166; box-shadow: 0 0 0 2px #ffd16666; }
+  #character input[type=color] { width: 30px; height: 30px; padding: 0; border: 2px dashed #777; border-radius: 6px; background: none; cursor: pointer; }
+  #character .sty { padding: 4px 10px; margin: 0; font-size: 13px; }
+  #character .sty.on { background: #3d8f3d; border-color: #8fd68f; }
+  #charPrev { image-rendering: pixelated; background: radial-gradient(circle at 50% 35%, #4a5a6a, #232a33); border: 2px solid #555; border-radius: 10px; width: min(78vw, 300px); max-height: 42vh; object-fit: contain; }
   #tttGrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; width: min(78vw, 300px); margin: 12px auto; }
   .tttc { aspect-ratio: 1; font: bold 44px/1 system-ui, sans-serif; background: #3a3a40; color: #fff; border: 2px solid #666; border-radius: 8px; cursor: pointer; padding: 0; }
   .tttc:disabled { cursor: default; }
@@ -271,7 +282,7 @@ if ("serviceWorker" in navigator) {
     <div class="row"><span>Go online (join others in the same seed)</span><input type="checkbox" id="mmOnline"></div>
     <h2 style="margin-top:12px">Worlds</h2>
     <div id="worldList"></div>
-    <div style="text-align:center;margin-top:12px"><button class="btn primary" id="mmNew">Create World</button><button class="btn" id="mmJoin">Worlds</button><button class="btn" id="mmRealms">Realms</button><button class="btn" id="mmMods">Mods</button><button class="btn" id="mmAcct">Account</button><button class="btn" id="mmFriends">Friends</button><button class="btn" id="mmSettings">Settings</button></div>
+    <div style="text-align:center;margin-top:12px"><button class="btn primary" id="mmNew">Create World</button><button class="btn" id="mmJoin">Worlds</button><button class="btn" id="mmRealms">Realms</button><button class="btn" id="mmMods">Mods</button><button class="btn" id="mmChar">Character</button><button class="btn" id="mmAcct">Account</button><button class="btn" id="mmFriends">Friends</button><button class="btn" id="mmSettings">Settings</button></div>
   </div>
 </div>
 <div id="createPanel">
@@ -364,6 +375,18 @@ if ("serviceWorker" in navigator) {
     <div class="hint" id="frState"></div>
     <div id="frList" style="max-height:42vh;overflow:auto"></div>
     <div style="text-align:center;margin-top:12px"><button class="btn primary" id="frBack">Done</button></div>
+  </div>
+</div>
+<div id="character">
+  <div class="panel" style="min-width:min(94vw,360px);max-width:780px">
+    <h2>Character</h2>
+    <div class="hint" id="charName" style="margin-bottom:8px"></div>
+    <div style="display:flex;gap:18px;flex-wrap:wrap;justify-content:center;align-items:flex-start">
+      <div style="text-align:center"><canvas id="charPrev" width="304" height="280"></canvas><div class="hint" style="margin-top:4px">Front and back</div></div>
+      <div style="flex:1;min-width:min(86vw,330px)" id="charOpts"></div>
+    </div>
+    <div class="hint" style="margin-top:10px">Your look is saved on this device. Showing it on your character in the game world is coming in the next update.</div>
+    <div style="text-align:center;margin-top:10px"><button class="btn" id="charRand">Randomize</button><button class="btn" id="charReset">Reset</button><button class="btn primary" id="charBack">Done</button></div>
   </div>
 </div>
 <div id="realms">
@@ -1108,7 +1131,7 @@ atlasCanvas.height = ROWS * T;
     const n = jit(6); const streak = ((x * 3 + y * 5) % 11 === 0) ? 18 : 0;
     return [24 + n + streak, 14 + n * 0.5 + streak * 0.4, 42 + n + streak * 1.4];
   });
-  // Bookshelf side: plank edges, rows of coloured books
+  // Bookshelf side: plank edges, rows of colored books
   const bookCols = [[170, 50, 50], [60, 90, 170], [60, 140, 70], [200, 170, 60], [120, 70, 150], [190, 110, 50]];
   const books = Array.from({ length: T }, () => bookCols[Math.floor(rnd() * bookCols.length)]);
   paint(TILE.SHELF, (x, y) => {
@@ -1500,7 +1523,7 @@ function modValidate(raw) {
       const p = s.palette && typeof s.palette === 'object' ? s.palette : {};
       for (const ch of Object.keys(p)) { const c = col(p[ch]); if (ch.length === 1 && c) t.palette[ch] = c; }
     }
-    if (!t.fill && !t.rows) { errors.push('Texture "' + tk + '" needs a fill colour or rows.'); continue; }
+    if (!t.fill && !t.rows) { errors.push('Texture "' + tk + '" needs a fill color or rows.'); continue; }
     m.textures[tk] = t;
   }
   const texRef = (ref) => {
@@ -4190,6 +4213,7 @@ function refreshUI() {
   $('settings').style.display = screen === 'settings' ? 'flex' : 'none';
   $('wset').style.display = screen === 'wset' ? 'flex' : 'none';
   $('realms').style.display = (!inGame && screen === 'realms') ? 'flex' : 'none';
+  $('character').style.display = (!inGame && screen === 'character') ? 'flex' : 'none';
   $('friends').style.display = screen === 'friends' ? 'flex' : 'none';
   $('shop').style.display = screen === 'shop' ? 'flex' : 'none';
   $('ttt').style.display = screen === 'ttt' ? 'flex' : 'none';
@@ -4211,6 +4235,7 @@ function openScreen(name) {
   if (name === 'settings') syncSettingsUI();
   if (name === 'wset') wsetFill();
   if (name === 'realms') realmsRender();
+  if (name === 'character') charRender();
   if (locked) unlockGame(); else refreshUI();
 }
 function closeScreen() {
@@ -4484,7 +4509,7 @@ shapeless(51, 4, [2, 2, 13, 83]);   // Clay: wet dirt and sand (the water bucket
 shapeless(52, 2, [60]);   // Snow: crushed ice
 shapeless(53, 1, [83, 84]);   // Obsidian: water meets lava (both buckets come back empty)
 shaped(54, 1, ['PPP', 'SSS', 'PPP'], { P: 5, S: 20 });
-// Wool comes from sheep now. Dye any wool another colour:
+// Wool comes from sheep now. Dye any wool another color:
 for (const w of [55, 56, 57, 58]) {
   if (w !== 55) shapeless(55, 1, [w, 188]);   // red: redstone dust
   if (w !== 56) shapeless(56, 1, [w, 60]);    // blue: ice
@@ -4516,7 +4541,7 @@ shapeless(115, 1, [26, 256]);
 shaped(254, 1, ['CCC', 'C.C', 'CCC'], { C: 48 });   // Furnace: 8 cobblestone in a ring (needs a Crafting Table)
 shaped(255, 1, ['PP', 'PP'], { P: 5 });   // Crafting Table: 4 planks (fits the 2x2 hand grid)
 shaped(257, 1, ['LDL', 'LSL', 'L.L'], { L: 63, D: 28, S: 20 });   // Elytra: 6 leather + diamond + stick (glide with Space in the air)   // Flint and Steel: iron ingot + flint
-for (const w of [55, 56, 57, 58]) shaped(189, 1, ['WWW', 'PPP'], { W: w, P: 5 });   // Bed: 3 wool (one colour) over 3 planks
+for (const w of [55, 56, 57, 58]) shaped(189, 1, ['WWW', 'PPP'], { W: w, P: 5 });   // Bed: 3 wool (one color) over 3 planks
 shaped(162, 1, ['M', 'M', 'S'], { M: 6, S: 20 }); shaped(163, 1, ['MMM', '.S.', '.S.'], { M: 6, S: 20 }); shaped(164, 1, ['MM', 'MS', '.S'], { M: 6, S: 20 });   // stone tools
 for (const r of RECIPES) {
   if (r.less) { r.cells = r.less.slice(); r.w = Math.min(3, r.cells.length); r.rows = null; }
@@ -7550,7 +7575,7 @@ window.addEventListener('wheel', (e) => {
 });
 
 window.addEventListener('keydown', (e) => {
-  if (e.code === 'Escape' && (screen === 'inv' || screen === 'settings' || screen === 'wset' || screen === 'realms' || screen === 'create' || screen === 'friends' || screen === 'joincode' || screen === 'account' || screen === 'shop' || screen === 'chat' || screen === 'ttt' || screen === 'mods' || screen === 'book')) { closeScreen(); return; }
+  if (e.code === 'Escape' && (screen === 'inv' || screen === 'settings' || screen === 'wset' || screen === 'realms' || screen === 'character' || screen === 'create' || screen === 'friends' || screen === 'joincode' || screen === 'account' || screen === 'shop' || screen === 'chat' || screen === 'ttt' || screen === 'mods' || screen === 'book')) { closeScreen(); return; }
   if (e.code === 'Escape' && screen === 'sign') { finishSign(true); return; }
   if (screen === 'inv' && (e.code === 'KeyC' || e.code === 'KeyI')) { closeScreen(); return; }
   if (screen === 'shop' && e.code === 'KeyB') { closeScreen(); return; }
@@ -9403,6 +9428,89 @@ function realmsRefreshCounts() {
   }).catch(() => {});
 }
 $('mmRealms').onclick = () => openScreen('realms');
+
+// ---------- Character page (v5.69) ----------
+const LOOK_DEFAULT = { skin: '#e0ac84', hair: '#583a24', style: 'short', eyes: '#3c46aa', shirt: '#4096d7', pants: '#3a3e96', shoes: '#4a4a4a' };
+const LOOK_PAL = {
+  skin: ['#f8d9c1', '#f1c27d', '#e0ac84', '#c68642', '#8d5524', '#5c3a21'],
+  hair: ['#1c1410', '#583a24', '#8b5a2b', '#d6a24a', '#ecd68a', '#b5412b', '#9a9a9a', '#f2f2f2', '#3b6ad6'],
+  eyes: ['#3c46aa', '#2b6cb0', '#2f855a', '#6b4a2a', '#6b7280', '#7b3f98', '#1a1a1a'],
+  shirt: ['#4096d7', '#c0392b', '#2f9e44', '#f1c40f', '#8e44ad', '#e67e22', '#ecf0f1', '#2c3e50'],
+  pants: ['#3a3e96', '#2c3e50', '#4a3a2a', '#555555', '#1f6f5c', '#7a2f2f', '#c9b98a', '#111111'],
+  shoes: ['#4a4a4a', '#2b1d12', '#ffffff', '#c0392b', '#1a1a1a', '#2b6cb0'],
+};
+const LOOK_STYLES = [['short', 'Short'], ['long', 'Long'], ['spiky', 'Spiky'], ['bald', 'Bald']];
+const LOOK_LABEL = { skin: 'Skin', hair: 'Hair color', eyes: 'Eyes', shirt: 'Shirt', pants: 'Pants', shoes: 'Shoes' };
+const lookOk = (c) => typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c);
+function lookGet() {
+  const o = Object.assign({}, LOOK_DEFAULT), l = settings.look;
+  if (l && typeof l === 'object') {
+    for (const k of Object.keys(LOOK_DEFAULT)) if (k === 'style' ? LOOK_STYLES.some((x) => x[0] === l.style) : lookOk(l[k])) o[k] = l[k];
+  }
+  return o;
+}
+function lookSet(k, v) { const l = lookGet(); l[k] = v; settings.look = l; saveSettings(); charRender(); }
+function lookShade(hex, f) {
+  const n = parseInt(hex.slice(1), 16);
+  const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => Math.max(0, Math.min(255, Math.round(v * f))));
+  return 'rgb(' + c.join(',') + ')';
+}
+// draws one character (16 x 32 "pixels") facing front or back
+function lookDraw(ctx, L, ox, oy, back) {
+  const R = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(ox + x, oy + y, w, h); };
+  const skin = L.skin, skinD = lookShade(L.skin, 0.88), shirt = L.shirt, pants = L.pants;
+  // legs, shoes
+  R(4, 20, 4, 12, pants); R(8, 20, 4, 12, lookShade(pants, 0.92)); R(7, 20, 2, 12, lookShade(pants, 0.7));
+  R(4, 29, 4, 3, L.shoes); R(8, 29, 4, 3, lookShade(L.shoes, 0.92));
+  // arms (short sleeves), body
+  R(0, 8, 4, 12, skin); R(12, 8, 4, 12, skinD); R(0, 8, 4, 4, lookShade(shirt, 0.9)); R(12, 8, 4, 4, lookShade(shirt, 0.82));
+  R(4, 8, 8, 12, shirt); R(4, 19, 8, 1, lookShade(shirt, 0.82));
+  R(0, 19, 4, 1, lookShade(skin, 0.8)); R(12, 19, 4, 1, lookShade(skin, 0.75));
+  // head
+  R(4, 0, 8, 8, skin); R(4, 7, 8, 1, skinD);
+  const hair = L.hair, hairD = lookShade(L.hair, 0.8), st = L.style;
+  if (!back) {
+    R(5, 4, 2, 1, '#ffffff'); R(9, 4, 2, 1, '#ffffff'); R(6, 4, 1, 1, L.eyes); R(9, 4, 1, 1, L.eyes);   // eyes
+    R(5, 3, 2, 1, lookShade(L.hair, st === 'bald' ? 0.7 : 1)); R(9, 3, 2, 1, lookShade(L.hair, st === 'bald' ? 0.7 : 1));   // brows
+    R(7, 6, 2, 1, lookShade(skin, 0.62));   // mouth
+    if (st !== 'bald') { R(4, 0, 8, 2, hair); R(4, 2, 2, 1, hair); R(10, 2, 2, 1, hair); R(7, 2, 2, 1, hairD); }
+    if (st === 'long') { R(4, 2, 1, 8, hair); R(11, 2, 1, 8, hair); R(3, 8, 1, 3, hairD); R(12, 8, 1, 3, hairD); }
+  } else {
+    if (st === 'bald') R(4, 0, 8, 1, skinD);
+    else R(4, 0, 8, st === 'long' ? 11 : 5, hair), R(4, 3, 8, 1, hairD);
+    if (st === 'long') R(5, 8, 6, 3, hairD);
+  }
+  if (st === 'spiky') { for (const x of [4, 6, 8, 10]) { R(x, -1, 2, 1, hair); } R(5, -2, 1, 1, hair); R(9, -2, 1, 1, hair); R(7, -2, 2, 1, hairD); }
+}
+function charRender() {
+  const L = lookGet();
+  $('charName').textContent = 'Playing as ' + (myName ? myName() : settings.name);
+  const cv = $('charPrev'), ctx = cv.getContext('2d');
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  ctx.imageSmoothingEnabled = false;
+  ctx.save(); ctx.scale(8, 8);
+  ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.fillRect(1, 34, 14, 1); ctx.fillRect(22, 34, 14, 1);
+  lookDraw(ctx, L, 0, 3, false); lookDraw(ctx, L, 22, 3, true);
+  ctx.restore();
+  const box = $('charOpts');
+  let h = '<div class="opt"><span>Hair style</span>' + LOOK_STYLES.map((x) => '<button class="btn sty' + (L.style === x[0] ? ' on' : '') + '" data-look="style" data-v="' + x[0] + '" type="button">' + x[1] + '</button>').join('') + '</div>';
+  for (const k of ['skin', 'hair', 'eyes', 'shirt', 'pants', 'shoes']) {
+    const pal = LOOK_PAL[k];
+    h += '<div class="opt"><span>' + LOOK_LABEL[k] + '</span>' + pal.map((c) => '<button class="sw' + (L[k].toLowerCase() === c ? ' on' : '') + '" style="background:' + c + '" data-look="' + k + '" data-v="' + c + '" title="' + c + '" type="button"></button>').join('') + '<input type="color" value="' + L[k] + '" data-look="' + k + '" title="Pick any color"></div>';
+  }
+  if (box.dataset.sig !== h) { box.innerHTML = h; box.dataset.sig = h; }
+}
+$('charOpts').addEventListener('click', (e) => { const b = e.target.closest('button[data-look]'); if (b) lookSet(b.dataset.look, b.dataset.v); });
+$('charOpts').addEventListener('change', (e) => { const i = e.target.closest('input[data-look]'); if (i && lookOk(i.value)) lookSet(i.dataset.look, i.value); });
+$('charRand').onclick = () => {
+  const pick = (a) => a[Math.floor(Math.random() * a.length)], l = {};
+  for (const k of Object.keys(LOOK_PAL)) l[k] = pick(LOOK_PAL[k]);
+  l.style = pick(LOOK_STYLES)[0]; settings.look = l; saveSettings(); charRender();
+};
+$('charReset').onclick = () => { settings.look = Object.assign({}, LOOK_DEFAULT); saveSettings(); charRender(); };
+$('charBack').onclick = () => closeScreen();
+$('mmChar').onclick = () => openScreen('character');
+
 $('realmsBack').onclick = () => closeScreen();
 setInterval(() => { if (screen === 'realms') realmsRefreshCounts(); }, 10000);
 // ---------- Arena: fight other players (or training bots when nobody is around), win coins, buy better gear ----------

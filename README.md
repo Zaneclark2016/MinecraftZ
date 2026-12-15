@@ -6,6 +6,9 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.69.0
+- New Character page on the main menu: pick hair style, skin, hair, eye, shirt, pants and shoe colors (presets or any colour) with a live front and back preview. Saved on your device. Showing it on your in-game character is next.
+
 ### v5.68.0
 - Admin page: new Messages tab (and a Message button on accounts and online players). The player sees the message the next time they are signed in; the admin can see when it was read, or cancel it. Needs the worker redeployed.
 
