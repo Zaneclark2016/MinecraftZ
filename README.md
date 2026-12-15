@@ -6,6 +6,9 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.68.0
+- Admin page: new Messages tab (and a Message button on accounts and online players). The player sees the message the next time they are signed in; the admin can see when it was read, or cancel it. Needs the worker redeployed.
+
 ### v5.67.2
 - Fix: flowing water and lava no longer pile up in layers on top of other water, which made streams grow, vanish and grow back again. Water now only spreads sideways while resting on a solid block.
 

@@ -57,6 +57,7 @@ h2{font-size:15px;margin:0 0 8px}
       <button class="tab on" data-tab="online">Online and worlds</button>
       <button class="tab" data-tab="accounts">Accounts</button>
       <button class="tab" data-tab="wbans">World bans</button>
+      <button class="tab" data-tab="msgs">Messages</button>
     </div>
     <div class="card tw" id="t-online">
       <table>
@@ -80,13 +81,21 @@ h2{font-size:15px;margin:0 0 8px}
       </table>
       <div class="empty" id="wempty" hidden>Nobody is banned from a world.</div>
     </div>
+    <div class="card tw" id="t-msgs" hidden>
+      <div class="row" style="margin-bottom:10px"><input id="msgUser" placeholder="Account username" style="max-width:220px"><input id="msgText" maxlength="400" placeholder="Message the player sees next time they are signed in (400 characters)"><button id="msgGo">Send</button></div>
+      <table>
+        <thead><tr><th>To</th><th>Message</th><th>Sent</th><th>Status</th><th></th></tr></thead>
+        <tbody id="mrows"></tbody>
+      </table>
+      <div class="empty" id="mempty" hidden>No messages sent yet.</div>
+    </div>
     <button id="out" style="background:transparent;color:var(--mu);border:1px solid var(--line)">Sign out</button>
   </div>
 </main>
 <script>
 const API = 'https://minecraftz-worlds.zaneclark16.workers.dev';
 const $ = (id) => document.getElementById(id);
-let key = '', timer = null, tab = 'online', online = [], lists = { accounts: [], worldbans: [] };
+let key = '', timer = null, tab = 'online', online = [], lists = { accounts: [], worldbans: [], msgs: [] };
 try { key = sessionStorage.getItem('mzAdminKey') || ''; } catch (e) {}
 const KIND = { realm: 'Realm', arena: 'Arena', cloud: 'Cloud', solo: 'Solo', local: 'Local / hosted', brawl: 'Waves' };
 const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -134,12 +143,15 @@ function render() {
   $('empty').hidden = online.length > 0;
   $('rows').innerHTML = online.map((p, i) => {
     const inW = p.state === 'world';
-    const acts = '<button class="sm gray" data-a="kick" data-i="' + i + '">Kick</button>' + (inW && p.wid ? '<button class="sm red" data-a="wban" data-i="' + i + '">Ban from world</button>' : '') + (p.acct ? '<button class="sm red" data-a="aban" data-i="' + i + '">Ban account</button>' : '');
+    const acts = '<button class="sm gray" data-a="kick" data-i="' + i + '">Kick</button>' + (inW && p.wid ? '<button class="sm red" data-a="wban" data-i="' + i + '">Ban from world</button>' : '') + (p.acct ? '<button class="sm red" data-a="aban" data-i="' + i + '">Ban account</button><button class="sm" data-a="msgon" data-i="' + i + '">Message</button>' : '');
     return '<tr><td>' + esc(p.name) + '</td><td>' + (p.acct ? esc(p.acct) : '<span style="color:var(--mu)">guest</span>') + '</td><td><span class="pill ' + (inW ? 'world' : 'menu') + '">' + (inW ? 'Playing' : 'Main menu') + '</span></td><td>' + (inW ? esc(p.world) + (p.mode ? ' <span style="color:var(--mu)">(' + esc(p.mode) + ')</span>' : '') : '-') + '</td><td>' + (inW ? esc(KIND[p.kind] || p.kind) : '-') + '</td><td>' + acts + '</td></tr>';
   }).join('');
   const acc = lists.accounts || [];
   $('aempty').hidden = acc.length > 0;
-  $('arows').innerHTML = acc.map((a, i) => '<tr><td>' + esc(a.username) + (a.online ? ' <span class="pill world">online</span>' : '') + '</td><td>' + (a.ban_until ? '<span class="bad">Banned ' + esc(untilText(a.ban_until)) + '</span><br><span style="color:var(--mu)">' + esc(a.ban_reason) + '</span>' : 'OK') + '</td><td>' + (a.last_seen ? new Date(a.last_seen).toLocaleString() : '-') + '</td><td>' + (a.ban_until ? '<button class="sm gray" data-a="unban" data-i="' + i + '">Unban</button>' : '<button class="sm red" data-a="abanl" data-i="' + i + '">Ban</button>') + '</td></tr>').join('');
+  $('arows').innerHTML = acc.map((a, i) => '<tr><td>' + esc(a.username) + (a.online ? ' <span class="pill world">online</span>' : '') + '</td><td>' + (a.ban_until ? '<span class="bad">Banned ' + esc(untilText(a.ban_until)) + '</span><br><span style="color:var(--mu)">' + esc(a.ban_reason) + '</span>' : 'OK') + '</td><td>' + (a.last_seen ? new Date(a.last_seen).toLocaleString() : '-') + '</td><td>' + (a.ban_until ? '<button class="sm gray" data-a="unban" data-i="' + i + '">Unban</button>' : '<button class="sm red" data-a="abanl" data-i="' + i + '">Ban</button>') + '<button class="sm" data-a="msgto" data-i="' + i + '">Message</button>' + '</td></tr>').join('');
+  const ms = lists.msgs || [];
+  $('mempty').hidden = ms.length > 0;
+  $('mrows').innerHTML = ms.map((m, i) => '<tr><td>' + esc(m.username) + '</td><td>' + esc(m.text) + '</td><td>' + new Date(m.at).toLocaleString() + '</td><td>' + (m.delivered ? '<span class="pill world">Read ' + new Date(m.delivered).toLocaleString() + '</span>' : '<span class="pill menu">Waiting</span>') + '</td><td>' + (m.delivered ? '' : '<button class="sm gray" data-a="delmsg" data-i="' + i + '">Cancel</button>') + '</td></tr>').join('');
   const wb = lists.worldbans || [];
   $('wempty').hidden = wb.length > 0;
   $('wrows').innerHTML = wb.map((b, i) => '<tr><td>' + esc(b.label || b.who) + '</td><td>' + esc(b.wname || b.wid) + '</td><td>' + esc(untilText(b.until)) + '</td><td>' + esc(b.reason) + '</td><td><button class="sm gray" data-a="wunban" data-i="' + i + '">Remove ban</button></td></tr>').join('');
@@ -149,7 +161,7 @@ document.addEventListener('click', async (e) => {
   if (t) {
     tab = t.dataset.tab;
     document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('on', b === t));
-    $('t-online').hidden = tab !== 'online'; $('t-accounts').hidden = tab !== 'accounts'; $('t-wbans').hidden = tab !== 'wbans';
+    $('t-online').hidden = tab !== 'online'; $('t-accounts').hidden = tab !== 'accounts'; $('t-wbans').hidden = tab !== 'wbans'; $('t-msgs').hidden = tab !== 'msgs';
     return;
   }
   const b = e.target.closest('[data-a]'); if (!b) return;
@@ -167,12 +179,22 @@ document.addEventListener('click', async (e) => {
     const name = a === 'aban' ? online[i] && online[i].acct : lists.accounts[i] && lists.accounts[i].username; if (!name) return;
     const q = askBan('Ban the account "' + name + '".'); if (!q) return;
     await act({ action: 'ban', username: name, minutes: q.minutes, reason: q.reason });
+  } else if (a === 'msgto' || a === 'msgon') {
+    const name = a === 'msgon' ? online[i] && online[i].acct : lists.accounts[i] && lists.accounts[i].username; if (!name) return;
+    const t = prompt('Message for ' + name + ' (they see it the next time they are signed in):', ''); if (t === null || !t.trim()) return;
+    if (await act({ action: 'message', username: name, text: t })) alert('Message queued.');
+  } else if (a === 'delmsg') {
+    const m = lists.msgs[i]; if (m && confirm('Cancel this message?')) await act({ action: 'delmsg', id: m.id });
   } else if (a === 'unban') {
     const u = lists.accounts[i]; if (u && confirm('Unban ' + u.username + '?')) await act({ action: 'unban', username: u.username });
   } else if (a === 'wunban') {
     const x = lists.worldbans[i]; if (x && confirm('Remove this world ban?')) await act({ action: 'worldunban', wid: x.wid, who: x.who });
   }
 });
+$('msgGo').onclick = async () => {
+  const u = $('msgUser').value.trim(), t = $('msgText').value.trim(); if (!u || !t) return;
+  if (await act({ action: 'message', username: u, text: t })) { $('msgText').value = ''; }
+};
 $('banGo').onclick = async () => {
   const name = $('banUser').value.trim(); if (!name) return;
   const q = askBan('Ban the account "' + name + '".'); if (!q) return;

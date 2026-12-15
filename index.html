@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.67.2</title>
+<title>MinecraftZ v5.68.0</title>
 <script>
 // Admin page from this same file: add #admin (or ?admin) to the end of the address, e.g. MinecraftZ-v5.53.1.html#admin
 (function () {
@@ -10641,8 +10641,15 @@ function presenceBeat() {
   const body = { cid: settings.pid + '.' + presTab(), name: myName(), acct: acct ? acct.u : '', state: inW ? 'world' : 'menu', world: inW ? String(currentWorld.name || 'World') : '', kind, mode: inW ? String(settings.mode || '') : '', wid: inW ? String(currentWorld.cid || currentWorld.rid || currentWorld.id || '') : '' };
   try {
     fetch(CLOUD_API + '/api/presence', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), keepalive: true })
-      .then((r) => r.json()).then((d) => { if (d && d.kick) handleAdminKick(d.kick); }).catch(() => {});
+      .then((r) => r.json()).then((d) => { if (d && d.kick) handleAdminKick(d.kick); else if (d && d.msgs && d.msgs.length && acct) showAdminMsgs(d.msgs); }).catch(() => {});
   } catch (e) {}
+}
+// messages an admin left for your account
+function showAdminMsgs(list) {
+  const t = list.map((m) => String(m.text || '').slice(0, 400)).filter(Boolean).join('\n\n');
+  if (!t) return;
+  if (document.pointerLockElement) { try { document.exitPointerLock(); } catch (e) {} }
+  setTimeout(() => alert('Message from an admin:\n\n' + t), 50);
 }
 // an admin removed you (kick), banned you from this world, or banned your account
 function handleAdminKick(k) {

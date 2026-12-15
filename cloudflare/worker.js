@@ -486,6 +486,7 @@ export class Registry {
     this.sql.exec("CREATE TABLE IF NOT EXISTS accts (username TEXT PRIMARY KEY, last_seen INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS bans (username TEXT PRIMARY KEY, until INTEGER NOT NULL, reason TEXT NOT NULL, at INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS kicks (cid TEXT PRIMARY KEY, reason TEXT NOT NULL, at INTEGER NOT NULL)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS msgs (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL, text TEXT NOT NULL, at INTEGER NOT NULL, delivered INTEGER NOT NULL DEFAULT 0)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS worldbans (wid TEXT NOT NULL, who TEXT NOT NULL, label TEXT NOT NULL, wname TEXT NOT NULL, until INTEGER NOT NULL, reason TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (wid, who))");
   }
   rl(ip, max) {   // simple per-IP limit: at most `max` calls per minute
@@ -535,6 +536,13 @@ export class Registry {
       if (inWorld && wid) {
         const wb = this.sql.exec("SELECT until, reason FROM worldbans WHERE wid = ? AND (who = ? OR who = ?) AND until > ?", wid, low || "-", "c:" + cid.split(".")[0], now).toArray()[0];
         if (wb) return json({ ok: true, kick: { type: "worldban", until: wb.until, reason: wb.reason } });
+      }
+      if (low) {   // admin messages waiting for this account are handed over once
+        const pend = this.sql.exec("SELECT id, text, at FROM msgs WHERE username = ? AND delivered = 0 ORDER BY id LIMIT 5", low).toArray();
+        if (pend.length) {
+          for (const m of pend) this.sql.exec("UPDATE msgs SET delivered = ? WHERE id = ?", now, m.id);
+          return json({ ok: true, msgs: pend });
+        }
       }
       return json({ ok: true });
     }
@@ -590,6 +598,16 @@ export class Registry {
         this.sql.exec("INSERT INTO bans (username, until, reason, at) VALUES (?, ?, ?, ?) ON CONFLICT(username) DO UPDATE SET until = excluded.until, reason = excluded.reason, at = excluded.at", u, until, reason, now);
         return json({ ok: true });
       }
+      if (b.action === "message") {
+        const u = clean(b.username, 16).toLowerCase(), text = clean(String(b.text || "").replace(/[\r\n]+/g, " "), 400).trim();
+        if (!/^[a-z0-9_]{3,16}$/.test(u)) return json({ error: "Bad username." }, 400);
+        if (!text) return json({ error: "Write a message first." }, 400);
+        if (this.sql.exec("SELECT COUNT(*) AS n FROM msgs WHERE username = ? AND delivered = 0", u).toArray()[0].n >= 5) return json({ error: "That player already has 5 unread messages." }, 400);
+        this.sql.exec("INSERT INTO accts (username, last_seen) VALUES (?, ?) ON CONFLICT(username) DO NOTHING", u, 0);
+        this.sql.exec("INSERT INTO msgs (username, text, at) VALUES (?, ?, ?)", u, text, now);
+        return json({ ok: true });
+      }
+      if (b.action === "delmsg") { this.sql.exec("DELETE FROM msgs WHERE id = ? AND delivered = 0", Math.floor(Number(b.id) || 0)); return json({ ok: true }); }
       if (b.action === "unban") { this.sql.exec("DELETE FROM bans WHERE username = ?", clean(b.username, 16).toLowerCase()); return json({ ok: true }); }
       if (b.action === "kick") {
         const cid = clean(b.cid, 40); if (!cid) return json({ error: "Missing player." }, 400);
@@ -610,7 +628,9 @@ export class Registry {
       this.sql.exec("DELETE FROM worldbans WHERE until < ?", now);
       const accounts = this.sql.exec("SELECT a.username, a.last_seen, b.until AS ban_until, b.reason AS ban_reason, (SELECT COUNT(*) FROM online o WHERE lower(o.acct) = a.username AND o.seen > ?) AS online FROM accts a LEFT JOIN bans b ON b.username = a.username AND b.until > ? ORDER BY online DESC, a.last_seen DESC LIMIT 300", now - 60000, now).toArray();
       const worldbans = this.sql.exec("SELECT wid, who, label, wname, until, reason FROM worldbans ORDER BY at DESC LIMIT 200").toArray();
-      return json({ accounts, worldbans, now });
+      this.sql.exec("DELETE FROM msgs WHERE at < ?", now - 30 * 86400000);
+      const msgs = this.sql.exec("SELECT id, username, text, at, delivered FROM msgs ORDER BY id DESC LIMIT 100").toArray();
+      return json({ accounts, worldbans, msgs, now });
     }
     if (url.pathname === "/online") {
       const now = Date.now();
