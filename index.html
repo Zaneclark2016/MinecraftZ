@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.67.0</title>
+<title>MinecraftZ v5.67.1</title>
 <script>
 // Admin page from this same file: add #admin (or ?admin) to the end of the address, e.g. MinecraftZ-v5.53.1.html#admin
 (function () {
@@ -5975,8 +5975,8 @@ function cmdBlockLines(x, y, z) {
   if (!sg || !sg.text.startsWith('#cmd ')) return [];
   return sg.text.slice(5).split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#') && !l.startsWith('//')).slice(0, 100);
 }
-function cmdBlockRun(x, y, z, forTest, quiet) {
-  const sg = signs.get(x + ',' + y + ',' + z);
+function cmdBlockRun(x, y, z, forTest, quiet, textOverride) {
+  const sg = textOverride !== undefined ? { text: textOverride } : signs.get(x + ',' + y + ',' + z);
   if (!sg || !sg.text.startsWith('#cmd ')) return forTest ? 'No command set.' : '';
   const lines = sg.text.slice(5).split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#') && !l.startsWith('//')).slice(0, 100);
   if (!lines.length) return forTest ? 'No command set.' : '';
@@ -7345,7 +7345,9 @@ function openCmdEditor(x, y, z) {
 }
 function saveCmdEditor() {
   if (!editingCmd) return;
-  const [x, y, z] = editingCmd, s = signs.get(x + ',' + y + ',' + z);
+  const [x, y, z] = editingCmd, k = x + ',' + y + ',' + z;
+  if (!signs.has(k) && isCmdBlk(getBlock(x, y, z))) signs.set(k, { text: '', face: 0 });
+  const s = signs.get(k);
   if (s && isCmdBlk(getBlock(x, y, z))) { s.text = cleanSign('#cmd ' + $('cmdIn').value.replace(/\s+$/, '')); mpSendSign(x, y, z); worldDirty = true; }
 }
 $('cmdIn').addEventListener('keydown', (e) => {
@@ -7358,7 +7360,7 @@ $('cmdIn').addEventListener('input', cmdGutter);
 $('cmdIn').addEventListener('scroll', () => { $('cmdGut').scrollTop = $('cmdIn').scrollTop; });
 $('cmdHelp').onclick = () => cmdShowManual($('cmdManual').style.display === 'none');
 $('cmdOk').onclick = () => finishSign(true);
-$('cmdTest').onclick = () => { if (!editingCmd) return; saveCmdEditor(); const [x, y, z] = editingCmd; $('cmdOut').textContent = cmdBlockRun(x, y, z, true) || 'Ran (nothing to report).'; };
+$('cmdTest').onclick = () => { if (!editingCmd) return; saveCmdEditor(); const [x, y, z] = editingCmd; $('cmdOut').textContent = cmdBlockRun(x, y, z, true, false, cleanSign('#cmd ' + $('cmdIn').value)) || 'Ran (nothing to report).'; };
 function finishSign(save) {
   if (editingCmd) { if (save) saveCmdEditor(); editingCmd = null; $('cmdPanel').style.display = 'none'; $('signPanel').style.display = ''; closeScreen(); return; }
   if (editingSign && save) {

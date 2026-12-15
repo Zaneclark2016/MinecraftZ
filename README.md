@@ -6,6 +6,9 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.67.1
+- Fix: the command block editor's Test run could say "No command set" even though code was typed. It now always runs exactly what is in the editor.
+
 ### v5.67.0
 - New command block commands: `/broadcast` (message from "Server"), `/repeat <n> /cmd` (with `#i` loop counter), `/random <name> <min> <max>` and `/call <x> <y> <z>` (run another command block's script).
 - Manual updated.
