@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.66.0</title>
+<title>MinecraftZ v5.67.0</title>
 <script>
 // Admin page from this same file: add #admin (or ?admin) to the end of the address, e.g. MinecraftZ-v5.53.1.html#admin
 (function () {
@@ -5545,6 +5545,10 @@ function openChat() {
 // ---------- Commands: typed in chat with "/", or run by a Command Block when it gets redstone power ----------
 const CMD_MOBS = ['pig', 'cow', 'sheep', 'chicken', 'wolf', 'zombie', 'skeleton', 'creeper', 'spider'];
 const CMD_DOCS = [
+  { u: '/broadcast <text>', d: 'Sends a message to everyone in the world, shown as coming from "Server" instead of your name. (A guest in someone else\'s world sends it under their own name.)', e: ['/broadcast The arena opens in 10 seconds!'] },
+  { u: '/repeat <1-50> /<command>', d: 'Runs a command several times in a row. Write #i in the command to get the loop number (1, 2, 3...). Limits still apply: 30 mobs and 300 blocks per run.', e: ['/repeat 5 /summon chicken', '/repeat 10 /setblock ~#i ~ ~ stone'] },
+  { u: '/random <name> <min> <max>', d: 'Picks a whole number from min to max and stores it in a variable, ready for /if var and $name.', e: ['/random roll 1 6', '/if var roll = 6 /give diamond', '/say You rolled $roll'] },
+  { u: '/call <x> <y> <z>', d: 'Runs the script in another command block, even if it has no power, then carries on with your lines. ~ is relative to the block being called. Calls can nest 8 deep and 100 jumps per run, so loops stop themselves.', e: ['/call 10 64 10', '/call ~ ~2 ~'] },
   { u: '/give <item> [count]', d: 'Puts items in your inventory. Use a name (or part of one) or an id number. Count is 1 to 576.', e: ['/give diamond 5', '/give iron sword', '/give 28 3'] },
   { u: '/tp <x> <y> <z>', d: 'Teleports you. A ~ means "relative to the command block" (or to you when typed in chat).', e: ['/tp 0 40 0', '/tp ~ ~10 ~'] },
   { u: '/setblock <x> <y> <z> <block>', d: 'Places a block (or air to remove one). Use a block name or id.', e: ['/setblock ~ ~1 ~ glass', '/setblock 10 20 10 air'] },
@@ -5603,18 +5607,19 @@ function cmdCoord(tok, base) {   // 12, ~, ~5 (relative to the command block, or
   if (tok[0] === '~') { const d = tok.length > 1 ? Number(tok.slice(1)) : 0; return Number.isFinite(d) ? base + d : NaN; }
   const v = Number(tok); return Number.isFinite(v) ? v : NaN;
 }
-function broadcastChat(msg) {
+function broadcastChat(msg, as) {
+  const nm = as || myName();
   if (MP.role === 'host' && MP.conns.size) {
-    chatPost(myName(), msg);
-    const out = { t: 'chat', n: myName(), m: msg };
+    chatPost(nm, msg);
+    const out = { t: 'chat', n: nm, m: msg };
     for (const c of MP.conns.values()) { try { c.send(out); } catch (e) {} }
   } else if (MP.role === 'client' && MP.hostConn) {
-    chatPost(myName(), msg);
+    chatPost(nm, msg);
     try { MP.hostConn.send({ t: 'chat', m: msg }); } catch (e) {}
   } else if (isCloud() && currentWorld.cloudRole !== 'visitor') {
-    chatPost(myName(), msg);
-    cloudReq(CLOUD_API, '/api/worlds/' + currentWorld.cid + '/signs', 'POST', { signs: [{ coords: '~c_' + settings.pid, value: JSON.stringify({ n: myName(), m: msg, t: Date.now() }) }] }, currentWorld.ownerToken || currentWorld.cloudToken).catch(() => {});
-  } else chatPost(myName(), msg);
+    chatPost(nm, msg);
+    cloudReq(CLOUD_API, '/api/worlds/' + currentWorld.cid + '/signs', 'POST', { signs: [{ coords: '~c_' + settings.pid, value: JSON.stringify({ n: nm, m: msg, t: Date.now() }) }] }, currentWorld.ownerToken || currentWorld.cloudToken).catch(() => {});
+  } else chatPost(nm, msg);
   return true;
 }
 
@@ -5775,6 +5780,48 @@ function cmdExec(line, ctx) {
   if (!cmd) return 'Type a command, e.g. /help';
   if (cmd === 'help') return 'Commands: ' + CMD_DOCS.map((c) => c.u).join(', ') + '. Command blocks have a full manual under Help.';
   if (cmd === 'say') { const t = parts.join(' ').slice(0, 120); if (!t) return 'Usage: /say <text>'; broadcastChat(t); return ''; }
+  if (cmd === 'broadcast') {
+    const t = parts.join(' ').slice(0, 120);
+    if (!t) return 'Usage: /broadcast <text>';
+    broadcastChat(t, MP.role === 'client' ? null : 'Server');
+    return '';
+  }
+  if (cmd === 'repeat') {
+    const n = Math.floor(Number(parts[0])), rest = parts.slice(1).join(' ');
+    if (!Number.isFinite(n) || n < 1 || n > 50 || rest[0] !== '/') return 'Usage: /repeat <1-50> /<command>';
+    const run = ctx.run || (ctx.run = { mobs: 0, blocks: 0 });
+    let last = '';
+    for (let i = 0; i < n; i++) {
+      run.steps = (run.steps || 0) + 1;
+      if (run.steps > 500) return 'Stopped: too many repeated commands in one run (500 at most).';
+      const m = cmdExec(rest.replace(/#i\b/g, String(i + 1)), ctx);
+      if (m) { last = m; if (/^(Usage|Unknown|No |Stopped|Bad)/.test(m)) break; }
+    }
+    return last;
+  }
+  if (cmd === 'random') {
+    const nm = String(parts[0] || '').toLowerCase(), lo = Math.floor(Number(parts[1])), hi = Math.floor(Number(parts[2]));
+    if (!/^[a-z_]\w{0,15}$/.test(nm) || !Number.isFinite(lo) || !Number.isFinite(hi) || hi < lo) return 'Usage: /random <name> <min> <max>';
+    const v = cmdVars();
+    if (!(nm in v) && Object.keys(v).length >= 50) return 'Too many variables (50 at most).';
+    v[nm] = lo + Math.floor(Math.random() * (hi - lo + 1));
+    cmdVarsChanged();
+    return '';
+  }
+  if (cmd === 'call') {
+    const t = [Math.floor(cmdCoord(parts[0], ox - 0.5)), Math.floor(cmdCoord(parts[1], oy)), Math.floor(cmdCoord(parts[2], oz - 0.5))];
+    if (parts.length < 3 || !t.every(Number.isFinite)) return 'Usage: /call <x> <y> <z>';
+    const id = getBlock(t[0], t[1], t[2]);
+    if (id !== 252 && id !== 253) return 'No command block at ' + t.join(' ') + '.';
+    const run = ctx.run || (ctx.run = { mobs: 0, blocks: 0 });
+    const depth = (ctx.depth || 0) + 1;
+    if (depth > 8) return 'Stopped: /call is nested too deep (8 at most).';
+    run.calls = (run.calls || 0) + 1;
+    if (run.calls > 100) return 'Stopped: too many /call jumps in one run (100 at most).';
+    const lines = cmdBlockLines(t[0], t[1], t[2]);
+    if (!lines.length) return 'The command block at ' + t.join(' ') + ' is empty.';
+    return cmdRunScript(lines, { block: t, run, depth }).join('\n');
+  }
   if (cmd === 'time') {
     if (parts[0] !== 'set' || !parts[1]) return 'Usage: /time set <day|noon|night|midnight|0-24000>';
     const named = { sunrise: 0, day: 1000, noon: 6000, sunset: 12000, night: 13000, midnight: 18000 };
@@ -5923,6 +5970,11 @@ async function cloudModCmd(cmd, name, reason) {   // /kick /ban /unban /banlist 
   } catch (e) { say(e.message || 'That did not work.'); }
 }
 let cmdPending = 0;
+function cmdBlockLines(x, y, z) {
+  const sg = signs.get(x + ',' + y + ',' + z);
+  if (!sg || !sg.text.startsWith('#cmd ')) return [];
+  return sg.text.slice(5).split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#') && !l.startsWith('//')).slice(0, 100);
+}
 function cmdBlockRun(x, y, z, forTest, quiet) {
   const sg = signs.get(x + ',' + y + ',' + z);
   if (!sg || !sg.text.startsWith('#cmd ')) return forTest ? 'No command set.' : '';

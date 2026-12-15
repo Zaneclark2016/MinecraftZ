@@ -6,6 +6,10 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.67.0
+- New command block commands: `/broadcast` (message from "Server"), `/repeat <n> /cmd` (with `#i` loop counter), `/random <name> <min> <max>` and `/call <x> <y> <z>` (run another command block's script).
+- Manual updated.
+
 ### v5.66.0
 - Command blocks get logic: `/if` and `/unless` (inline or as `/if ... /else ... /end` blocks, nestable), `/stop`.
 - Conditions: block, holding, has, time, weather, health, near, var.
