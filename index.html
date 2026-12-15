@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.67.1</title>
+<title>MinecraftZ v5.67.2</title>
 <script>
 // Admin page from this same file: add #admin (or ?admin) to the end of the address, e.g. MinecraftZ-v5.53.1.html#admin
 (function () {
@@ -3187,11 +3187,8 @@ function fluidNotify(x, y, z, oldId, id) {
   }
 }
 function fluidLoaded(x, z) { return chunks.has(chunkKey(Math.floor(x / CHUNK_SIZE), Math.floor(z / CHUNK_SIZE))); }
-function fluidSupports(b, lava) {
-  if (b === 0) return false;
-  if (BLOCK_MAP[b].solid) return true;
-  if (isFluid(b) && isLava(b) === lava) return b !== 98 && b !== 104;
-  return false;
+function fluidSupports(b, lava) {   // water only spreads sideways while it rests on something solid, never on top of other water
+  return b !== 0 && !!BLOCK_MAP[b] && !!BLOCK_MAP[b].solid;
 }
 function fluidEval(x, y, z, lava) {
   if (y < 1 || !fluidLoaded(x, z)) return;

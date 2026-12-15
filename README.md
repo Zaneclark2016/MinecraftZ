@@ -6,6 +6,9 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.67.2
+- Fix: flowing water and lava no longer pile up in layers on top of other water, which made streams grow, vanish and grow back again. Water now only spreads sideways while resting on a solid block.
+
 ### v5.67.1
 - Fix: the command block editor's Test run could say "No command set" even though code was typed. It now always runs exactly what is in the editor.
 
