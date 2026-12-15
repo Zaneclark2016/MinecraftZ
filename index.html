@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.64.1</title>
+<title>MinecraftZ v5.65.0</title>
 <script>
 // Admin page from this same file: add #admin (or ?admin) to the end of the address, e.g. MinecraftZ-v5.53.1.html#admin
 (function () {
@@ -5307,6 +5307,12 @@ function cloudSendPresence(dt) {
     id: settings.pid, name: myName(), x: player.x, y: player.y, z: player.z,
     yaw: player.yaw, pitch: player.pitch, dim: netherMode ? 1 : 0, ar: armorList(), cart: (ridingCart ? (ridingCart.type === 'furnace' ? 2 : 1) : 0)
   }, w.ownerToken || w.cloudToken).then(d => {
+    if (d && d.kicked) {
+      const why = String(d.reason || '').slice(0, 80);
+      if (inGame && currentWorld === w) quitToMenu();
+      alert((d.ban ? 'You were banned from this world by the owner.' : 'You were kicked from this world by the owner.') + (why ? ' Reason: ' + why : ''));
+      return;
+    }
     const stamp = Date.now();
     for (const p of (d.players || [])) if (p.id !== settings.pid) {
       cloudPresence(p.id, { n: p.name, x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, d: p.dim, c: p.cart, ar: p.ar, t: stamp });
@@ -5329,7 +5335,7 @@ async function startCloudWorld(entry){if(cloudLoading)return;chatJoinAt=Date.now
 async function createCloudEntry(entry){try{const d=await cloudReq(CLOUD_API,'/api/worlds','POST',{name:entry.name,visibility:entry.vis==='public'?'public':'private',settings:cloudMeta(entry).settings});Object.assign(entry,{cloud:true,cid:d.id,curl:CLOUD_API,cloudToken:d.ownerToken,ownerToken:d.ownerToken,cloudRole:'owner',epoch:Date.now(),rid:d.id});return true;}catch(e){mpToast('Could not create cloud world: '+e.message);return false;}}
 async function createCloudInvite(w,role='builder'){const d=await cloudReq(CLOUD_API,'/api/worlds/'+w.cid+'/invites','POST',{role},w.ownerToken||w.cloudToken);w.inviteToken=d.token;saveWorldList();return await cloudShortCode(w);}
 async function cloudShortCode(w){try{const r=await cloudReq(CLOUD_API,'/api/codes','POST',{cid:w.cid,token:w.inviteToken});if(r&&/^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(r.code))return r.code;}catch(e){}return cloudLink(w);}
-async function joinCloudCode(code,setStatus){const pc=(code&&typeof code==='object')?code:parseCloudCode(code);if(!pc){setStatus('That is not a valid MinecraftZ cloud invite.');return;}setStatus('Checking invite...');try{const j=await cloudReq(CLOUD_API,'/api/worlds/'+pc.c+'/join','POST',{invite:pc.t});let w=worlds.find(x=>x.cid===pc.c);if(!w){w={id:newId(),name:String(j.meta.name||'Cloud world').slice(0,32),seed:0,seedText:'',mode:'creative',difficulty:'normal',mobs:true,caves:false,dayLen:6,cloud:true,cid:pc.c,curl:CLOUD_API,created:Date.now(),played:Date.now()};worlds.push(w);}Object.assign(w,{cloud:true,cid:pc.c,rid:pc.c,curl:CLOUD_API,cloudToken:pc.t,inviteToken:pc.t,cloudRole:j.role});saveWorldList();if(inGame)quitToMenu();screen=null;startCloudWorld(w);}catch(e){setStatus(e.message||'Could not join that world.');}}
+async function joinCloudCode(code,setStatus){const pc=(code&&typeof code==='object')?code:parseCloudCode(code);if(!pc){setStatus('That is not a valid MinecraftZ cloud invite.');return;}setStatus('Checking invite...');try{const j=await cloudReq(CLOUD_API,'/api/worlds/'+pc.c+'/join','POST',{invite:pc.t,pid:settings.pid,name:myName()});let w=worlds.find(x=>x.cid===pc.c);if(!w){w={id:newId(),name:String(j.meta.name||'Cloud world').slice(0,32),seed:0,seedText:'',mode:'creative',difficulty:'normal',mobs:true,caves:false,dayLen:6,cloud:true,cid:pc.c,curl:CLOUD_API,created:Date.now(),played:Date.now()};worlds.push(w);}Object.assign(w,{cloud:true,cid:pc.c,rid:pc.c,curl:CLOUD_API,cloudToken:pc.t,inviteToken:pc.t,cloudRole:j.role});saveWorldList();if(inGame)quitToMenu();screen=null;startCloudWorld(w);}catch(e){setStatus(e.message||'Could not join that world.');}}
 async function uploadToCloud(w){if(!confirm('Create a cloud copy of "'+w.name+'"? Your local world will remain available.'))return;let d=null;try{d=JSON.parse(localStorage.getItem(saveKeyFor(w))||'null');}catch(e){}const tmp=Object.assign({},w);if(!await createCloudEntry(tmp))return;try{const edits=[],ss=[];if(d&&d.edits)for(const ck in d.edits){const ar=d.edits[ck],chunk=ck.replace(',','_');for(let i=0;i+1<ar.length;i+=2)edits.push({chunk,blockIndex:ar[i],value:String(ar[i+1])});}if(d&&Array.isArray(d.signs))for(const q of d.signs){const p=String(q[0]).split(',');ss.push({coords:p.join('_'),value:JSON.stringify({t:cleanSign(q[1]),f:q[2]===1?1:0})});}for(let i=0;i<edits.length;i+=250)await cloudReq(CLOUD_API,'/api/worlds/'+tmp.cid+'/edits','POST',{edits:edits.slice(i,i+250)},tmp.ownerToken);for(let i=0;i<ss.length;i+=100)await cloudReq(CLOUD_API,'/api/worlds/'+tmp.cid+'/signs','POST',{signs:ss.slice(i,i+100)},tmp.ownerToken);}catch(e){mpToast('Cloud copy failed: '+e.message);return;}Object.assign(w,{cloud:true,cid:tmp.cid,curl:CLOUD_API,cloudToken:tmp.ownerToken,ownerToken:tmp.ownerToken,cloudRole:'owner',epoch:tmp.epoch,rid:tmp.cid});saveWorldList();renderWorldList();mpToast('Cloud copy created. Your local world is still safe.');}
 async function testCloud(){const m=$('sCloudMsg');m.textContent='Testing Cloudflare...';try{const d=await cloudReq(CLOUD_API,'/api/health');m.textContent=d.ok?'Connected to MinecraftZ cloud worlds.':'Unexpected response.';}catch(e){m.textContent='Could not connect: '+e.message;}}
 $('sCloud').value=CLOUD_API;$('sCloud').addEventListener('keydown',e=>e.stopPropagation());$('sCloudTest').onclick=testCloud;
@@ -5546,7 +5552,7 @@ const CMD_DOCS = [
   { u: '/time set <value>', d: 'Sets the time of day in Survival. Values: sunrise, day, noon, sunset, night, midnight or a number 0-24000. Host only in multiplayer.', e: ['/time set night', '/time set 6000'] },
   { u: '/weather <type>', d: 'Changes the weather for you: clear, rain or storm.', e: ['/weather storm'] },
   { u: '/say <text>', d: 'Sends a chat message to everyone in the world.', e: ['/say Welcome to my world!'] },
-  { u: '/kick <player> [reason]', d: 'World owner only. Removes a player from your world; they can join again.', e: ['/kick Player1234 stop griefing'] },
+  { u: '/kick <player> [reason]', d: 'World owner only. Removes a player from your world; they can join again. Works in cloud worlds too.', e: ['/kick Player1234 stop griefing'] },
   { u: '/ban <player> [reason]', d: 'World owner only. Removes a player and stops them from joining this world again (by name and by device).', e: ['/ban Player1234'] },
   { u: '/unban <player>', d: 'World owner only. Lets a banned player join again.', e: ['/unban Player1234'] },
   { u: '/banlist', d: 'World owner only. Shows who is banned from this world.', e: [] },
@@ -5682,7 +5688,13 @@ function cmdExec(line, ctx) {
   }
   if (cmd === 'kick' || cmd === 'ban' || cmd === 'unban' || cmd === 'banlist') {
     if (!isWorldOwner()) return 'Only the world owner can use /' + cmd + '.';
-    if (isCloud()) return '/' + cmd + ' does not work in cloud worlds yet. Use the admin page for those.';
+    if (isCloud()) {
+      const who0 = (parts[0] || '').toLowerCase();
+      if (cmd !== 'banlist' && !who0) return 'Usage: /' + cmd + ' <player>' + (cmd === 'unban' ? '' : ' [reason]');
+      if (who0 && who0 === myName().toLowerCase()) return 'You cannot ' + cmd + ' yourself.';
+      cloudModCmd(cmd, parts[0] || '', parts.slice(1).join(' ').slice(0, 80));
+      return '';
+    }
     const w = currentWorld;
     if (!w) return '';
     if (!Array.isArray(w.bans)) w.bans = [];
@@ -5713,6 +5725,15 @@ function cmdExec(line, ctx) {
   return 'Unknown command "/' + cmd + '". Try /help';
 }
 function chunkLoadedAt(x, z) { return getBlock(x, 1, z) !== undefined && Number.isFinite(getBlock(x, 1, z)); }
+async function cloudModCmd(cmd, name, reason) {   // /kick /ban /unban /banlist in a cloud world: the world's server does it
+  const say = (t) => chatPost('Server', t);
+  const w = currentWorld, tok = w.ownerToken || w.cloudToken;
+  try {
+    if (cmd === 'banlist') { const r = await cloudReq(CLOUD_API, '/api/worlds/' + w.cid + '/bans', 'GET', undefined, tok); say(r.bans && r.bans.length ? 'Banned: ' + r.bans.join(', ') : 'Nobody is banned from this world.'); return; }
+    const r = await cloudReq(CLOUD_API, '/api/worlds/' + w.cid + '/bans', 'POST', { action: cmd, name, reason }, tok);
+    say(cmd === 'kick' ? 'Kicked ' + r.name + '.' : cmd === 'ban' ? 'Banned ' + r.name + (r.present ? '.' : ' (they are not here now; they cannot join back).') : 'Unbanned ' + name + '.');
+  } catch (e) { say(e.message || 'That did not work.'); }
+}
 function cmdBlockRun(x, y, z, forTest) {
   const sg = signs.get(x + ',' + y + ',' + z);
   if (!sg || !sg.text.startsWith('#cmd ')) return forTest ? 'No command set.' : '';

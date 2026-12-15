@@ -6,6 +6,9 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.65.0
+- `/kick`, `/ban`, `/unban` and `/banlist` now work in **cloud worlds** too. The world's server keeps the ban list: a banned player (by name or device) is refused when they join and removed if they are inside, within a few seconds. Only the world owner can use them. The worker needs to redeploy.
+
 ### v5.64.1
 - Command blocks now take up to **100 lines** (5,000 characters) instead of 20. To keep a block from freezing the game, one run can summon at most 30 mobs and place at most 300 blocks. (Cloud worlds need the worker redeploy for the longer code.)
 

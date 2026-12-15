@@ -211,6 +211,9 @@ export default {
             method: "POST", headers, body: request.body
           }));
         }
+        if (parts[3] === "bans" && (request.method === "GET" || request.method === "POST")) {
+          return cors(await stub.fetch("https://world.internal/bans", { method: request.method, headers, body: request.method === "POST" ? request.body : undefined }));
+        }
         if (parts[3] === "signs" && request.method === "POST") {
           return cors(await stub.fetch("https://world.internal/signs", {
             method: "POST", headers, body: request.body
@@ -255,6 +258,15 @@ export class World {
       );
     `);
     try { this.sql.exec("ALTER TABLE players ADD COLUMN dim INTEGER NOT NULL DEFAULT 0"); } catch (e) {}
+    this.sql.exec("CREATE TABLE IF NOT EXISTS wbans (who TEXT PRIMARY KEY, name TEXT NOT NULL, reason TEXT NOT NULL, at INTEGER NOT NULL)");
+    this.kicks = new Map();   // player id -> { reason, ban }: told once on their next check-in
+  }
+
+  // is this player (by name or device id) banned from the world by its owner?
+  banOf(pid, name) {
+    const nm = String(name || "").toLowerCase().slice(0, 16);
+    const r = this.sql.exec("SELECT reason FROM wbans WHERE who = ? OR who = ?", "n:" + nm, "p:" + String(pid || "")).toArray()[0];
+    return r || null;
   }
 
   loadWorld() {
@@ -296,6 +308,10 @@ export class World {
 
       if (url.pathname === "/join" && request.method === "POST") {
         const body = await request.json();
+        const bn = this.banOf(body.pid, body.name);
+        if (bn) {
+          return json({ error: "You are banned from this world." + (bn.reason ? " Reason: " + bn.reason : "") }, 403);
+        }
         if (meta.visibility === "public" && !body.invite) return json({ id: world.id, meta, role: "builder" });
         const tokenHash = await hashToken(String(body.invite || ""));
         const invite = this.sql.exec("SELECT role FROM invites WHERE token_hash = ?", tokenHash).toArray()[0];
@@ -333,12 +349,51 @@ export class World {
           return json({ error: "Invalid player position." }, 400);
         }
         const now = Date.now();
+        if (!isOwner) {
+          const kk = this.kicks.get(id);
+          if (kk) { this.kicks.delete(id); this.players.delete(id); return json({ ok: false, kicked: true, ban: !!kk.ban, reason: kk.reason }); }
+          const bn = this.banOf(id, name);
+          if (bn) { this.players.delete(id); return json({ ok: false, kicked: true, ban: true, reason: bn.reason }); }
+        }
         for (const [pid, q] of this.players) if (q.seen_at < now - 12000) this.players.delete(pid);
         const ar = Array.isArray(body.ar) ? body.ar.slice(0, 4).map((v) => (Number.isInteger(v) && v > 0 && v < 1000 ? v : 0)) : [0, 0, 0, 0];
         this.players.set(id, { id, name, x: values[0], y: values[1], z: values[2], yaw: values[3], pitch: values[4], dim, cart, ar, seen_at: now });
         const players = [...this.players.values()].sort((a, b) => b.seen_at - a.seen_at).slice(0, 8)
           .map((q) => ({ id: q.id, name: q.name, x: q.x, y: q.y, z: q.z, yaw: q.yaw, pitch: q.pitch, dim: q.dim, cart: q.cart | 0, ar: q.ar || [0, 0, 0, 0] }));
         return json({ ok: true, players });
+      }
+
+      if (url.pathname === "/bans") {
+        if (!isOwner) return json({ error: "Only the world owner can do that." }, 403);
+        if (request.method === "GET") {
+          const rows = this.sql.exec("SELECT DISTINCT name FROM wbans ORDER BY name").toArray();
+          return json({ bans: rows.map((r) => r.name) });
+        }
+        const b = await request.json();
+        const clean = (v, n) => String(v || "").replace(/[\u0000-\u001f]/g, "").slice(0, n);
+        const name = clean(b.name, 16), low = name.toLowerCase(), reason = clean(b.reason, 80), act = b.action;
+        if (!low) return json({ error: "Give a player name." }, 400);
+        const now = Date.now();
+        for (const [pid, q] of this.players) if (q.seen_at < now - 12000) this.players.delete(pid);
+        const here = [...this.players.values()].filter((q) => String(q.name).toLowerCase() === low);
+        if (act === "kick") {
+          if (!here.length) return json({ error: "No player called " + name + " is in that world right now." }, 404);
+          for (const q of here) this.kicks.set(q.id, { reason, ban: false });
+          return json({ ok: true, name: here[0].name });
+        }
+        if (act === "ban") {
+          if (this.sql.exec("SELECT COUNT(*) AS n FROM wbans").toArray()[0].n > 300) return json({ error: "The ban list is full." }, 400);
+          this.sql.exec("INSERT OR REPLACE INTO wbans (who, name, reason, at) VALUES (?, ?, ?, ?)", "n:" + low, name, reason, now);
+          for (const q of here) { this.sql.exec("INSERT OR REPLACE INTO wbans (who, name, reason, at) VALUES (?, ?, ?, ?)", "p:" + q.id, name, reason, now); this.kicks.set(q.id, { reason, ban: true }); }
+          return json({ ok: true, name: here.length ? here[0].name : name, present: here.length > 0 });
+        }
+        if (act === "unban") {
+          const n = this.sql.exec("SELECT COUNT(*) AS n FROM wbans WHERE lower(name) = ?", low).toArray()[0].n;
+          if (!n) return json({ error: "Nobody banned is called " + name + "." }, 404);
+          this.sql.exec("DELETE FROM wbans WHERE lower(name) = ?", low);
+          return json({ ok: true });
+        }
+        return json({ error: "Unknown action." }, 400);
       }
 
       if (url.pathname === "/world" && request.method === "GET") {
