@@ -6,6 +6,13 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.66.0
+- Command blocks get logic: `/if` and `/unless` (inline or as `/if ... /else ... /end` blocks, nestable), `/stop`.
+- Conditions: block, holding, has, time, weather, health, near, var.
+- Variables: `/set`, `/add`, `/show` and `$name` in any command, saved with the world.
+- Timers: `/every <seconds>` repeats a powered block; `/after <seconds> /cmd` runs a command later.
+- Manual updated with all of the above.
+
 ### v5.65.0
 - `/kick`, `/ban`, `/unban` and `/banlist` now work in **cloud worlds** too. The world's server keeps the ban list: a banned player (by name or device) is refused when they join and removed if they are inside, within a few seconds. Only the world owner can use them. The worker needs to redeploy.
 

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.65.0</title>
+<title>MinecraftZ v5.66.0</title>
 <script>
 // Admin page from this same file: add #admin (or ?admin) to the end of the address, e.g. MinecraftZ-v5.53.1.html#admin
 (function () {
@@ -5556,6 +5556,11 @@ const CMD_DOCS = [
   { u: '/ban <player> [reason]', d: 'World owner only. Removes a player and stops them from joining this world again (by name and by device).', e: ['/ban Player1234'] },
   { u: '/unban <player>', d: 'World owner only. Lets a banned player join again.', e: ['/unban Player1234'] },
   { u: '/banlist', d: 'World owner only. Shows who is banned from this world.', e: [] },
+  { u: '/if <condition> /<command>', d: 'Runs the command only when the condition is true. /unless does the opposite. In a command block you can also write /if <condition> on its own line, then commands, then optionally /else and more commands, and finish with /end. They can be nested. /stop ends the script early.', e: ['/if has diamond 5 /say Rich!', '/unless holding nothing /heal', '/if near 5', '/give apple', '/else', '/say Come closer', '/end'] },
+  { u: 'Conditions', d: 'block <x> <y> <z> <block> | holding <item|nothing> | has <item> [count] | time day|night | weather clear|rain|storm | health <op> <n> | near [x y z] <radius> | var <name> <op> <value>.  Ops: = != < > <= >=.  Coordinates accept ~. "near" measures from the command block.', e: ['/if block ~ ~1 ~ glass /say Glass above', '/if health < 10 /heal', '/if time night /weather rain'] },
+  { u: '/set <name> <value>  /add <name> <n>  /show [name]', d: 'Variables remember numbers or words between runs (50 at most, saved with the world). Write $name inside any command to use one; unset variables are 0. Variables live on the computer running the block.', e: ['/add visits 1', '/say Visit number $visits', '/if var visits >= 10 /give diamond'] },
+  { u: '/every <seconds>', d: 'Put it on its own line: the block runs again every N seconds (1 to 3600) while it has power, as well as when power first arrives. Turn the power off to stop it. Repeating blocks run on the host/world owner, only near the player, 20 at most.', e: ['/every 10', '/summon zombie', '/say Wave incoming!'] },
+  { u: '/after <seconds> /<command>', d: 'Runs a command later (0.5 to 3600 seconds). Up to 30 can be waiting at once.', e: ['/after 5 /say Five seconds later', '/after 60 /weather clear'] },
   { u: '/heal', d: 'Restores your health to full.', e: ['/heal'] },
   { u: '/help', d: 'Lists the commands in chat.', e: [] }
 ];
@@ -5611,6 +5616,155 @@ function broadcastChat(msg) {
     cloudReq(CLOUD_API, '/api/worlds/' + currentWorld.cid + '/signs', 'POST', { signs: [{ coords: '~c_' + settings.pid, value: JSON.stringify({ n: myName(), m: msg, t: Date.now() }) }] }, currentWorld.ownerToken || currentWorld.cloudToken).catch(() => {});
   } else chatPost(myName(), msg);
   return true;
+}
+
+// ---- conditions, variables and timers for command scripts (v5.66) ----
+function cmdVars() { const w = currentWorld; if (!w) return {}; if (!w.vars || typeof w.vars !== 'object') w.vars = {}; return w.vars; }
+let cmdVarSaveT = 0;
+function cmdVarsChanged() { const n = Date.now(); if (n - cmdVarSaveT > 4000) { cmdVarSaveT = n; try { saveWorldList(); } catch (e) {} } else { clearTimeout(cmdVarsChanged.t); cmdVarsChanged.t = setTimeout(() => { try { saveWorldList(); } catch (e) {} }, 4000); } }
+function cmdSub(line) { const v = cmdVars(); return String(line).replace(/\$([A-Za-z_]\w{0,15})/g, (m, n) => (v[n.toLowerCase()] !== undefined ? String(v[n.toLowerCase()]) : '0')); }
+function cmdFindBlock(q) {   // block name or id -> id (0 = air), -1 when unknown
+  q = String(q || '').toLowerCase().replace(/_/g, ' ').trim();
+  if (q === 'air') return 0;
+  if (/^\d+$/.test(q)) return BLOCK_MAP[+q] ? +q : -1;
+  for (const [k, b] of Object.entries(BLOCK_MAP)) { const kid = +k; if (kid && !b.hidden && String(b.name).toLowerCase() === q) return kid; }
+  return -1;
+}
+function cmdCmp(a, op, b) {
+  const x = Number(a), y = Number(b), num = Number.isFinite(x) && Number.isFinite(y);
+  switch (op) {
+    case '=': case '==': return num ? x === y : String(a) === String(b);
+    case '!=': return num ? x !== y : String(a) !== String(b);
+    case '<': return num && x < y; case '>': return num && x > y;
+    case '<=': return num && x <= y; case '>=': return num && x >= y;
+  }
+  return null;
+}
+// evaluates a condition (tokens after /if). Returns { ok } or { err }.
+function cmdCond(t, ctx) {
+  const k = String(t[0] || '').toLowerCase();
+  const ox = ctx.block ? ctx.block[0] + 0.5 : player.x, oy = ctx.block ? ctx.block[1] : player.y, oz = ctx.block ? ctx.block[2] + 0.5 : player.z;
+  const bx = ctx.block ? ctx.block[0] : Math.floor(player.x), by = ctx.block ? ctx.block[1] : Math.floor(player.y), bz = ctx.block ? ctx.block[2] : Math.floor(player.z);
+  if (k === 'block') {
+    const x = Math.floor(cmdCoord(t[1], bx)), y = Math.floor(cmdCoord(t[2], by)), z = Math.floor(cmdCoord(t[3], bz));
+    if (![x, y, z].every(Number.isFinite) || !t[4]) return { err: 'Usage: block <x> <y> <z> <block>' };
+    const id = cmdFindBlock(t.slice(4).join(' '));
+    if (id < 0) return { err: 'No block called "' + t.slice(4).join(' ') + '".' };
+    return { ok: getBlock(x, y, z) === id || (id === 252 && getBlock(x, y, z) === 253) };
+  }
+  if (k === 'holding') {
+    const q = t.slice(1).join(' ').toLowerCase();
+    if (!q) return { err: 'Usage: holding <item|nothing>' };
+    if (q === 'nothing' || q === 'air') return { ok: !heldId() };
+    const id = cmdFindItem(q);
+    return id ? { ok: heldId() === id } : { err: 'No item called "' + q + '".' };
+  }
+  if (k === 'has') {
+    let n = 1; const a = t.slice(1);
+    if (a.length > 1 && /^\d+$/.test(a[a.length - 1])) n = +a.pop();
+    const id = cmdFindItem(a.join(' '));
+    if (!id) return { err: a.length ? 'No item called "' + a.join(' ') + '".' : 'Usage: has <item> [count]' };
+    let have = 0; for (const sl of inv) if (sl.id === id) have += sl.count;
+    return { ok: have >= n };
+  }
+  if (k === 'time') {
+    const w = (t[1] || '').toLowerCase();
+    if (w !== 'day' && w !== 'night') return { err: 'Usage: time day|night' };
+    const night = isSurvival() && !brawlWorld && worldTime >= 0.54 && worldTime < 0.96;
+    return { ok: w === 'night' ? night : !night };
+  }
+  if (k === 'weather') {
+    const w = (t[1] || '').toLowerCase();
+    if (!['clear', 'rain', 'storm'].includes(w)) return { err: 'Usage: weather clear|rain|storm' };
+    const cur = wx.storm > 0.5 ? 'storm' : wx.rain > 0.5 ? 'rain' : 'clear';
+    return { ok: cur === w };
+  }
+  if (k === 'health') {
+    const r = cmdCmp(hp, t[1], t[2]);
+    return r === null || t[2] === undefined ? { err: 'Usage: health <op> <number>   (ops: = != < > <= >=)' } : { ok: r };
+  }
+  if (k === 'near') {   // near <r>   or   near <x> <y> <z> <r>
+    let x = ox, y = oy, z = oz, r;
+    if (t.length === 2) r = Number(t[1]);
+    else { x = cmdCoord(t[1], ox); y = cmdCoord(t[2], oy); z = cmdCoord(t[3], oz); r = Number(t[4]); }
+    if (![x, y, z, r].every(Number.isFinite)) return { err: 'Usage: near <radius>   or   near <x> <y> <z> <radius>' };
+    return { ok: Math.hypot(player.x - x, player.y + 0.9 - (y + 0.5), player.z - z) <= r };
+  }
+  if (k === 'var' || k === 'score') {
+    const n = String(t[1] || '').toLowerCase(), v = cmdVars()[n];
+    const r = cmdCmp(v === undefined ? 0 : v, t[2], t[3]);
+    return r === null || t[3] === undefined ? { err: 'Usage: var <name> <op> <value>' } : { ok: r };
+  }
+  return { err: 'Unknown condition "' + (t[0] || '') + '". Press Help for the list.' };
+}
+// "/if cond /command" (inline) or "/if cond" (block form, only inside a script)
+function cmdSplitIf(parts) {
+  const i = parts.findIndex((p) => p[0] === '/');
+  return i < 0 ? { cond: parts, rest: '' } : { cond: parts.slice(0, i), rest: parts.slice(i).join(' ') };
+}
+function cmdRunScript(lines, ctx) {
+  const out = [], stack = [];
+  const live = () => { for (const f of stack) if (!(f.els ? !f.ok : f.ok)) return false; return true; };
+  for (const raw of lines) {
+    const l = cmdSub(raw);
+    const tok = l.replace(/^\//, '').trim().split(/\s+/), c = (tok[0] || '').toLowerCase();
+    if (c === 'if' || c === 'unless') {
+      const sp = cmdSplitIf(tok.slice(1));
+      if (sp.rest) {   // inline
+        if (!live()) continue;
+        const r = cmdCond(sp.cond, ctx);
+        if (r.err) { out.push(r.err); return out; }
+        if (r.ok !== (c === 'unless')) { const m = cmdExec(sp.rest, ctx); if (m) out.push(m); }
+      } else {         // block form: runs until /else or /end
+        let ok = false;
+        if (live()) { const r = cmdCond(sp.cond, ctx); if (r.err) { out.push(r.err); return out; } ok = r.ok !== (c === 'unless'); }
+        stack.push({ ok, els: false });
+      }
+      continue;
+    }
+    if (c === 'else') { if (!stack.length) { out.push('/else needs an /if before it.'); return out; } stack[stack.length - 1].els = true; continue; }
+    if (c === 'end') { if (!stack.length) { out.push('/end needs an /if before it.'); return out; } stack.pop(); continue; }
+    if (!live()) continue;
+    if (c === 'stop') break;
+    const m = cmdExec(l, ctx);
+    if (m) out.push(m);
+  }
+  return out;
+}
+// repeating blocks: a script with "/every <seconds>" runs again and again while its block has power
+const cmdTimers = new Map();
+let cmdTickAcc = 0, cmdTimerWorld = null;
+function cmdEveryOf(text) {
+  for (const raw of String(text).slice(5).split('\n')) { const m = /^\s*\/every\s+(\d+(?:\.\d+)?)\s*$/i.exec(raw); if (m) return Math.max(1, Math.min(3600, Number(m[1]))); }
+  return 0;
+}
+function cmdTick(dt) {
+  if (!inGame || !currentWorld) { if (cmdTimers.size) cmdTimers.clear(); return; }
+  if (cmdTimerWorld !== currentWorld) { cmdTimers.clear(); cmdTimerWorld = currentWorld; }
+  if (MP.role === 'client' || (isCloud() && currentWorld.cloudRole !== 'owner')) return;   // repeating blocks run on the host / owner
+  cmdTickAcc += dt;
+  if (cmdTickAcc < 0.5) return;
+  cmdTickAcc = 0;
+  const now = performance.now() / 1000;
+  const seen = new Set();
+  for (const [key, sg] of signs) {
+    if (!sg.text || !sg.text.startsWith('#cmd ')) continue;
+    const p = key.split(',').map(Number);
+    if (Math.abs(p[0] + 0.5 - player.x) > 96 || Math.abs(p[2] + 0.5 - player.z) > 96) continue;
+    if (getBlock(p[0], p[1], p[2]) !== 253) continue;
+    const ev = cmdEveryOf(sg.text);
+    if (!ev) continue;
+    seen.add(key);
+    let t = cmdTimers.get(key);
+    if (!t) { if (cmdTimers.size >= 20) continue; t = { next: now + ev, ev, warned: false }; cmdTimers.set(key, t); }
+    t.ev = ev;
+    if (now >= t.next) {
+      t.next = now + ev;
+      const msg = cmdBlockRun(p[0], p[1], p[2], false, true);
+      if (msg && !t.warned) { t.warned = true; mpToast('Repeating command block: ' + msg.split('\n')[0]); }
+    }
+  }
+  for (const k of [...cmdTimers.keys()]) if (!seen.has(k)) cmdTimers.delete(k);
 }
 // runs one command and returns what to tell the player. ctx.block = [x, y, z] when a command block runs it.
 function cmdExec(line, ctx) {
@@ -5721,6 +5875,40 @@ function cmdExec(line, ctx) {
     }
     return (cmd === 'ban' ? 'Banned ' : 'Kicked ') + (target ? target.name : parts[0]) + (cmd === 'ban' && !target ? ' (they are not here now; they cannot join back)' : '') + '.';
   }
+  if (cmd === 'if' || cmd === 'unless') {
+    const sp = cmdSplitIf(parts);
+    if (!sp.rest) return 'Use /' + cmd + ' <condition> /<command>, or write /' + cmd + ' ... /end inside a command block.';
+    const r = cmdCond(sp.cond, ctx);
+    if (r.err) return r.err;
+    return r.ok !== (cmd === 'unless') ? cmdExec(sp.rest, ctx) : '';
+  }
+  if (cmd === 'else' || cmd === 'end') return '/' + cmd + ' only works inside a command block script.';
+  if (cmd === 'stop' || cmd === 'every') return cmd === 'every' && !ctx.block ? '/every only works inside a command block.' : '';
+  if (cmd === 'set' || cmd === 'add') {
+    const n = String(parts[0] || '').toLowerCase();
+    if (!/^[a-z_]\w{0,15}$/.test(n) || parts[1] === undefined) return 'Usage: /' + cmd + ' <name> <value>';
+    const v = cmdVars();
+    if (!(n in v) && Object.keys(v).length >= 50) return 'Too many variables (50 at most).';
+    const val = parts.slice(1).join(' ').slice(0, 40);
+    if (cmd === 'add') { const a = Number(v[n] === undefined ? 0 : v[n]), b = Number(val); if (!Number.isFinite(a) || !Number.isFinite(b)) return '/add needs numbers.'; v[n] = a + b; }
+    else v[n] = Number.isFinite(Number(val)) && val.trim() !== '' ? Number(val) : val;
+    cmdVarsChanged();
+    return '';
+  }
+  if (cmd === 'show') {
+    const n = String(parts[0] || '').toLowerCase(), v = cmdVars();
+    if (!n) return Object.keys(v).length ? Object.entries(v).map(([k, x]) => k + ' = ' + x).join(', ') : 'No variables are set.';
+    return n + ' = ' + (v[n] === undefined ? 0 : v[n]);
+  }
+  if (cmd === 'after') {
+    const sec = Number(parts[0]), rest = parts.slice(1).join(' ');
+    if (!Number.isFinite(sec) || sec < 0.5 || sec > 3600 || !rest) return 'Usage: /after <seconds> /<command>   (0.5 to 3600 seconds)';
+    cmdPending = (cmdPending || 0) + 1;
+    if (cmdPending > 30) { cmdPending--; return 'Too many waiting commands (30 at most).'; }
+    const world = currentWorld, c2 = { block: ctx.block };
+    setTimeout(() => { cmdPending--; if (currentWorld !== world || !inGame) return; const m = cmdExec(rest, c2); if (m) mpToast(m); }, sec * 1000);
+    return '';
+  }
   if (cmd === 'heal') { hp = maxHp; try { renderHearts(); } catch (e) {} return 'Healed.'; }
   return 'Unknown command "/' + cmd + '". Try /help';
 }
@@ -5734,15 +5922,15 @@ async function cloudModCmd(cmd, name, reason) {   // /kick /ban /unban /banlist 
     say(cmd === 'kick' ? 'Kicked ' + r.name + '.' : cmd === 'ban' ? 'Banned ' + r.name + (r.present ? '.' : ' (they are not here now; they cannot join back).') : 'Unbanned ' + name + '.');
   } catch (e) { say(e.message || 'That did not work.'); }
 }
-function cmdBlockRun(x, y, z, forTest) {
+let cmdPending = 0;
+function cmdBlockRun(x, y, z, forTest, quiet) {
   const sg = signs.get(x + ',' + y + ',' + z);
   if (!sg || !sg.text.startsWith('#cmd ')) return forTest ? 'No command set.' : '';
   const lines = sg.text.slice(5).split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#') && !l.startsWith('//')).slice(0, 100);
   if (!lines.length) return forTest ? 'No command set.' : '';
-  const out = [], run = { mobs: 0, blocks: 0 };
-  for (const l of lines) { const m = cmdExec(l, { block: [x, y, z], run }); if (m) out.push(forTest ? l + '  ->  ' + m : m); }
+  const out = cmdRunScript(forTest ? lines.map((l) => l) : lines, { block: [x, y, z], run: { mobs: 0, blocks: 0 } });
   const msg = out.join('\n');
-  if (msg && !forTest) mpToast(out[out.length - 1]);
+  if (msg && !forTest && !quiet) mpToast(out[out.length - 1]);
   return msg;
 }
 function chatSend() {
@@ -9851,6 +10039,7 @@ function loop(now) {
   }
 
   weatherTick(dt, locked && deadTimer <= 0);
+  cmdTick(dt);
 
   // Player movement
   pFl.w = pFl.l = false; pFl.head = null;
