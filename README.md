@@ -6,6 +6,9 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.70.1
+- The multiplayer relay now runs on Railway (wss://minecraftz-relay.up.railway.app) and is the default. The game is also hosted at https://minecraftz.up.railway.app.
+
 ### v5.70.0
 - Your Character look is saved to your account and follows you to other devices (newest change wins). No worker redeploy needed.
 

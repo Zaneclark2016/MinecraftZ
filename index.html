@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.70.0</title>
+<title>MinecraftZ v5.70.1</title>
 <script>
 // Admin page from this same file: add #admin (or ?admin) to the end of the address, e.g. MinecraftZ-v5.53.1.html#admin
 (function () {
@@ -418,7 +418,7 @@ if ("serviceWorker" in navigator) {
     <div class="row"><span>Mode</span><span id="sModeText" style="color:#ffd166"></span></div>
     <div class="hint">Mode is chosen when a world is created. In someone else's world, the host's mode applies.</div>
     <div class="row"><span>Multiplayer (join others in the same seed)</span><input type="checkbox" id="sOnline"></div>
-    <div class="row"><span>Relay server (WebSocket)</span><input type="text" id="sRelay" placeholder="wss://your-relay.onrender.com" style="width:230px"></div>
+    <div class="row"><span>Relay server (WebSocket)</span><input type="text" id="sRelay" placeholder="wss://your-relay.up.railway.app" style="width:230px"></div>
     <div class="hint">Multiplayer and friends connect through this WebSocket relay, which works on school networks. Everyone playing together needs the same address. Leave it blank to use the old direct connection.</div>
     <div class="row"><span>Difficulty</span><select id="sDiff"><option value="peaceful">Peaceful</option><option value="normal">Normal</option><option value="hard">Hard</option></select></div>
     <div class="hint">Difficulty and mobs are set when the world is created and can't be changed here. Normal: each death lowers your max hearts (4, then 2, then 1), then you die for real and start over. Hard: one death erases everything. In a shared world, a reset only clears your own inventory and health.</div>
@@ -2180,7 +2180,7 @@ if (!settings.name) settings.name = 'Player' + (1000 + Math.floor(Math.random() 
 function saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {} }
 
 // ---------- WebSocket relay: a drop-in replacement for the WebRTC peer connection ----------
-const DEFAULT_RELAY = 'wss://minecraftz.onrender.com';
+const DEFAULT_RELAY = 'wss://minecraftz-relay.up.railway.app';
 const relayUrl = () => (settings.relay || DEFAULT_RELAY || '').trim();
 class WSConn {
   constructor(peer, cid, remote) {
