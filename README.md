@@ -6,6 +6,9 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.70.0
+- Your Character look is saved to your account and follows you to other devices (newest change wins). No worker redeploy needed.
+
 ### v5.69.0
 - New Character page on the main menu: pick hair style, skin, hair, eye, shirt, pants and shoe colors (presets or any colour) with a live front and back preview. Saved on your device. Showing it on your in-game character is next.
 

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.69.0</title>
+<title>MinecraftZ v5.70.0</title>
 <script>
 // Admin page from this same file: add #admin (or ?admin) to the end of the address, e.g. MinecraftZ-v5.53.1.html#admin
 (function () {
@@ -385,7 +385,7 @@ if ("serviceWorker" in navigator) {
       <div style="text-align:center"><canvas id="charPrev" width="304" height="280"></canvas><div class="hint" style="margin-top:4px">Front and back</div></div>
       <div style="flex:1;min-width:min(86vw,330px)" id="charOpts"></div>
     </div>
-    <div class="hint" style="margin-top:10px">Your look is saved on this device. Showing it on your character in the game world is coming in the next update.</div>
+    <div class="hint" style="margin-top:10px" id="charNote"></div>
     <div style="text-align:center;margin-top:10px"><button class="btn" id="charRand">Randomize</button><button class="btn" id="charReset">Reset</button><button class="btn primary" id="charBack">Done</button></div>
   </div>
 </div>
@@ -9449,7 +9449,20 @@ function lookGet() {
   }
   return o;
 }
-function lookSet(k, v) { const l = lookGet(); l[k] = v; settings.look = l; saveSettings(); charRender(); }
+function lookChanged() { settings.lookAt = Date.now(); saveSettings(); charRender(); try { acctPushSoon(); } catch (e) {} }
+function lookSet(k, v) { const l = lookGet(); l[k] = v; settings.look = l; lookChanged(); }
+// the look travels with the account as one extra entry in the synced list (older versions skip it)
+function lookForSync() { return settings.look ? [{ lookData: true, look: lookGet(), at: settings.lookAt || 1 }] : []; }
+function lookMerge(list) {
+  for (const w of list) {
+    if (!w || typeof w !== 'object' || w.lookData !== true || !w.look || typeof w.look !== 'object') continue;
+    const at = Number(w.at) || 0;
+    if (at <= (settings.lookAt || 0)) continue;   // this device already has a newer look
+    settings.look = w.look;
+    settings.look = lookGet(); settings.lookAt = at; saveSettings();
+    if (screen === 'character') charRender();
+  }
+}
 function lookShade(hex, f) {
   const n = parseInt(hex.slice(1), 16);
   const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => Math.max(0, Math.min(255, Math.round(v * f))));
@@ -9484,6 +9497,7 @@ function lookDraw(ctx, L, ox, oy, back) {
 }
 function charRender() {
   const L = lookGet();
+  $('charNote').textContent = (acct ? 'Your look is saved to your account, so it follows you to any device.' : 'Your look is saved on this device. Sign in to an account to keep it with you everywhere.') + ' Showing it on your character in the game world is coming in the next update.';
   $('charName').textContent = 'Playing as ' + (myName ? myName() : settings.name);
   const cv = $('charPrev'), ctx = cv.getContext('2d');
   ctx.clearRect(0, 0, cv.width, cv.height);
@@ -9505,9 +9519,9 @@ $('charOpts').addEventListener('change', (e) => { const i = e.target.closest('in
 $('charRand').onclick = () => {
   const pick = (a) => a[Math.floor(Math.random() * a.length)], l = {};
   for (const k of Object.keys(LOOK_PAL)) l[k] = pick(LOOK_PAL[k]);
-  l.style = pick(LOOK_STYLES)[0]; settings.look = l; saveSettings(); charRender();
+  l.style = pick(LOOK_STYLES)[0]; settings.look = l; lookChanged();
 };
-$('charReset').onclick = () => { settings.look = Object.assign({}, LOOK_DEFAULT); saveSettings(); charRender(); };
+$('charReset').onclick = () => { settings.look = Object.assign({}, LOOK_DEFAULT); lookChanged(); };
 $('charBack').onclick = () => closeScreen();
 $('mmChar').onclick = () => openScreen('character');
 
@@ -10566,6 +10580,7 @@ function acctOwnerSet(u) { try { localStorage.setItem(ACCT_OWNER_KEY, String(u |
 function acctSwitchedTo(u) {
   const prev = acctOwnerGet();
   if (prev && prev !== String(u).toLowerCase()) {
+    delete settings.look; delete settings.lookAt; saveSettings();   // a different account on this device: its own look comes from the server
     worlds = worlds.filter((w) => !(w.cloud && w.cid && !w.brawl));
     try { localStorage.setItem(WORLDS_KEY, JSON.stringify(worlds)); } catch (e) {}
   }
@@ -10632,6 +10647,7 @@ function acctMerge(remote) {
   }
   if (modChanged) { try { localStorage.setItem(MYMODS_KEY, JSON.stringify(myMods)); localStorage.setItem(DELMODS_KEY, JSON.stringify([...deletedMods].slice(-8))); } catch (e) {} if (screen === 'mods') modsPageRender(); }
   try { friendsMerge(list); } catch (e) {}
+  try { lookMerge(list); } catch (e) {}
   const had = worlds.length;
   worlds = worlds.filter((x) => !(x.cloud && x.cid && deletedCids.has(x.cid)));
   const removed = had - worlds.length;
@@ -10652,7 +10668,7 @@ function acctPushSoon() {
 }
 async function acctPush() {
   if (!acct) return;
-  try { await acctCall('/api/account/data?u=' + encodeURIComponent(acct.u), 'POST', { worlds: worlds.filter(w => w.cloud && w.cid && !w.brawl).slice(0, 60).concat([...deletedCids].slice(-20).map((cid) => ({ cid, deleted: true })), myMods.map((mod) => ({ modLib: true, mod })), friendsForSync(), [...deletedMods].slice(-8).map((mid) => ({ modLib: true, deleted: true, mid }))) }, true); return true; } catch (e) { if (e.status === 401) { acct = null; try { localStorage.removeItem(ACCT_KEY); } catch (x) {} acctShow(); } }
+  try { await acctCall('/api/account/data?u=' + encodeURIComponent(acct.u), 'POST', { worlds: worlds.filter(w => w.cloud && w.cid && !w.brawl).slice(0, 60).concat([...deletedCids].slice(-20).map((cid) => ({ cid, deleted: true })), myMods.map((mod) => ({ modLib: true, mod })), friendsForSync(), lookForSync(), [...deletedMods].slice(-8).map((mid) => ({ modLib: true, deleted: true, mid }))) }, true); return true; } catch (e) { if (e.status === 401) { acct = null; try { localStorage.removeItem(ACCT_KEY); } catch (x) {} acctShow(); } }
   return false;
 }
 async function acctPull() {
