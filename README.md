@@ -6,6 +6,9 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.71.0
+- The game on Railway (https://minecraftz.up.railway.app) now passes cloud requests (accounts, cloud worlds, Realms, invite codes, admin) through its own address (/cloud/...), so a school filter that blocks workers.dev still lets them work. Added host.js (tiny Node server, no dependencies) with per-player rate limits. GitHub Pages is unchanged.
+
 ### v5.70.1
 - The multiplayer relay now runs on Railway (wss://minecraftz-relay.up.railway.app) and is the default. The game is also hosted at https://minecraftz.up.railway.app.
 

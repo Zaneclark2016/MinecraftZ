@@ -93,7 +93,7 @@ h2{font-size:15px;margin:0 0 8px}
   </div>
 </main>
 <script>
-const API = 'https://minecraftz-worlds.zaneclark16.workers.dev';
+const API = /(^|\.)up\.railway\.app$/.test(location.hostname) ? location.origin + '/cloud' : 'https://minecraftz-worlds.zaneclark16.workers.dev';
 const $ = (id) => document.getElementById(id);
 let key = '', timer = null, tab = 'online', online = [], lists = { accounts: [], worldbans: [], msgs: [] };
 try { key = sessionStorage.getItem('mzAdminKey') || ''; } catch (e) {}

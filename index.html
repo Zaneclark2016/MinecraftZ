@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.70.1</title>
+<title>MinecraftZ v5.71.0</title>
 <script>
 // Admin page from this same file: add #admin (or ?admin) to the end of the address, e.g. MinecraftZ-v5.53.1.html#admin
 (function () {
@@ -4133,7 +4133,9 @@ function newWorld() {
 
 // ---------- Settings screen ----------
 const $ = (id) => document.getElementById(id);
-const CLOUD_API='https://minecraftz-worlds.zaneclark16.workers.dev';
+const CLOUD_DIRECT='https://minecraftz-worlds.zaneclark16.workers.dev';
+// on the Railway copy of the game, cloud requests go through the same address (/cloud/...), so a school filter only sees Railway
+const CLOUD_API=/(^|\.)up\.railway\.app$/.test(location.hostname)?location.origin+'/cloud':CLOUD_DIRECT;
 function syncSettingsUI() {
   $('sName').value = settings.name; $('mmName').value = settings.name;
   $('sOnline').checked = settings.online; $('mmOnline').checked = settings.online;
