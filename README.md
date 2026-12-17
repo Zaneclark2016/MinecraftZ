@@ -6,6 +6,9 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.73.0
+- **Sun, moon and stars in survival.** A square sun and moon cross the sky with the day (sunrise, noon, sunset), the moon goes through 8 phases, and stars appear at night. They fade in rain and storms, and are hidden in creative worlds, Brawl arenas and the Nether.
+
 ### v5.72.0
 - Your Character look now shows in the game: on your own character (third person, lying in bed, in carts) and on your first-person arm, and other players see it too (room, hosted and cloud worlds). Hair styles are real hair on the model. Up to 12 different looks are shown at once.
 - Fix: the pointer-lock error ("root document ... not valid for pointer lock") no longer goes uncaught; when mouse capture is blocked (for example inside a preview frame) the game says to open it in its own browser tab.
