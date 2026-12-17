@@ -6,6 +6,11 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.72.0
+- Your Character look now shows in the game: on your own character (third person, lying in bed, in carts) and on your first-person arm, and other players see it too (room, hosted and cloud worlds). Hair styles are real hair on the model. Up to 12 different looks are shown at once.
+- Fix: the pointer-lock error ("root document ... not valid for pointer lock") no longer goes uncaught; when mouse capture is blocked (for example inside a preview frame) the game says to open it in its own browser tab.
+- Cloud worlds need the worker redeployed for other players' looks to show there.
+
 ### v5.71.0
 - The game on Railway (https://minecraftz.up.railway.app) now passes cloud requests (accounts, cloud worlds, Realms, invite codes, admin) through its own address (/cloud/...), so a school filter that blocks workers.dev still lets them work. Added host.js (tiny Node server, no dependencies) with per-player rate limits. GitHub Pages is unchanged.
 

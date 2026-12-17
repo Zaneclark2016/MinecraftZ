@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.71.0</title>
+<title>MinecraftZ v5.72.0</title>
 <script>
 // Admin page from this same file: add #admin (or ?admin) to the end of the address, e.g. MinecraftZ-v5.53.1.html#admin
 (function () {
@@ -512,7 +512,7 @@ const ARMOR_KEYS = ['head', 'chest', 'legs', 'feet'];
 const ARMOR_NAMES = ['Wooden', 'Leather', 'Copper', 'Iron', 'Gold', 'Diamond', 'Obsidian', 'Netherite'];
 const ARMOR_COLORS = [[150, 105, 60], [140, 85, 45], [196, 112, 70], [200, 200, 206], [235, 200, 60], [80, 220, 215], [48, 30, 74], [74, 66, 72]];
 const ARMOR_TILE0 = 208, ARMOR_LEG_TILE0 = 216, ARMOR_BOOT_TILE0 = 224;
-const T = 16, COLS = 8, ROWS = 30;   // rows 20-23 (tiles 160-191) are kept for mod textures; rows 24-25 hold the 10 block-breaking crack stages
+const T = 16, COLS = 8, ROWS = 38;   // rows 20-23 (tiles 160-191) are kept for mod textures; rows 24-25 hold the 10 block-breaking crack stages
 const CRACK0 = 192, CRACK_N = 10;
 const TILE = {
   GRASS_TOP: 0, GRASS_SIDE: 1, DIRT: 2, GLASS: 3, LOG_SIDE: 4, LOG_TOP: 5, PLANKS: 6, STONE: 7,
@@ -5312,7 +5312,7 @@ function cloudPresence(pid, v) {
   if (!e) { e = { id: 'c' + pid, name: 'Player', x: 0, y: 0, z: 0, yaw: 0, pitch: 0, t: 0, seen: 0 }; cloudPlayers.set(pid, e); }
   if (e.t !== v.t) { e.t = v.t; e.seen = performance.now(); }
   e.name = String(v.n || 'Player').slice(0, 16);
-  e.x = num(v.x); e.y = num(v.y); e.z = num(v.z); e.yaw = num(v.yaw); e.pitch = num(v.pitch); e.dim = v.d === 1 ? 1 : 0; e.cart = v.c === 2 ? 2 : v.c === 1 ? 1 : 0; e.armor = armorClean(v.ar); e.cloud = true;
+  e.x = num(v.x); e.y = num(v.y); e.z = num(v.z); e.yaw = num(v.yaw); e.pitch = num(v.pitch); e.dim = v.d === 1 ? 1 : 0; e.cart = v.c === 2 ? 2 : v.c === 1 ? 1 : 0; e.armor = armorClean(v.ar); e.look = lookClean(v.lk); e.cloud = true;
 }
 function cloudVisiblePlayers() {
   if (MP.players.size) return MP.players.values();
@@ -5329,7 +5329,7 @@ function cloudSendPresence(dt) {
   const w = currentWorld;
   cloudReq(CLOUD_API, '/api/worlds/' + w.cid + '/players', 'POST', {
     id: settings.pid, name: myName(), x: player.x, y: player.y, z: player.z,
-    yaw: player.yaw, pitch: player.pitch, dim: netherMode ? 1 : 0, ar: armorList(), cart: (ridingCart ? (ridingCart.type === 'furnace' ? 2 : 1) : 0)
+    yaw: player.yaw, pitch: player.pitch, dim: netherMode ? 1 : 0, ar: armorList(), lk: ownLookKey() || '', cart: (ridingCart ? (ridingCart.type === 'furnace' ? 2 : 1) : 0)
   }, w.ownerToken || w.cloudToken).then(d => {
     if (d && d.kicked) {
       const why = String(d.reason || '').slice(0, 80);
@@ -5339,7 +5339,7 @@ function cloudSendPresence(dt) {
     }
     const stamp = Date.now();
     for (const p of (d.players || [])) if (p.id !== settings.pid) {
-      cloudPresence(p.id, { n: p.name, x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, d: p.dim, c: p.cart, ar: p.ar, t: stamp });
+      cloudPresence(p.id, { n: p.name, x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, d: p.dim, c: p.cart, ar: p.ar, lk: p.lk, t: stamp });
     }
   }).catch(() => {});
 }
@@ -6223,7 +6223,7 @@ function mpHostMsg(conn, m) {
     mpToast(name + ' joined');
   } else if (m.t === 'pos') {
     const p = MP.players.get(conn.peer);
-    if (p) { p.x = num(m.x); p.y = num(m.y); p.z = num(m.z); p.yaw = num(m.yaw); p.pitch = num(m.pitch); p.dim = m.d === 1 ? 1 : 0; p.held = num(m.h) | 0; p.cart = m.c === 2 ? 2 : m.c === 1 ? 1 : 0; p.sleep = m.s === 1; p.armor = armorClean(m.a); }
+    if (p) { p.x = num(m.x); p.y = num(m.y); p.z = num(m.z); p.yaw = num(m.yaw); p.pitch = num(m.pitch); p.dim = m.d === 1 ? 1 : 0; p.held = num(m.h) | 0; p.cart = m.c === 2 ? 2 : m.c === 1 ? 1 : 0; p.sleep = m.s === 1; p.armor = armorClean(m.a); p.look = lookClean(m.lk); }
   } else if (m.t === 'carts') {
     if (MP.conns.has(conn.peer)) mpCartsFromClient(conn.peer, m);
   } else if (m.t === 'cartdel') {
@@ -6471,8 +6471,8 @@ $('hsBtn').addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPro
 
 function mpHostTick() {
   if (MP.role !== 'host' || !MP.conns.size) return;
-  const list = [{ id: MP.myId, name: myName(), x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch, dim: netherMode ? 1 : 0, h: heldId() || 0, c: (ridingCart ? (ridingCart.type === 'furnace' ? 2 : 1) : 0), s: sleeping ? 1 : 0 , a: armorList() }];
-  for (const p of MP.players.values()) list.push({ id: p.id, name: p.name, x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, dim: p.dim === 1 ? 1 : 0, h: p.held | 0, c: p.cart | 0, a: p.armor || [0, 0, 0, 0], s: p.sleep ? 1 : 0 });
+  const list = [{ id: MP.myId, name: myName(), x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch, dim: netherMode ? 1 : 0, h: heldId() || 0, c: (ridingCart ? (ridingCart.type === 'furnace' ? 2 : 1) : 0), s: sleeping ? 1 : 0 , a: armorList(), lk: ownLookKey() || '' }];
+  for (const p of MP.players.values()) list.push({ id: p.id, name: p.name, x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, dim: p.dim === 1 ? 1 : 0, h: p.held | 0, c: p.cart | 0, a: p.armor || [0, 0, 0, 0], s: p.sleep ? 1 : 0, lk: p.look || '' });
   const msg = { t: 'players', list, wt: worldTime, day: dayCount, dl: settings.dayLen };
   for (const c of MP.conns.values()) { try { c.send(msg); } catch (e) {} }
   mpCartsHostTick();
@@ -6481,7 +6481,7 @@ function mpHostTick() {
 // ----- client side -----
 function mpClientTick() {
   if (MP.role !== 'client' || !MP.hostConn || !MP.hostConn.open) return;
-  MP.hostConn.send({ t: 'pos', x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch, d: netherMode ? 1 : 0, h: heldId() || 0, c: (ridingCart ? (ridingCart.type === 'furnace' ? 2 : 1) : 0), s: sleeping ? 1 : 0, a: armorList() });
+  MP.hostConn.send({ t: 'pos', x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch, d: netherMode ? 1 : 0, h: heldId() || 0, c: (ridingCart ? (ridingCart.type === 'furnace' ? 2 : 1) : 0), s: sleeping ? 1 : 0, a: armorList(), lk: ownLookKey() || '' });
   mpCartsClientTick();
 }
 
@@ -6543,7 +6543,7 @@ function mpClientMsg(m) {
       let p = MP.players.get(q.id);
       if (!p) { p = { id: q.id }; MP.players.set(q.id, p); if (MP.role === 'client') mpToast(String(q.name || 'Player').slice(0, 16) + ' is here'); }
       p.name = String(q.name || 'Player').slice(0, 16);
-      p.x = num(q.x); p.y = num(q.y); p.z = num(q.z); p.yaw = num(q.yaw); p.pitch = num(q.pitch); p.dim = q.dim === 1 ? 1 : 0; p.held = num(q.h) | 0; p.cart = q.c === 2 ? 2 : q.c === 1 ? 1 : 0; p.sleep = q.s === 1; p.armor = armorClean(q.a);
+      p.x = num(q.x); p.y = num(q.y); p.z = num(q.z); p.yaw = num(q.yaw); p.pitch = num(q.pitch); p.dim = q.dim === 1 ? 1 : 0; p.held = num(q.h) | 0; p.cart = q.c === 2 ? 2 : q.c === 1 ? 1 : 0; p.sleep = q.s === 1; p.armor = armorClean(q.a); p.look = lookClean(q.lk);
     }
     for (const [id, p] of [...MP.players]) if (!seen.has(id)) { MP.players.delete(id); mpToast(p.name + ' left'); }
     if (Number.isFinite(m.dl) && m.dl > 0 && !isCloud()) netDayLen = m.dl;
@@ -6672,6 +6672,97 @@ gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pVerts), gl.STATIC_DRAW);
 setupAttribs();
 const pVertCount = pVerts.length / 7;
 
+// ---------- Character looks on the in-game model (v5.72) ----------
+// Every distinct look gets 5 atlas tiles (skin, shirt, pants, face, hair) and its own cached model. 12 looks fit at once (yours + other players); the least recently used is replaced.
+const LOOK_T0 = 240, LOOK_SLOTS = 12, LOOK_PER = 5;
+const lookSlots = []; for (let i = 0; i < LOOK_SLOTS; i++) lookSlots.push({ key: null, used: 0, model: null, tiles: null });
+const lookKeyRe = /^[0-9a-f]{6}\.[0-9a-f]{6}\.[slkb]\.[0-9a-f]{6}\.[0-9a-f]{6}\.[0-9a-f]{6}\.[0-9a-f]{6}$/;
+const LOOK_STYLE_CH = { short: 's', long: 'l', spiky: 'k', bald: 'b' }, LOOK_CH_STYLE = { s: 'short', l: 'long', k: 'spiky', b: 'bald' };
+function lookPack(L) { const h = (c) => String(c).slice(1).toLowerCase(); return [h(L.skin), h(L.hair), LOOK_STYLE_CH[L.style] || 's', h(L.eyes), h(L.shirt), h(L.pants), h(L.shoes)].join('.'); }
+function lookUnpack(k) { const a = k.split('.'), c = (x) => '#' + x; return { skin: c(a[0]), hair: c(a[1]), style: LOOK_CH_STYLE[a[2]], eyes: c(a[3]), shirt: c(a[4]), pants: c(a[5]), shoes: c(a[6]) }; }
+const lookClean = (k) => (typeof k === 'string' && lookKeyRe.test(k) ? k : null);   // from the network
+const ownLookKey = () => (settings.look ? lookPack(lookGet()) : null);
+const lookRGB = (hex) => { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+function lookPaint(slot, L) {
+  const ctx = atlasCanvas.getContext('2d');
+  let seed = 4242 + slot * 17;
+  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  const jit = (v) => (rnd() - 0.5) * 2 * v;
+  const sk = lookRGB(L.skin), hr = lookRGB(L.hair), ey = lookRGB(L.eyes), sh = lookRGB(L.shirt), pa = lookRGB(L.pants), so = lookRGB(L.shoes);
+  const bald = L.style === 'bald';
+  const tile = (n, fn) => {
+    const t = LOOK_T0 + slot * LOOK_PER + n, ox = (t % COLS) * T, oy = Math.floor(t / COLS) * T;
+    const img = ctx.createImageData(T, T);
+    for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+      const p = fn(x, y), i = (y * T + x) * 4;
+      img.data[i] = Math.max(0, Math.min(255, p[0])); img.data[i + 1] = Math.max(0, Math.min(255, p[1])); img.data[i + 2] = Math.max(0, Math.min(255, p[2])); img.data[i + 3] = 255;
+    }
+    ctx.putImageData(img, ox, oy);
+  };
+  const add = (c, n) => [c[0] + n, c[1] + n, c[2] + n];
+  tile(0, () => add(sk, jit(6)));
+  tile(1, () => add(sh, jit(6)));
+  tile(2, (x, y) => (y >= 13 ? add(so, jit(5)) : add(pa, jit(6))));
+  tile(3, (x, y) => {
+    const n = jit(5);
+    if (!bald && y <= 1) return add(hr, n);
+    if (y === 5 && ((x >= 3 && x <= 6) || (x >= 9 && x <= 12))) return add(bald ? [sk[0] * 0.7, sk[1] * 0.7, sk[2] * 0.7] : hr, n);   // brows
+    if (y >= 6 && y <= 7 && ((x >= 4 && x <= 5) || (x >= 10 && x <= 11))) return ey;
+    if (y >= 6 && y <= 7 && ((x >= 3 && x <= 5) || (x >= 10 && x <= 12))) return [255, 255, 255];
+    if (y === 11 && x >= 6 && x <= 9) return [sk[0] * 0.62, sk[1] * 0.52, sk[2] * 0.5];
+    return add(sk, n);
+  });
+  tile(4, () => add(hr, jit(5)));
+  const y0 = Math.floor((LOOK_T0 + slot * LOOK_PER) / COLS) * T, y1 = Math.floor((LOOK_T0 + slot * LOOK_PER + LOOK_PER - 1) / COLS) * T + T;
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, atlasTex);
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y0, atlasCanvas.width, y1 - y0, gl.RGBA, gl.UNSIGNED_BYTE, ctx.getImageData(0, y0, atlasCanvas.width, y1 - y0));
+}
+function lookBuild(slot, L) {
+  const base = LOOK_T0 + slot * LOOK_PER, S = base, SH = base + 1, P = base + 2, F = base + 3, H = base + 4;
+  const v = [], mark = [], mk = () => mark.push(v.length / 7);
+  pushBox(v, -0.25, 1.35, -0.25, 0.25, 1.85, 0.25, S, S, S);
+  pushFace(v, 2, -0.25, 1.35, -0.25, 0.25, 1.85, 0.254, F);
+  const st = L.style;
+  if (st !== 'bald') {
+    pushBox(v, -0.265, 1.75, -0.265, 0.265, 1.87, 0.265, H, H, H);          // top
+    pushBox(v, -0.265, 1.58, -0.265, 0.265, 1.75, -0.2, H, H, H);           // back of the head
+    pushBox(v, -0.265, 1.62, -0.265, -0.2, 1.75, 0.0, H, H, H);             // sides
+    pushBox(v, 0.2, 1.62, -0.265, 0.265, 1.75, 0.0, H, H, H);
+    if (st === 'long') {
+      pushBox(v, -0.265, 0.98, -0.265, 0.265, 1.58, -0.2, H, H, H);         // hangs down the back
+      pushBox(v, -0.265, 1.2, -0.265, -0.2, 1.62, 0.0, H, H, H);
+      pushBox(v, 0.2, 1.2, -0.265, 0.265, 1.62, 0.0, H, H, H);
+    }
+    if (st === 'spiky') for (const x of [-0.2, -0.07, 0.07, 0.2]) pushBox(v, x - 0.04, 1.87, -0.04 + (x > 0 ? 0.03 : -0.03), x + 0.04, 2.02, 0.04 + (x > 0 ? 0.03 : -0.03), H, H, H);
+  }
+  mk();
+  pushBox(v, -0.25, 0.65, -0.125, 0.25, 1.35, 0.125, SH, SH, SH); mk();
+  pushBox(v, 0.25, 0.65, -0.125, 0.5, 1.35, 0.125, SH, SH, S); mk();
+  pushBox(v, -0.5, 0.65, -0.125, -0.25, 1.35, 0.125, SH, SH, S); mk();
+  pushBox(v, -0.25, 0, -0.125, 0, 0.65, 0.125, P, P, P); mk();
+  pushBox(v, 0, 0, -0.125, 0.25, 0.65, 0.125, P, P, P); mk();
+  const vao = gl.createVertexArray(), vbo = gl.createBuffer();
+  gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
+  setupAttribs();
+  return { vao, vbo, n: v.length / 7, mark, skin: S, shirt: SH };
+}
+let lookTick = 0;
+function lookModelFor(key) {   // model for a packed look; null (the default model) when there is none
+  if (!key) return null;
+  lookTick++;
+  let sl = lookSlots.find((q) => q.key === key);
+  if (!sl) {
+    sl = lookSlots.find((q) => !q.key);
+    if (!sl) { sl = lookSlots.reduce((a, b) => (a.used <= b.used ? a : b)); if (sl.model) { gl.deleteVertexArray(sl.model.vao); gl.deleteBuffer(sl.model.vbo); } }
+    const idx = lookSlots.indexOf(sl), L = lookUnpack(key);
+    sl.key = key; lookPaint(idx, L); sl.model = lookBuild(idx, L);
+  }
+  sl.used = lookTick;
+  return sl.model;
+}
+const selfLookModel = () => lookModelFor(ownLookKey());
+
 // Walking animation: legs and arms swing opposite each other, scaled by how fast the body is moving.
 // anim = { ph: phase, amp: 0..1 strength }; call walkAnimStep each frame with the horizontal speed.
 // ---------- Sound (footsteps) ----------
@@ -6766,7 +6857,11 @@ function walkAnimStep(anim, speed, dt) {
   anim.amp += (target - anim.amp) * Math.min(1, dt * 10);
   anim.ph += Math.min(speed, 10) * dt * 1.25;
 }
-function drawPlayerModel(ox, oy, oz, yaw, anim) {
+const PMODEL = { vao: pVao, n: pVertCount, mark: pMark };
+function drawPlayerModel(ox, oy, oz, yaw, anim, M) {
+  M = M || PMODEL;
+  gl.bindVertexArray(M.vao);
+  const pVertCount = M.n, pMark = M.mark;
   gl.uniform3f(uOffsetLoc, ox, oy, oz);
   gl.uniform1f(uYawLoc, yaw);
   if (anim && anim.lie) {   // asleep in a bed: the whole body tipped onto its back (feet at the offset, head toward -z before the yaw)
@@ -6936,8 +7031,9 @@ function drawHand(dt, view) {   // first person: your arm and the item, drawn on
   gl.uniform1f(uBrightLoc, Math.max(0.6, Math.min(1.1, 0.3 + 0.8 * daylight())));
   if (!id) {   // empty hand: show the arm; holding something: show only the block or tool
     const arm = [];
-    pushBox(arm, -0.055, -0.055, -0.14, 0.055, 0.055, 0.08, TILE.P_SKIN, TILE.P_SKIN, TILE.P_SKIN, 0);
-    pushBox(arm, -0.06, -0.06, 0.0, 0.06, 0.06, 0.4, TILE.P_SHIRT, TILE.P_SHIRT, TILE.P_SHIRT, 0);
+    const lm = selfLookModel(), aS = lm ? lm.skin : TILE.P_SKIN, aH = lm ? lm.shirt : TILE.P_SHIRT;
+    pushBox(arm, -0.055, -0.055, -0.14, 0.055, 0.055, 0.08, aS, aS, aS, 0);
+    pushBox(arm, -0.06, -0.06, 0.0, 0.06, 0.06, 0.4, aH, aH, aH, 0);
     heldDraw(heldXf(arm, group));
   } else {
     const g = heldGeom(id);
@@ -6984,11 +7080,11 @@ function mpDrawPlayers(dt) {
     if (p.sleep) {
       const hb = getBlock(Math.floor(p.x), Math.floor(p.y - 0.3), Math.floor(p.z));
       const L = bedLiePose(Math.floor(p.x), Math.floor(p.y - 0.3), Math.floor(p.z), isBedHead(hb) ? BED_LUT[hb] & 3 : 0);
-      p.anim.lie = true; drawPlayerModel(L.x, L.y, L.z, L.yaw, p.anim); drawArmorOverlay(L.x, L.y, L.z, L.yaw, p.anim, p.armor); p.anim.lie = false;
+      p.anim.lie = true; drawPlayerModel(L.x, L.y, L.z, L.yaw, p.anim, lookModelFor(p.look)); drawArmorOverlay(L.x, L.y, L.z, L.yaw, p.anim, p.armor); p.anim.lie = false;
       gl.uniform1f(uFlashLoc, 0);
       continue;
     }
-    drawPlayerModel(p.sx + ox, p.cart ? p.sy - 0.1 : p.sy, p.sz + oz, p.syaw + Math.PI, p.anim);
+    drawPlayerModel(p.sx + ox, p.cart ? p.sy - 0.1 : p.sy, p.sz + oz, p.syaw + Math.PI, p.anim, lookModelFor(p.look));
     if (p.armor) drawArmorOverlay(p.sx + ox, p.cart ? p.sy - 0.1 : p.sy, p.sz + oz, p.syaw + Math.PI, p.anim, p.armor);
     drawHeldWorld(p.sx + ox, p.sy, p.sz + oz, p.syaw + Math.PI, p.held | 0, p.anim);
     gl.uniform1f(uFlashLoc, 0);
@@ -7633,7 +7729,17 @@ function updateTouchMode() {
   touchMode = settings.touch === 'on' || (settings.touch !== 'off' && touchCapable);
   document.body.classList.toggle('touch', touchMode);
 }
-function lockGame() { if (cloudLoading) return; if (touchMode) { locked = true; refreshUI(); } else canvas.requestPointerLock(); }
+let lockWarnAt = 0;
+function lockBlocked() {   // the browser refused mouse capture (for example the game is inside a preview frame)
+  if (Date.now() - lockWarnAt < 8000) return; lockWarnAt = Date.now();
+  mpToast('Mouse capture is blocked here. Open the game in its own browser tab (not inside a preview) to look around with the mouse.');
+}
+function lockGame() {
+  if (cloudLoading) return;
+  if (touchMode) { locked = true; refreshUI(); return; }
+  try { const pr = canvas.requestPointerLock(); if (pr && pr.catch) pr.catch(lockBlocked); } catch (e) { lockBlocked(); }
+}
+document.addEventListener('pointerlockerror', lockBlocked);
 function unlockGame() { if (touchMode) { locked = false; for (const k in keys) keys[k] = false; mouseHeld = false; mobileMiningPoint = null; touchMove.x = touchMove.y = 0; refreshUI(); } else document.exitPointerLock(); }
 function cycleView() {
   settings.view = settings.view === 'first' ? 'third' : settings.view === 'third' ? 'front' : 'first';
@@ -9499,7 +9605,7 @@ function lookDraw(ctx, L, ox, oy, back) {
 }
 function charRender() {
   const L = lookGet();
-  $('charNote').textContent = (acct ? 'Your look is saved to your account, so it follows you to any device.' : 'Your look is saved on this device. Sign in to an account to keep it with you everywhere.') + ' Showing it on your character in the game world is coming in the next update.';
+  $('charNote').textContent = (acct ? 'Your look is saved to your account, so it follows you to any device.' : 'Your look is saved on this device. Sign in to an account to keep it with you everywhere.') + ' It also shows on your character in the game, and other players see it too.';
   $('charName').textContent = 'Playing as ' + (myName ? myName() : settings.name);
   const cv = $('charPrev'), ctx = cv.getContext('2d');
   ctx.clearRect(0, 0, cv.width, cv.height);
@@ -10553,16 +10659,16 @@ function loop(now) {
   if (camMode !== 'first' && deadTimer <= 0 && sleeping) {
     gl.bindVertexArray(pVao);
     const L = bedLiePose(sleeping.x, sleeping.y, sleeping.z, sleeping.f);
-    selfAnim.lie = true; drawPlayerModel(L.x, L.y, L.z, L.yaw, selfAnim); drawArmorOverlay(L.x, L.y, L.z, L.yaw, selfAnim); selfAnim.lie = false;
+    selfAnim.lie = true; drawPlayerModel(L.x, L.y, L.z, L.yaw, selfAnim, selfLookModel()); drawArmorOverlay(L.x, L.y, L.z, L.yaw, selfAnim); selfAnim.lie = false;
     gl.uniform1f(uYawLoc, 0);
   } else if (camMode !== 'first' && deadTimer <= 0 && player.gliding) {
     gl.bindVertexArray(pVao);
-    selfAnim.lie = true; drawPlayerModel(player.x, player.y + 0.4, player.z, player.yaw + Math.PI, selfAnim); drawArmorOverlay(player.x, player.y + 0.4, player.z, player.yaw + Math.PI, selfAnim); selfAnim.lie = false;
+    selfAnim.lie = true; drawPlayerModel(player.x, player.y + 0.4, player.z, player.yaw + Math.PI, selfAnim, selfLookModel()); drawArmorOverlay(player.x, player.y + 0.4, player.z, player.yaw + Math.PI, selfAnim); selfAnim.lie = false;
     gl.uniform1f(uYawLoc, 0);
   } else if (camMode !== 'first' && deadTimer <= 0) {
     gl.bindVertexArray(pVao);
     const by = ridingCart ? ridingCart.y + 0.05 : player.y;
-    drawPlayerModel(player.x, by, player.z, player.yaw + Math.PI, selfAnim);
+    drawPlayerModel(player.x, by, player.z, player.yaw + Math.PI, selfAnim, selfLookModel());
     drawArmorOverlay(player.x, by, player.z, player.yaw + Math.PI, selfAnim);
     drawHeldWorld(player.x, by, player.z, player.yaw + Math.PI, heldId() || 0, selfAnim);
     gl.uniform1f(uYawLoc, 0);
