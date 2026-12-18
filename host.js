@@ -11,7 +11,6 @@ const FILES = {
   '/': 'index.html', '/index.html': 'index.html',
   '/service-worker.js': 'service-worker.js',
   '/minecraft.png': 'minecraft.png',
-  '/admin': 'admin/index.html', '/admin/': 'admin/index.html', '/admin/index.html': 'admin/index.html',
 };
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png' };
 const MAX_BODY = 2 * 1024 * 1024;

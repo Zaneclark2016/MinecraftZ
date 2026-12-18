@@ -29,6 +29,30 @@ async function hashToken(token) {
   return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
 }
 
+// The first admin account. Admin accounts can open the Admin tab in the game. Only this account (or the ADMIN_KEY secret) can add or remove other admins.
+const FIRST_ADMIN = "player666thegoat";
+
+// Who is asking? Bearer <ADMIN_KEY> (emergency key), or Bearer <username>:<session token> for an account on the admin list.
+// Returns { ok, user, first } or { ok: false }.
+async function adminAuth(request, env) {
+  const given = (request.headers.get("authorization") || "").slice(7);
+  if (env.ADMIN_KEY && given.length === env.ADMIN_KEY.length && given === env.ADMIN_KEY) return { ok: true, user: "(admin key)", first: true };
+  const i = given.indexOf(":");
+  if (i < 3) return { ok: false };
+  const user = given.slice(0, i).toLowerCase(), token = given.slice(i + 1);
+  if (!/^[a-z0-9_]{3,16}$/.test(user) || !token) return { ok: false };
+  if (user !== FIRST_ADMIN) {
+    const r = await env.REGISTRY.get(env.REGISTRY.idFromName("registry")).fetch("https://registry.internal/is-admin?u=" + user);
+    const d = await r.json().catch(() => ({}));
+    if (!d.admin) return { ok: false };
+  }
+  const stub = env.ACCOUNTS.get(env.ACCOUNTS.idFromName("u:" + user));
+  const c = await stub.fetch("https://account.internal/check", { method: "POST", headers: { authorization: "Bearer " + token, "content-type": "application/json" }, body: "{}" });
+  const cd = await c.json().catch(() => ({}));
+  if (!cd.ok) return { ok: false };
+  return { ok: true, user, first: user === FIRST_ADMIN };
+}
+
 function validId(value) {
   return typeof value === "string" && /^[a-f0-9]{24}$/.test(value);
 }
@@ -127,14 +151,15 @@ export default {
       }
 
       if (url.pathname.startsWith("/api/admin/")) {
-        if (!env.ADMIN_KEY) return cors(json({ error: "ADMIN_KEY is not set on the worker yet." }, 503));
-        const given = (request.headers.get("authorization") || "").slice(7);
-        if (given.length !== env.ADMIN_KEY.length || given !== env.ADMIN_KEY) return cors(json({ error: "Wrong admin key." }, 401));
+        const who = await adminAuth(request, env);
+        if (!who.ok) return cors(json({ error: "Not an admin." }, 401));
+        if (url.pathname === "/api/admin/me" && request.method === "GET") return cors(json({ admin: true, user: who.user, first: who.first }));
         const reg = env.REGISTRY.get(env.REGISTRY.idFromName("registry"));
         if (url.pathname === "/api/admin/online" && request.method === "GET") return cors(await reg.fetch("https://registry.internal/online"));
         if (url.pathname === "/api/admin/lists" && request.method === "GET") return cors(await reg.fetch("https://registry.internal/admin-lists"));
         if (url.pathname === "/api/admin/act" && request.method === "POST") {
-          return cors(await reg.fetch("https://registry.internal/admin-act", { method: "POST", body: JSON.stringify(await request.json().catch(() => ({}))) }));
+          const ab = await request.json().catch(() => ({}));
+          return cors(await reg.fetch("https://registry.internal/admin-act", { method: "POST", body: JSON.stringify({ ...ab, _by: who.user, _first: who.first }) }));
         }
         return cors(json({ error: "Not found." }, 404));
       }
@@ -486,6 +511,7 @@ export class Registry {
     this.sql.exec("CREATE TABLE IF NOT EXISTS codes (code TEXT PRIMARY KEY, cid TEXT NOT NULL, token TEXT NOT NULL, created INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS accts (username TEXT PRIMARY KEY, last_seen INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS bans (username TEXT PRIMARY KEY, until INTEGER NOT NULL, reason TEXT NOT NULL, at INTEGER NOT NULL)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS admins (username TEXT PRIMARY KEY, at INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS kicks (cid TEXT PRIMARY KEY, reason TEXT NOT NULL, at INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS msgs (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL, text TEXT NOT NULL, at INTEGER NOT NULL, delivered INTEGER NOT NULL DEFAULT 0)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS worldbans (wid TEXT NOT NULL, who TEXT NOT NULL, label TEXT NOT NULL, wname TEXT NOT NULL, until INTEGER NOT NULL, reason TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (wid, who))");
@@ -585,6 +611,10 @@ export class Registry {
       this.sql.exec("INSERT INTO accts (username, last_seen) VALUES (?, ?) ON CONFLICT(username) DO UPDATE SET last_seen = excluded.last_seen", String(b.u || "").toLowerCase().slice(0, 16), Date.now());
       return json({ ok: true });
     }
+    if (url.pathname === "/is-admin") {
+      const u = (url.searchParams.get("u") || "").toLowerCase();
+      return json({ admin: u === FIRST_ADMIN || this.sql.exec("SELECT 1 AS x FROM admins WHERE username = ?", u).toArray().length > 0 });
+    }
     if (url.pathname === "/admin-act" && request.method === "POST") {
       const b = await request.json();
       const now = Date.now();
@@ -592,9 +622,19 @@ export class Registry {
       const mins = Math.max(0, Math.min(5256000, Number(b.minutes) || 0));
       const until = mins > 0 ? now + mins * 60000 : Number.MAX_SAFE_INTEGER;
       const reason = clean(b.reason, 120) || "No reason given";
+      if (b.action === "addadmin" || b.action === "removeadmin") {
+        if (!b._first) return json({ error: "Only the first admin can change who is an admin." }, 403);
+        const u = clean(b.username, 16).toLowerCase();
+        if (!/^[a-z0-9_]{3,16}$/.test(u)) return json({ error: "Bad username." }, 400);
+        if (u === FIRST_ADMIN) return json({ error: "The first admin cannot be changed." }, 400);
+        if (b.action === "addadmin") this.sql.exec("INSERT OR IGNORE INTO admins (username, at) VALUES (?, ?)", u, now);
+        else this.sql.exec("DELETE FROM admins WHERE username = ?", u);
+        return json({ ok: true });
+      }
       if (b.action === "ban") {
         const u = clean(b.username, 16).toLowerCase();
         if (!/^[a-z0-9_]{3,16}$/.test(u)) return json({ error: "Bad username." }, 400);
+        if (u === FIRST_ADMIN || (!b._first && this.sql.exec("SELECT 1 AS x FROM admins WHERE username = ?", u).toArray().length)) return json({ error: "Admins cannot be banned." }, 400);
         this.sql.exec("INSERT INTO accts (username, last_seen) VALUES (?, ?) ON CONFLICT(username) DO NOTHING", u, 0);
         this.sql.exec("INSERT INTO bans (username, until, reason, at) VALUES (?, ?, ?, ?) ON CONFLICT(username) DO UPDATE SET until = excluded.until, reason = excluded.reason, at = excluded.at", u, until, reason, now);
         return json({ ok: true });
@@ -631,7 +671,8 @@ export class Registry {
       const worldbans = this.sql.exec("SELECT wid, who, label, wname, until, reason FROM worldbans ORDER BY at DESC LIMIT 200").toArray();
       this.sql.exec("DELETE FROM msgs WHERE at < ?", now - 30 * 86400000);
       const msgs = this.sql.exec("SELECT id, username, text, at, delivered FROM msgs ORDER BY id DESC LIMIT 100").toArray();
-      return json({ accounts, worldbans, msgs, now });
+      const admins = [FIRST_ADMIN].concat(this.sql.exec("SELECT username FROM admins ORDER BY username").toArray().map((r) => r.username));
+      return json({ accounts, worldbans, msgs, admins, now });
     }
     if (url.pathname === "/online") {
       const now = Date.now();
@@ -693,6 +734,8 @@ export class Account {
     try {
       const body = await request.json().catch(() => ({}));
       const row = this.sql.exec("SELECT * FROM acct WHERE id = 1").toArray()[0];
+
+      if (action === "check") return json({ ok: !!row && await this.authed(request) });
 
       if (action === "register") {
         if (row) return json({ error: "That username is taken." }, 409);

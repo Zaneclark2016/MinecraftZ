@@ -6,6 +6,10 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.77.0
+- **The admin page is now an Admin tab inside the game.** It only appears on the home page tab bar when you are signed in to an admin account. The first admin is **player666thegoat**; only that account can add or remove other admins (Admins tab). The server checks your account on every admin call, so the tab cannot be unlocked from the browser. Everything the old page did (online players, accounts, world bans, messages, kick and ban) is in the tab. The separate admin page, the `#admin` address trick and the `/admin` route on Railway are gone.
+- Server (needs a worker redeploy): admin calls now accept an admin account's login instead of the ADMIN_KEY. The ADMIN_KEY secret still works as an emergency fallback if you set one. Admins cannot be banned.
+
 ### v5.76.1
 - The home page tabs were a light purple tint; they are now plain light gray (the selected tab stays gold).
 

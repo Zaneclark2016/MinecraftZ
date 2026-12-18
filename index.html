@@ -2,33 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.76.1</title>
-<script>
-// Admin page from this same file: add #admin (or ?admin) to the end of the address, e.g. MinecraftZ-v5.53.1.html#admin
-(function () {
-  const L = location;
-  if (!(/^#admin\b/.test(L.hash) || /[?&]admin(=|&|$)/.test(L.search) || /\/admin\/?$/.test(L.pathname))) return;
-  window.__MZ_ADMIN = true;   // the game's script checks this and does not start
-  try { window.stop(); } catch (e) {}   // stop reading the rest of the game
-  const URL_ADMIN = 'https://zaneclark2016.github.io/MinecraftZ/admin/';
-  const show = (html, isPage) => {
-    document.title = 'MinecraftZ Admin';
-    document.documentElement.innerHTML = '<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MinecraftZ Admin</title></head><body style="margin:0;background:#14171c;color:#e8ecf1;font:16px system-ui"></body>';
-    if (isPage) {
-      const f = document.createElement('iframe');
-      f.style.cssText = 'border:0;width:100vw;height:100vh;display:block;background:#fff';
-      f.srcdoc = html;
-      document.body.appendChild(f);
-    } else document.body.innerHTML = '<p style="padding:24px"></p>', document.body.firstChild.textContent = html;
-  };
-  setTimeout(() => {
-    show('Loading the admin page...', false);
-    fetch(URL_ADMIN, { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
-      .then((html) => show(html, true))
-      .catch((e) => show('Could not load the admin page from GitHub (' + String(e && e.message || e) + '). Check that this network allows zaneclark2016.github.io, then reload.', false));
-  }, 0);
-})();
-</script>
+<title>MinecraftZ v5.77.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -88,7 +62,7 @@
   .btn:hover { background: #666; border-color: #ffd166; }
   .btn.primary { background: #3d8f3d; border-color: #8fd68f; }
   .btn:disabled { opacity: 0.4; cursor: default; }
-  #settings, #wset, #realms, #character, #invScreen, #recipeBook, #friends, #signEditor, #joinPanel, #acctPanel, #shop, #ttt, #modsPage {
+  #settings, #wset, #realms, #admin, #character, #invScreen, #recipeBook, #friends, #signEditor, #joinPanel, #acctPanel, #shop, #ttt, #modsPage {
     display: none; position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,0.78);
     color: #fff; align-items: center; justify-content: center; overflow: auto;
   }
@@ -221,6 +195,21 @@
   .worldrow .star.on { color: #ffd166; }
   .worldrow .winfo b { display: flex; align-items: center; }
   .wgrp { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: #9aa; margin: 8px 2px 0; }
+  #admin { align-items: flex-start; }
+  #admin .panel { margin: auto; width: min(96vw, 900px); }
+  #admin table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  #admin th, #admin td { text-align: left; padding: 6px 6px; border-bottom: 1px solid #555; vertical-align: top; }
+  #admin th { color: #aaa; font-weight: normal; font-size: 12px; }
+  #admin .adTabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; }
+  #admin .adTabs .btn { margin: 0; padding: 4px 12px; font-size: 13px; }
+  #admin .adTabs .btn.on { background: #3d6fb0; border-color: #9cc3f0; }
+  #admin .sm { padding: 2px 8px; font-size: 12px; margin: 2px 3px 2px 0; }
+  #admin .red { background: #a33; border-color: #e88; }
+  #admin .adrow { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+  #admin .adrow input { flex: 1; min-width: 140px; background: #444; color: #fff; border: 1px solid #888; border-radius: 4px; padding: 5px 7px; font: inherit; }
+  #admin .adStats { display: flex; gap: 8px; margin: 6px 0; } #admin .adStats div { flex: 1; background: #383838; border-radius: 6px; padding: 6px 10px; } #admin .adStats b { display: block; font-size: 20px; }
+  #admin .ok { color: #7fe08f; } #admin .bad { color: #f88; } #admin .mu { color: #aaa; }
+  #admin .tw { overflow-x: auto; }
   body.hideseek #hotbar { display: none !important; }
   body:not(.ingame) #hud, body:not(.ingame) #crosshair, body:not(.ingame) #hotbar,
   body:not(.ingame) #hearts, body:not(.ingame) #prompt, body:not(.ingame) #mineBar, body:not(.ingame) #tags { display: none !important; }
@@ -299,6 +288,7 @@ if ("serviceWorker" in navigator) {
       <button class="mmTab" id="mmChar" type="button">Character</button>
       <button class="mmTab" id="mmMods" type="button">Mods</button>
       <button class="mmTab" id="mmAcct" type="button">Account</button>
+      <button class="mmTab" id="mmAdmin" type="button" style="display:none">Admin</button>
       <button class="mmTab" id="mmSettings" type="button">Settings</button>
     </nav>
     <div class="mmMain">
@@ -420,6 +410,22 @@ if ("serviceWorker" in navigator) {
     <div style="text-align:center;margin-top:12px"><button class="btn" id="realmsBack">Back</button></div>
   </div>
 </div>
+<div id="admin">
+  <div class="panel">
+    <h2>Admin</h2>
+    <div class="hint" id="adUpd">Players, accounts and world moderation</div>
+    <div class="adStats"><div><b id="adNAll">0</b>Online</div><div><b id="adNWorld">0</b>In a world</div><div><b id="adNMenu">0</b>In the main menu</div></div>
+    <div class="adTabs" id="adTabs">
+      <button class="btn on" data-t="online">Online and worlds</button><button class="btn" data-t="accounts">Accounts</button><button class="btn" data-t="wbans">World bans</button><button class="btn" data-t="msgs">Messages</button><button class="btn" data-t="admins" id="adAdminsTab" style="display:none">Admins</button>
+    </div>
+    <div class="tw" id="adP-online"><table><thead><tr><th>Player</th><th>Account</th><th>Status</th><th>World</th><th>Type</th><th>Actions</th></tr></thead><tbody id="adRows"></tbody></table><div class="hint" id="adEmpty">Nobody is online.</div></div>
+    <div class="tw" id="adP-accounts" style="display:none"><div class="adrow"><input id="adBanUser" maxlength="16" placeholder="Ban any username (3 to 16 letters, numbers, _)"><button class="btn red" id="adBanGo">Ban</button></div><table><thead><tr><th>Account</th><th>Status</th><th>Last seen</th><th>Actions</th></tr></thead><tbody id="adARows"></tbody></table></div>
+    <div class="tw" id="adP-wbans" style="display:none"><table><thead><tr><th>Player</th><th>World</th><th>Until</th><th>Reason</th><th></th></tr></thead><tbody id="adWRows"></tbody></table><div class="hint" id="adWEmpty">Nobody is banned from a world.</div></div>
+    <div class="tw" id="adP-msgs" style="display:none"><div class="adrow"><input id="adMsgUser" maxlength="16" placeholder="Account username" style="max-width:190px"><input id="adMsgText" maxlength="400" placeholder="Message shown next time they are signed in"><button class="btn" id="adMsgGo">Send</button></div><table><thead><tr><th>To</th><th>Message</th><th>Sent</th><th>Status</th><th></th></tr></thead><tbody id="adMRows"></tbody></table></div>
+    <div class="tw" id="adP-admins" style="display:none"><div class="hint">Admins can open this tab. Only the first admin can add or remove admins.</div><div class="adrow"><input id="adNewAdmin" maxlength="16" placeholder="Account username"><button class="btn" id="adAddAdmin">Add admin</button></div><table><tbody id="adLRows"></tbody></table></div>
+    <div style="text-align:center;margin-top:12px"><button class="btn" id="adBack">Back</button></div>
+  </div>
+</div>
 <div id="wset">
   <div class="panel">
     <h2>World Settings</h2>
@@ -525,7 +531,6 @@ if ("serviceWorker" in navigator) {
 <canvas id="c"></canvas><div id="lightning"></div><canvas id="rain"></canvas>
 
 <script>
-if (window.__MZ_ADMIN) throw new Error('Admin mode: the game was not started.');
 const canvas = document.getElementById('c');
 const gl = canvas.getContext('webgl2', { antialias: false });
 if (!gl) alert('WebGL2 is required to run MinecraftZ.');
@@ -4238,6 +4243,7 @@ function refreshUI() {
   $('settings').style.display = screen === 'settings' ? 'flex' : 'none';
   $('wset').style.display = screen === 'wset' ? 'flex' : 'none';
   $('realms').style.display = (!inGame && screen === 'realms') ? 'flex' : 'none';
+  $('admin').style.display = (!inGame && screen === 'admin') ? 'flex' : 'none';
   $('character').style.display = (!inGame && screen === 'character') ? 'flex' : 'none';
   $('friends').style.display = screen === 'friends' ? 'flex' : 'none';
   $('shop').style.display = screen === 'shop' ? 'flex' : 'none';
@@ -4260,6 +4266,7 @@ function openScreen(name) {
   if (name === 'settings') syncSettingsUI();
   if (name === 'wset') wsetFill();
   if (name === 'realms') realmsRender();
+  if (name === 'admin') adStart();
   if (name === 'character') charRender();
   if (locked) unlockGame(); else refreshUI();
 }
@@ -7708,7 +7715,7 @@ window.addEventListener('wheel', (e) => {
 });
 
 window.addEventListener('keydown', (e) => {
-  if (e.code === 'Escape' && (screen === 'inv' || screen === 'settings' || screen === 'wset' || screen === 'realms' || screen === 'character' || screen === 'create' || screen === 'friends' || screen === 'joincode' || screen === 'account' || screen === 'shop' || screen === 'chat' || screen === 'ttt' || screen === 'mods' || screen === 'book')) { closeScreen(); return; }
+  if (e.code === 'Escape' && (screen === 'inv' || screen === 'settings' || screen === 'wset' || screen === 'realms' || screen === 'admin' || screen === 'character' || screen === 'create' || screen === 'friends' || screen === 'joincode' || screen === 'account' || screen === 'shop' || screen === 'chat' || screen === 'ttt' || screen === 'mods' || screen === 'book')) { closeScreen(); return; }
   if (e.code === 'Escape' && screen === 'sign') { finishSign(true); return; }
   if (screen === 'inv' && (e.code === 'KeyC' || e.code === 'KeyI')) { closeScreen(); return; }
   if (screen === 'shop' && e.code === 'KeyB') { closeScreen(); return; }
@@ -9796,6 +9803,105 @@ $('charBack').onclick = () => closeScreen();
 $('mmChar').onclick = () => openScreen('character');
 
 $('realmsBack').onclick = () => closeScreen();
+// ---------- Admin tab (v5.77): only shown to admin accounts; the server checks every call ----------
+let adMe = null, adTimer = null, adTab = 'online', adOnline = [], adLists = { accounts: [], worldbans: [], msgs: [], admins: [] };
+const adEsc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const AD_PERM = 9e15, AD_KIND = { realm: 'Realm', arena: 'Arena', cloud: 'Cloud', solo: 'Solo', local: 'Local / hosted', brawl: 'Waves' };
+const adUntil = (u) => u > AD_PERM ? 'permanently' : 'until ' + new Date(u).toLocaleString();
+async function adCall(path, method, body) {
+  if (!acct) { const e = new Error('Sign in first.'); e.status = 401; throw e; }
+  const res = await fetch(CLOUD_API + path, { method, headers: { authorization: 'Bearer ' + acct.u + ':' + acct.t, 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) { const e = new Error(d.error || 'Error ' + res.status); e.status = res.status; throw e; }
+  return d;
+}
+function adShowTab(on) { $('mmAdmin').style.display = on ? '' : 'none'; if (!on && screen === 'admin') closeScreen(); }
+async function adProbe() {
+  if (!acct) { adMe = null; adShowTab(false); return; }
+  try { adMe = await adCall('/api/admin/me', 'GET'); adShowTab(true); }
+  catch (e) { if (e.status === 401) { adMe = null; adShowTab(false); } }
+}
+function adStart() { clearInterval(adTimer); adLoad(); adTimer = setInterval(() => { if (screen === 'admin') adLoad(); else clearInterval(adTimer); }, 5000); }
+async function adLoad() {
+  try {
+    const [o, l] = await Promise.all([adCall('/api/admin/online', 'GET'), adCall('/api/admin/lists', 'GET')]);
+    adOnline = o.online || []; adLists = l;
+    $('adAdminsTab').style.display = adMe && adMe.first ? '' : 'none';
+    $('adUpd').textContent = 'Updated ' + new Date().toLocaleTimeString() + ' (refreshes every 5 seconds)';
+    adRender();
+  } catch (e) {
+    if (e.status === 401) { adMe = null; adShowTab(false); } else $('adUpd').textContent = 'Could not reach the server, retrying...';
+  }
+}
+async function adAct(body) {
+  try { await adCall('/api/admin/act', 'POST', body); await adLoad(); return true; }
+  catch (e) { alert(e.message); return false; }
+}
+function adAskBan(what) {
+  const m = prompt(what + '\nFor how many minutes? Leave blank or 0 for permanent.\n(60 = 1 hour, 1440 = 1 day, 10080 = 1 week)', '');
+  if (m === null) return null;
+  const r = prompt('Reason (the player will see this):', '');
+  if (r === null) return null;
+  return { minutes: Math.max(0, Math.floor(Number(m) || 0)), reason: r };
+}
+function adRender() {
+  const w = adOnline.filter((p) => p.state === 'world').length;
+  $('adNAll').textContent = adOnline.length; $('adNWorld').textContent = w; $('adNMenu').textContent = adOnline.length - w;
+  $('adEmpty').style.display = adOnline.length ? 'none' : 'block';
+  const btn = (cls, a, i, t) => '<button class="btn sm ' + cls + '" data-a="' + a + '" data-i="' + i + '">' + t + '</button>';
+  $('adRows').innerHTML = adOnline.map((p, i) => {
+    const inW = p.state === 'world';
+    return '<tr><td>' + adEsc(p.name) + '</td><td>' + (p.acct ? adEsc(p.acct) : '<span class="mu">guest</span>') + '</td><td class="' + (inW ? 'ok' : 'mu') + '">' + (inW ? 'Playing' : 'Main menu') + '</td><td>' + (inW ? adEsc(p.world) : '') + '</td><td>' + (inW ? adEsc(AD_KIND[p.kind] || p.kind) : '') + '</td><td>' + btn('', 'kick', i, 'Kick') + (inW && p.wid ? btn('red', 'wban', i, 'Ban from world') : '') + (p.acct ? btn('red', 'aban', i, 'Ban account') + btn('', 'msgon', i, 'Message') : '') + '</td></tr>';
+  }).join('');
+  $('adARows').innerHTML = (adLists.accounts || []).map((a, i) => '<tr><td>' + adEsc(a.username) + (a.online ? ' <span class="ok">online</span>' : '') + '</td><td>' + (a.ban_until ? '<span class="bad">Banned ' + adEsc(adUntil(a.ban_until)) + '</span><br><span class="mu">' + adEsc(a.ban_reason) + '</span>' : 'OK') + '</td><td>' + (a.last_seen ? new Date(a.last_seen).toLocaleString() : '') + '</td><td>' + (a.ban_until ? btn('', 'unban', i, 'Unban') : btn('red', 'abanl', i, 'Ban')) + btn('', 'msgto', i, 'Message') + '</td></tr>').join('');
+  const wb = adLists.worldbans || [];
+  $('adWEmpty').style.display = wb.length ? 'none' : 'block';
+  $('adWRows').innerHTML = wb.map((b, i) => '<tr><td>' + adEsc(b.label || b.who) + '</td><td>' + adEsc(b.wname || b.wid) + '</td><td>' + adEsc(adUntil(b.until)) + '</td><td>' + adEsc(b.reason) + '</td><td>' + btn('', 'wunban', i, 'Remove') + '</td></tr>').join('');
+  $('adMRows').innerHTML = (adLists.msgs || []).map((m, i) => '<tr><td>' + adEsc(m.username) + '</td><td>' + adEsc(m.text) + '</td><td>' + new Date(m.at).toLocaleString() + '</td><td>' + (m.delivered ? '<span class="ok">Read ' + new Date(m.delivered).toLocaleString() + '</span>' : 'Waiting') + '</td><td>' + (m.delivered ? '' : btn('', 'delmsg', i, 'Cancel')) + '</td></tr>').join('');
+  $('adLRows').innerHTML = (adLists.admins || []).map((u, i) => '<tr><td>' + adEsc(u) + (i === 0 ? ' <span class="mu">(first admin)</span>' : '') + '</td><td>' + (i === 0 ? '' : btn('red', 'rmadmin', i, 'Remove')) + '</td></tr>').join('');
+}
+$('adTabs').onclick = (e) => {
+  const b = e.target.closest('[data-t]'); if (!b) return;
+  adTab = b.dataset.t;
+  for (const x of $('adTabs').querySelectorAll('.btn')) x.classList.toggle('on', x === b);
+  for (const t of ['online', 'accounts', 'wbans', 'msgs', 'admins']) $('adP-' + t).style.display = t === adTab ? '' : 'none';
+};
+$('admin').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-a]'); if (!b) return;
+  const i = Number(b.dataset.i), a = b.dataset.a;
+  if (a === 'kick') {
+    const p = adOnline[i]; if (!p) return;
+    const r = prompt('Kick ' + p.name + ' back to the main menu.\nReason (they will see this):', ''); if (r === null) return;
+    await adAct({ action: 'kick', cid: p.cid, reason: r });
+  } else if (a === 'wban') {
+    const p = adOnline[i]; if (!p) return;
+    const q = adAskBan('Ban ' + p.name + ' from "' + p.world + '".'); if (!q) return;
+    await adAct({ action: 'worldban', wid: p.wid, wname: p.world, who: p.acct ? p.acct.toLowerCase() : 'c:' + p.cid, label: p.name + (p.acct ? ' (' + p.acct + ')' : ' (guest)'), minutes: q.minutes, reason: q.reason });
+    await adAct({ action: 'kick', cid: p.cid, reason: q.reason });
+  } else if (a === 'aban' || a === 'abanl') {
+    const name = a === 'aban' ? adOnline[i] && adOnline[i].acct : adLists.accounts[i] && adLists.accounts[i].username; if (!name) return;
+    const q = adAskBan('Ban the account "' + name + '".'); if (!q) return;
+    await adAct({ action: 'ban', username: name, minutes: q.minutes, reason: q.reason });
+  } else if (a === 'msgto' || a === 'msgon') {
+    const name = a === 'msgon' ? adOnline[i] && adOnline[i].acct : adLists.accounts[i] && adLists.accounts[i].username; if (!name) return;
+    const t = prompt('Message for ' + name + ' (they see it the next time they are signed in):', ''); if (t === null || !t.trim()) return;
+    if (await adAct({ action: 'message', username: name, text: t })) alert('Message queued.');
+  } else if (a === 'delmsg') {
+    const m = adLists.msgs[i]; if (m && confirm('Cancel this message?')) await adAct({ action: 'delmsg', id: m.id });
+  } else if (a === 'unban') {
+    const u = adLists.accounts[i]; if (u && confirm('Unban ' + u.username + '?')) await adAct({ action: 'unban', username: u.username });
+  } else if (a === 'wunban') {
+    const x = adLists.worldbans[i]; if (x && confirm('Remove this world ban?')) await adAct({ action: 'worldunban', wid: x.wid, who: x.who });
+  } else if (a === 'rmadmin') {
+    const u = adLists.admins[i]; if (u && confirm('Remove ' + u + ' as an admin?')) await adAct({ action: 'removeadmin', username: u });
+  }
+});
+$('adMsgGo').onclick = async () => { const u = $('adMsgUser').value.trim(), t = $('adMsgText').value.trim(); if (u && t && await adAct({ action: 'message', username: u, text: t })) $('adMsgText').value = ''; };
+$('adBanGo').onclick = async () => { const n = $('adBanUser').value.trim(); if (!n) return; const q = adAskBan('Ban the account "' + n + '".'); if (q && await adAct({ action: 'ban', username: n, minutes: q.minutes, reason: q.reason })) $('adBanUser').value = ''; };
+$('adAddAdmin').onclick = async () => { const n = $('adNewAdmin').value.trim(); if (n && await adAct({ action: 'addadmin', username: n })) $('adNewAdmin').value = ''; };
+$('mmAdmin').onclick = () => openScreen('admin');
+$('adBack').onclick = () => closeScreen();
+
 setInterval(() => { if (screen === 'realms') realmsRefreshCounts(); }, 10000);
 // ---------- Arena: fight other players (or training bots when nobody is around), win coins, buy better gear ----------
 const ARENA_KEY = 'minecraftz_arena_v1';
@@ -10893,6 +10999,7 @@ function applyNameLock() {
 }
 function acctShow() {
   applyNameLock();
+  try { adProbe(); } catch (e) {}
   $('acForm').style.display = acct ? 'none' : 'block';
   $('acIn').style.display = acct ? 'block' : 'none';
   if (acct) $('acStatus').textContent = 'Signed in as ' + acct.u + '. Your cloud worlds are saved to this account.';
@@ -10999,6 +11106,7 @@ for (const id of ['acUser', 'acPass']) $(id).addEventListener('keydown', (e) => 
 acctShow();
 if (acct && !acctOwnerGet()) acctOwnerSet(acct.u);   // worlds already on this device belong to whoever is signed in
 if (acct) acctPull().catch((e) => { if (e.status === 401) { acct = null; try { localStorage.removeItem(ACCT_KEY); } catch (x) {} acctShow(); } });
+if (acct) adProbe();
 // Pick up worlds made on another device whenever you come back to this tab or the menu is showing (at most every 20 seconds)
 let acctLastPull = 0;
 function acctPullIfStale() {
