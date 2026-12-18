@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.73.0</title>
+<title>MinecraftZ v5.74.0</title>
 <script>
 // Admin page from this same file: add #admin (or ?admin) to the end of the address, e.g. MinecraftZ-v5.53.1.html#admin
 (function () {
@@ -291,8 +291,7 @@ if ("serviceWorker" in navigator) {
     <div class="row"><span>World name</span><input type="text" id="cName" maxlength="32" value="New World"></div>
     <div class="row"><span>Seed</span><input type="text" id="cSeed" maxlength="40" placeholder="blank = random"></div>
     <div class="hint">The same seed gives the same terrain, but every world is its own separate world, even with the same seed, so nobody can land in yours by accident. To play together, use the Friends list or share your world's join code.</div>
-    <div class="row"><span>Mode</span><select id="cMode"><option value="creative">Creative</option><option value="hideandseek">Hide &amp; Seek</option><option value="survival">Survival</option><option value="arena">Arena (fight players + bots)</option><option value="brawl">Waves (fight waves of mobs)</option></select></div>
-    <div class="hint" id="cArenaHint" style="display:none">Arena: a closed arena where everyone who picks Arena meets in the same room to fight. Win fights to earn coins and spend them in the shop on better swords and armor. When nobody else is there, training bots fight you instead. The other world options are ignored.</div>
+    <div class="row"><span>Mode</span><select id="cMode"><option value="creative">Creative</option><option value="hideandseek">Hide &amp; Seek</option><option value="survival">Survival</option><option value="brawl">Waves (fight waves of mobs)</option></select></div>
     <div class="hint" id="cBrawlHint" style="display:none">Waves: fight waves of mobs in a closed 20x20 arena. Earn points for every kill and spend them in the shop between waves. The other world options are ignored.</div>
     <div class="row" id="cHsRow" style="display:none"><span>Map</span><select id="cHsMap"><option value="4">Random each round</option><option value="1">Whispering Woods (80x80)</option><option value="2">Sandstone Town (80x80)</option><option value="3">Stone Maze (80x80)</option><option value="5">Frozen Tundra (80x80)</option><option value="6">Brick Castle (80x80)</option><option value="7">Crystal Cavern (80x80)</option><option value="0">Open world (no limits)</option></select></div>
     <div class="hint" id="cHideHint" style="display:none">Hide &amp; Seek uses Creative rules with hidden nametags. Pick a map: each is a closed 80x80 arena with a boundary wall and a height limit. In multiplayer the host starts a round (button or H): a random player becomes the seeker and is frozen and blind for 30 seconds while everyone else hides. Then the seeker has 5 minutes to tag hiders by clicking or tapping near them, and every tagged hider becomes another seeker.</div>
@@ -392,7 +391,7 @@ if ("serviceWorker" in navigator) {
 <div id="realms">
   <div class="panel" style="min-width:380px;max-width:560px">
     <h2>Realms</h2>
-    <div class="hint">Realms are public worlds that belong to MinecraftZ. They are always open to everyone: just pick one and join.</div>
+    <div class="hint">Realms are the only worlds that are open to everyone: the Arena and Hide &amp; Seek. Just pick one and join. Worlds you create yourself are Private, Public or Solo.</div>
     <div id="realmList" style="max-height:56vh;overflow:auto"></div>
     <div style="text-align:center;margin-top:12px"><button class="btn" id="realmsBack">Back</button></div>
   </div>
@@ -4373,9 +4372,9 @@ $('invBook').onclick = () => openScreen('book');
 $('rbClose').onclick = () => closeScreen();
 setInterval(() => { try { if (inGame && screen !== 'book') rbScan(true); } catch (e) {} }, 700);
 $('mmSettings').onclick = () => openScreen('settings');
-$('mmNew').onclick = () => { modsResetCreate(); $('cBrawlHint').style.display = $('cMode').value === 'brawl' ? 'block' : 'none'; $('cArenaHint').style.display = $('cMode').value === 'arena' ? 'block' : 'none'; $('cHideHint').style.display = $('cHsRow').style.display = $('cMode').value === 'hideandseek' ? 'block' : 'none'; $('cName').value = 'New World'; $('cSeed').value = ''; $('cMobs').checked = true; $('cCaves').checked = true; $('cPvp').checked = false; $('cVis').value = 'public'; openScreen('create'); };
+$('mmNew').onclick = () => { modsResetCreate(); $('cBrawlHint').style.display = $('cMode').value === 'brawl' ? 'block' : 'none'; $('cHideHint').style.display = $('cHsRow').style.display = $('cMode').value === 'hideandseek' ? 'block' : 'none'; $('cName').value = 'New World'; $('cSeed').value = ''; $('cMobs').checked = true; $('cCaves').checked = true; $('cPvp').checked = false; $('cVis').value = 'public'; openScreen('create'); };
 $('cCancel').onclick = () => closeScreen();
-$('cMode').onchange = () => { $('cBrawlHint').style.display = $('cMode').value === 'brawl' ? 'block' : 'none'; $('cArenaHint').style.display = $('cMode').value === 'arena' ? 'block' : 'none'; $('cHideHint').style.display = $('cHsRow').style.display = $('cMode').value === 'hideandseek' ? 'block' : 'none'; };
+$('cMode').onchange = () => { $('cBrawlHint').style.display = $('cMode').value === 'brawl' ? 'block' : 'none'; $('cHideHint').style.display = $('cHsRow').style.display = $('cMode').value === 'hideandseek' ? 'block' : 'none'; };
 $('cPlay').onclick = () => createAndPlay();
 // ---- My mods: saved on this device, and on the account when signed in ----
 const MYMODS_KEY = 'minecraftz_mymods_v1', DELMODS_KEY = 'minecraftz_deletedmods_v1', MYMODS_MAX = 8;
@@ -5152,15 +5151,13 @@ async function createAndPlay() {
   const name = ($('cName').value.trim() || 'New World').slice(0, 32);
   const ps = parseSeed($('cSeed').value);
   const isB = $('cMode').value === 'brawl';
-  const isA = $('cMode').value === 'arena';
   const entry = { id: newId(), name, seed: ps.seed, seedText: ps.text, mode: isB ? 'survival' : $('cMode').value, difficulty: isB ? 'normal' : $('cDiff').value, mobs: isB ? true : $('cMobs').checked, pvp: isB ? false : $('cPvp').checked, keepInv: isB ? false : $('cKeep').checked, caves: isB ? false : $('cCaves').checked, dayLen: DAY_MIN, rid: newRid(), created: Date.now(), played: Date.now() };
   if (isB) { entry.brawl = true; entry.best = 0; }
-  else if (isA) { entry.mode = 'survival'; entry.arena = true; entry.rid = 'ARENA-GLOBAL'; entry.pvp = true; entry.difficulty = 'normal'; entry.mobs = true; entry.keepInv = false; }
   else { const chosen = createMods.filter((q) => q.on).map((q) => q.mod); if (chosen.length) { const tb = modsBuildTable(chosen, null); entry.mods = chosen.filter((q) => !tb.bad.has(q.id)); entry.modIds = tb.ids; } }
   entry.hsMap = entry.mode === 'hideandseek' ? (+$('cHsMap').value | 0) : 0;
-  entry.vis = isB ? 'solo' : isA ? 'arena' : $('cVis').value;
+  entry.vis = isB ? 'solo' : $('cVis').value;
   if (entry.vis === 'solo') entry.solo = true;
-  if (entry.vis !== 'solo' && entry.vis !== 'arena') {
+  if (entry.vis !== 'solo') {
     $('cPlay').disabled = true;
     const ok = await createCloudEntry(entry);
     $('cPlay').disabled = false;
@@ -5184,14 +5181,14 @@ function timeAgo(t) {
 function renderWorldList() {
   const el = $('worldList');
   el.textContent = '';
-  if (!worlds.length) {
+  if (!worlds.some((w) => !w.arena)) {
     const h = document.createElement('div');
     h.className = 'hint';
     h.textContent = "No worlds yet. Create one below, or join a friend with a join code or from the Friends list.";
     el.appendChild(h);
     return;
   }
-  worlds.slice().sort((a, b) => b.played - a.played).forEach((w) => {
+  worlds.filter((w) => !w.arena).sort((a, b) => b.played - a.played).forEach((w) => {
     const row = document.createElement('div');
     row.className = 'worldrow';
     const info = document.createElement('div');
@@ -5199,7 +5196,7 @@ function renderWorldList() {
     const b = document.createElement('b');
     b.textContent = w.name;
     const sp = document.createElement('span');
-    sp.textContent = `${w.cloud ? 'Cloud world · ' : w.remote ? 'Shared world · ' : ''}Seed ${w.seedText || w.seed} · ${modeLabel(w.mode, w.brawl || w.arena, w.arena)} · ${w.arena ? 'Shared with everyone' : w.brawl ? 'Best wave ' + (w.best || 0) : w.difficulty}${Array.isArray(w.mods) && w.mods.length ? ' · Mods: ' + w.mods.map((q) => q.name).join(', ') : ''} · ${timeAgo(w.played)}`;
+    sp.textContent = `${w.cloud ? 'Cloud world · ' : w.remote ? 'Shared world · ' : ''}Seed ${w.seedText || w.seed} · ${modeLabel(w.mode, w.brawl || w.arena, w.arena)} · ${w.brawl ? 'Best wave ' + (w.best || 0) : w.difficulty}${Array.isArray(w.mods) && w.mods.length ? ' · Mods: ' + w.mods.map((q) => q.name).join(', ') : ''} · ${timeAgo(w.played)}`;
     info.append(b, sp);
     const mk = (label, fn, cls) => {
       const btn = document.createElement('button');

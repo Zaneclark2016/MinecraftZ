@@ -6,6 +6,9 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.74.0
+- **Only the Arena and Hide & Seek realms are open to everyone.** Arena is no longer in the Create World mode list (it lives in Realms), so every world you create is Private, Public or Solo. Old Arena worlds saved on this device are hidden from the world list.
+
 ### v5.73.0
 - **Sun, moon and stars in survival.** A square sun and moon cross the sky with the day (sunrise, noon, sunset), the moon goes through 8 phases, and stars appear at night. They fade in rain and storms, and are hidden in creative worlds, Brawl arenas and the Nether.
 
