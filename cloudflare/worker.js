@@ -545,6 +545,7 @@ export class Registry {
       const clean = (v, n) => String(v || "").replace(/[\u0000-\u001f]/g, "").slice(0, n);
       const now = Date.now();
       const cid = clean(b.cid, 40), acct = clean(b.acct, 16), wid = clean(b.wid, 40);
+      if (b.state === "gone") { this.sql.exec("DELETE FROM online WHERE cid = ?", cid); return json({ ok: true }); }   // the tab was closed
       const inWorld = b.state === "world";
       this.sql.exec(
         "INSERT INTO online (cid, name, acct, state, world, kind, mode, seen, wid) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(cid) DO UPDATE SET name=excluded.name, acct=excluded.acct, state=excluded.state, world=excluded.world, kind=excluded.kind, mode=excluded.mode, seen=excluded.seen, wid=excluded.wid",
@@ -676,7 +677,7 @@ export class Registry {
     }
     if (url.pathname === "/online") {
       const now = Date.now();
-      const rows = this.sql.exec("SELECT cid, name, acct, state, world, kind, mode, seen, wid FROM online WHERE seen > ? ORDER BY state DESC, name", now - 120000).toArray();
+      const rows = this.sql.exec("SELECT cid, name, acct, state, world, kind, mode, seen, wid FROM online WHERE seen > ? ORDER BY state DESC, name", now - 60000).toArray();
       return json({ online: rows, now });
     }
     if (url.pathname === "/list") {

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.77.0</title>
+<title>MinecraftZ v5.77.1</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -11174,6 +11174,11 @@ function handleAdminKick(k) {
   }
   alert(msg);
 }
+// closing or leaving the tab removes you from the admin's online list right away (instead of lingering for a minute)
+window.addEventListener('pagehide', () => {
+  try { fetch(CLOUD_API + '/api/presence', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ cid: settings.pid + '.' + presTab(), state: 'gone' }), keepalive: true }).catch(() => {}); } catch (e) {}
+});
+window.addEventListener('pageshow', (e) => { if (e.persisted) presenceBeat(); });
 setInterval(presenceBeat, 8000);
 setTimeout(presenceBeat, 3000);
 document.addEventListener('visibilitychange', () => { presenceBeat(); });
