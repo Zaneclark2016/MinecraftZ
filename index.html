@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.74.0</title>
+<title>MinecraftZ v5.75.0</title>
 <script>
 // Admin page from this same file: add #admin (or ?admin) to the end of the address, e.g. MinecraftZ-v5.53.1.html#admin
 (function () {
@@ -207,6 +207,22 @@
     display: none; position: fixed; inset: 0; z-index: 15; color: #fff; align-items: center; justify-content: center;
     background: linear-gradient(180deg, #1d2b3a 0%, #2c4a2a 100%); overflow: auto;
   }
+  .mmShell { display: flex; gap: 0; padding: 0 !important; width: min(96vw, 820px) !important; max-height: 94vh; overflow: hidden; }
+  .mmSide { flex: 0 0 168px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding: 16px 12px; background: rgba(0,0,0,0.28); border-right: 1px solid rgba(255,255,255,0.12); }
+  .mmSide .btn { margin: 0; width: 100%; text-align: left; box-sizing: border-box; padding: 6px 10px; font-size: 14px; white-space: nowrap; }
+  .mmTitle { color: #ffd166; font-size: 24px; margin: 0 0 6px; }
+  .mmGrp { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: #9aa; margin: 8px 2px 0; }
+  .mmMain { flex: 1; min-width: 0; padding: 16px 18px; overflow-y: auto; }
+  .mmMain #worldList { max-height: 52vh; }
+  @media (max-width: 640px) {
+    .mmShell { flex-direction: column; overflow-y: auto; max-height: none; }
+    .mmMain { overflow: visible; }
+    .mmSide { flex: none; flex-direction: row; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid rgba(255,255,255,0.12); padding: 10px; }
+    .mmSide .btn { width: auto; flex: 1 1 auto; text-align: center; }
+    .mmTitle { flex: 1 1 100%; font-size: 22px; margin: 0; }
+    .mmGrp { display: none; }
+    .mmMain #worldList { max-height: 40vh; }
+  }
   body.hideseek #hotbar { display: none !important; }
   body:not(.ingame) #hud, body:not(.ingame) #crosshair, body:not(.ingame) #hotbar,
   body:not(.ingame) #hearts, body:not(.ingame) #prompt, body:not(.ingame) #mineBar, body:not(.ingame) #tags { display: none !important; }
@@ -276,13 +292,28 @@ if ("serviceWorker" in navigator) {
   <b>F</b> Get out of a Minecart (E no longer does) | <b>N</b> Noclip (Creative)</p>
 </div>
 <div id="mainMenu">
-  <div class="panel" style="width:min(94vw,580px)">
-    <h1 style="color:#ffd166;font-size:36px;margin-bottom:6px">MinecraftZ</h1>
-    <div class="row"><span>Your name</span><input type="text" id="mmName" maxlength="16"></div>
-    <div class="row"><span>Go online (join others in the same seed)</span><input type="checkbox" id="mmOnline"></div>
-    <h2 style="margin-top:12px">Worlds</h2>
-    <div id="worldList"></div>
-    <div style="text-align:center;margin-top:12px"><button class="btn primary" id="mmNew">Create World</button><button class="btn" id="mmJoin">Worlds</button><button class="btn" id="mmRealms">Realms</button><button class="btn" id="mmMods">Mods</button><button class="btn" id="mmChar">Character</button><button class="btn" id="mmAcct">Account</button><button class="btn" id="mmFriends">Friends</button><button class="btn" id="mmSettings">Settings</button></div>
+  <div class="panel mmShell">
+    <nav class="mmSide">
+      <h1 class="mmTitle">MinecraftZ</h1>
+      <div class="mmGrp">Play</div>
+      <button class="btn primary" id="mmNew">Create World</button>
+      <button class="btn" id="mmJoin">Join a World</button>
+      <button class="btn" id="mmRealms">Realms</button>
+      <div class="mmGrp">Social</div>
+      <button class="btn" id="mmFriends">Friends</button>
+      <button class="btn" id="mmAcct">Account</button>
+      <div class="mmGrp">Customize</div>
+      <button class="btn" id="mmChar">Character</button>
+      <button class="btn" id="mmMods">Mods</button>
+      <div class="mmGrp">Game</div>
+      <button class="btn" id="mmSettings">Settings</button>
+    </nav>
+    <div class="mmMain">
+      <h2 style="margin-top:0">Your worlds</h2>
+      <div class="row"><span>Your name</span><input type="text" id="mmName" maxlength="16"></div>
+      <div class="row"><span>Go online (join others in the same seed)</span><input type="checkbox" id="mmOnline"></div>
+      <div id="worldList"></div>
+    </div>
   </div>
 </div>
 <div id="createPanel">
@@ -5184,7 +5215,7 @@ function renderWorldList() {
   if (!worlds.some((w) => !w.arena)) {
     const h = document.createElement('div');
     h.className = 'hint';
-    h.textContent = "No worlds yet. Create one below, or join a friend with a join code or from the Friends list.";
+    h.textContent = "No worlds yet. Create one from the sidebar, or join a friend with a join code or from the Friends list.";
     el.appendChild(h);
     return;
   }

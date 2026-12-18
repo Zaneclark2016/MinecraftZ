@@ -6,6 +6,9 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.75.0
+- **Home page sidebar.** The main menu now has a sidebar with the buttons grouped under Play (Create World, Join a World, Realms), Social (Friends, Account), Customize (Character, Mods) and Game (Settings). Your worlds list sits on the right. On narrow screens the sidebar becomes a row across the top.
+
 ### v5.74.0
 - **Only the Arena and Hide & Seek realms are open to everyone.** Arena is no longer in the Create World mode list (it lives in Realms), so every world you create is Private, Public or Solo. Old Arena worlds saved on this device are hidden from the world list.
 
