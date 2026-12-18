@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.75.0</title>
+<title>MinecraftZ v5.76.0</title>
 <script>
 // Admin page from this same file: add #admin (or ?admin) to the end of the address, e.g. MinecraftZ-v5.53.1.html#admin
 (function () {
@@ -207,22 +207,20 @@
     display: none; position: fixed; inset: 0; z-index: 15; color: #fff; align-items: center; justify-content: center;
     background: linear-gradient(180deg, #1d2b3a 0%, #2c4a2a 100%); overflow: auto;
   }
-  .mmShell { display: flex; gap: 0; padding: 0 !important; width: min(96vw, 820px) !important; max-height: 94vh; overflow: hidden; }
-  .mmSide { flex: 0 0 168px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding: 16px 12px; background: rgba(0,0,0,0.28); border-right: 1px solid rgba(255,255,255,0.12); }
-  .mmSide .btn { margin: 0; width: 100%; text-align: left; box-sizing: border-box; padding: 6px 10px; font-size: 14px; white-space: nowrap; }
-  .mmTitle { color: #ffd166; font-size: 24px; margin: 0 0 6px; }
-  .mmGrp { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: #9aa; margin: 8px 2px 0; }
-  .mmMain { flex: 1; min-width: 0; padding: 16px 18px; overflow-y: auto; }
-  .mmMain #worldList { max-height: 52vh; }
-  @media (max-width: 640px) {
-    .mmShell { flex-direction: column; overflow-y: auto; max-height: none; }
-    .mmMain { overflow: visible; }
-    .mmSide { flex: none; flex-direction: row; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid rgba(255,255,255,0.12); padding: 10px; }
-    .mmSide .btn { width: auto; flex: 1 1 auto; text-align: center; }
-    .mmTitle { flex: 1 1 100%; font-size: 22px; margin: 0; }
-    .mmGrp { display: none; }
-    .mmMain #worldList { max-height: 40vh; }
-  }
+  .mmShell { padding: 0 !important; width: min(96vw, 760px) !important; max-height: 94vh; overflow-y: auto; }
+  .mmTitle { color: #ffd166; font-size: 26px; margin: 0; padding: 14px 18px 8px; }
+  .mmTabs { display: flex; gap: 2px; padding: 0 12px; border-bottom: 2px solid rgba(255,255,255,0.14); overflow-x: auto; }
+  .mmTab { flex: 0 0 auto; background: transparent; color: #cbd; border: 0; border-bottom: 3px solid transparent; margin-bottom: -2px; padding: 9px 14px; font: inherit; font-size: 15px; cursor: pointer; }
+  .mmTab:hover { color: #fff; background: rgba(255,255,255,0.06); }
+  .mmTab.on { color: #ffd166; border-bottom-color: #ffd166; }
+  .mmMain { padding: 14px 18px 18px; }
+  .mmActs { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
+  .mmActs .btn { margin: 0; }
+  .mmMain #worldList { max-height: 50vh; }
+  .worldrow .star { flex: 0 0 auto; background: none; border: 0; color: #777; font-size: 20px; line-height: 1; cursor: pointer; padding: 0 4px 0 0; }
+  .worldrow .star.on { color: #ffd166; }
+  .worldrow .winfo b { display: flex; align-items: center; }
+  .wgrp { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: #9aa; margin: 8px 2px 0; }
   body.hideseek #hotbar { display: none !important; }
   body:not(.ingame) #hud, body:not(.ingame) #crosshair, body:not(.ingame) #hotbar,
   body:not(.ingame) #hearts, body:not(.ingame) #prompt, body:not(.ingame) #mineBar, body:not(.ingame) #tags { display: none !important; }
@@ -293,25 +291,20 @@ if ("serviceWorker" in navigator) {
 </div>
 <div id="mainMenu">
   <div class="panel mmShell">
-    <nav class="mmSide">
-      <h1 class="mmTitle">MinecraftZ</h1>
-      <div class="mmGrp">Play</div>
-      <button class="btn primary" id="mmNew">Create World</button>
-      <button class="btn" id="mmJoin">Join a World</button>
-      <button class="btn" id="mmRealms">Realms</button>
-      <div class="mmGrp">Social</div>
-      <button class="btn" id="mmFriends">Friends</button>
-      <button class="btn" id="mmAcct">Account</button>
-      <div class="mmGrp">Customize</div>
-      <button class="btn" id="mmChar">Character</button>
-      <button class="btn" id="mmMods">Mods</button>
-      <div class="mmGrp">Game</div>
-      <button class="btn" id="mmSettings">Settings</button>
+    <h1 class="mmTitle">MinecraftZ</h1>
+    <nav class="mmTabs">
+      <button class="mmTab on" id="mmWorldsTab" type="button">Worlds</button>
+      <button class="mmTab" id="mmRealms" type="button">Realms</button>
+      <button class="mmTab" id="mmFriends" type="button">Friends</button>
+      <button class="mmTab" id="mmChar" type="button">Character</button>
+      <button class="mmTab" id="mmMods" type="button">Mods</button>
+      <button class="mmTab" id="mmAcct" type="button">Account</button>
+      <button class="mmTab" id="mmSettings" type="button">Settings</button>
     </nav>
     <div class="mmMain">
-      <h2 style="margin-top:0">Your worlds</h2>
       <div class="row"><span>Your name</span><input type="text" id="mmName" maxlength="16"></div>
       <div class="row"><span>Go online (join others in the same seed)</span><input type="checkbox" id="mmOnline"></div>
+      <div class="mmActs"><button class="btn primary" id="mmNew">Create World</button><button class="btn" id="mmJoin">Join a World</button></div>
       <div id="worldList"></div>
     </div>
   </div>
@@ -5209,23 +5202,37 @@ function timeAgo(t) {
   return Math.floor(m / 1440) + ' d ago';
 }
 
+const favKey = (w) => String(w.id || w.cid || '');
+const isFav = (w) => !!(settings.favs && settings.favs[favKey(w)]);
+function toggleFav(w) {
+  const k = favKey(w); if (!k) return;
+  const f = Object.assign({}, settings.favs || {});
+  if (f[k]) delete f[k]; else f[k] = 1;
+  settings.favs = f; saveSettings(); renderWorldList();
+}
 function renderWorldList() {
   const el = $('worldList');
   el.textContent = '';
   if (!worlds.some((w) => !w.arena)) {
     const h = document.createElement('div');
     h.className = 'hint';
-    h.textContent = "No worlds yet. Create one from the sidebar, or join a friend with a join code or from the Friends list.";
+    h.textContent = "No worlds yet. Press Create World above, or join a friend with a join code or from the Friends list.";
     el.appendChild(h);
     return;
   }
-  worlds.filter((w) => !w.arena).sort((a, b) => b.played - a.played).forEach((w) => {
+  const shown = worlds.filter((w) => !w.arena).sort((a, b) => (isFav(b) - isFav(a)) || (b.played - a.played));
+  const nFav = shown.filter(isFav).length;
+  shown.forEach((w, idx) => {
+    if (nFav && (idx === 0 || (idx === nFav && nFav < shown.length))) {
+      const g = document.createElement('div'); g.className = 'wgrp'; g.textContent = idx === 0 ? '\u2605 Favorites' : 'All worlds'; el.appendChild(g);
+    }
     const row = document.createElement('div');
     row.className = 'worldrow';
     const info = document.createElement('div');
     info.className = 'winfo';
     const b = document.createElement('b');
-    b.textContent = w.name;
+    const star = document.createElement('button'); star.type = 'button'; star.className = 'star' + (isFav(w) ? ' on' : ''); star.textContent = isFav(w) ? '\u2605' : '\u2606'; star.title = isFav(w) ? 'Remove from favorites' : 'Add to favorites'; star.onclick = () => toggleFav(w);
+    b.append(star, document.createTextNode(w.name));
     const sp = document.createElement('span');
     sp.textContent = `${w.cloud ? 'Cloud world · ' : w.remote ? 'Shared world · ' : ''}Seed ${w.seedText || w.seed} · ${modeLabel(w.mode, w.brawl || w.arena, w.arena)} · ${w.brawl ? 'Best wave ' + (w.best || 0) : w.difficulty}${Array.isArray(w.mods) && w.mods.length ? ' · Mods: ' + w.mods.map((q) => q.name).join(', ') : ''} · ${timeAgo(w.played)}`;
     info.append(b, sp);

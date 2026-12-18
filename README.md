@@ -6,6 +6,10 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.76.0
+- **Top tab bar on the home page** (replaces the sidebar): Worlds, Realms, Friends, Character, Mods, Account and Settings. Create World and Join a World are buttons at the top of the Worlds tab.
+- **Favorite worlds.** Press the star next to a world's name to pin it to a Favorites group at the top of the list. Favorites are remembered on this device.
+
 ### v5.75.0
 - **Home page sidebar.** The main menu now has a sidebar with the buttons grouped under Play (Create World, Join a World, Realms), Social (Friends, Account), Customize (Character, Mods) and Game (Settings). Your worlds list sits on the right. On narrow screens the sidebar becomes a row across the top.
 
