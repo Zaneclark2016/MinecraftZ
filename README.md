@@ -6,6 +6,9 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.76.1
+- The home page tabs were a light purple tint; they are now plain light gray (the selected tab stays gold).
+
 ### v5.76.0
 - **Top tab bar on the home page** (replaces the sidebar): Worlds, Realms, Friends, Character, Mods, Account and Settings. Create World and Join a World are buttons at the top of the Worlds tab.
 - **Favorite worlds.** Press the star next to a world's name to pin it to a Favorites group at the top of the list. Favorites are remembered on this device.
