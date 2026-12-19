@@ -6,6 +6,9 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.79.1
+- Ranks tab: each person now has a single "Change rank" dropdown (listing the ranks you can give, plus Remove rank) instead of one button per rank, and the dropdowns match the ones in the Create World menu.
+
 ### v5.79.0
 - Ranks: the top admin can now give Admin, Supervisor or Mod directly, and admins can give Supervisor or Mod. Both can change or remove the rank of anyone below them. Supervisors can still only give Mod to someone with no rank. The Ranks tab has a rank picker and a button for each rank. (Needs a worker redeploy.)
 

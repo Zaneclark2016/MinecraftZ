@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.79.0</title>
+<title>MinecraftZ v5.79.1</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -210,6 +210,9 @@
   #admin .adStats { display: flex; gap: 8px; margin: 6px 0; } #admin .adStats div { flex: 1; background: #383838; border-radius: 6px; padding: 6px 10px; } #admin .adStats b { display: block; font-size: 20px; }
   #admin .ok { color: #7fe08f; } #admin .bad { color: #f88; } #admin .mu { color: #aaa; }
   #admin .tw { overflow-x: auto; }
+  #admin select { background: #444; color: #fff; border: 1px solid #888; padding: 4px; border-radius: 4px; font: inherit; font-size: 13px; }
+  #admin .adrow select { flex: 0 0 auto; padding: 7px 6px; }
+  #admin .adrow { align-items: center; }
   body.hideseek #hotbar { display: none !important; }
   body:not(.ingame) #hud, body:not(.ingame) #crosshair, body:not(.ingame) #hotbar,
   body:not(.ingame) #hearts, body:not(.ingame) #prompt, body:not(.ingame) #mineBar, body:not(.ingame) #tags { display: none !important; }
@@ -9888,8 +9891,16 @@ function adRender() {
   $('adRankSel').innerHTML = opts.map((k) => '<option value="' + k + '">' + AD_RANK[k] + '</option>').join('');
   if (selOld && opts.includes(Number(selOld))) $('adRankSel').value = selOld;
   $('adRankSel').style.display = opts.length > 1 ? '' : 'none';
-  $('adLRows').innerHTML = (adLists.ranks || []).map((r, i) => '<tr><td>' + adEsc(r.username) + '</td><td>' + adEsc(AD_RANK[r.rank]) + '</td><td>' + (R >= 3 && r.rank < R && r.username !== (adMe && adMe.user) ? opts.filter((k) => k !== r.rank).map((k) => '<button class="btn sm" data-a="setrank" data-i="' + i + '" data-k="' + k + '">Make ' + AD_RANK[k] + '</button>').join('') + btn('red', 'rmrank', i, 'Remove rank') : '') + '</td></tr>').join('');
+  $('adLRows').innerHTML = (adLists.ranks || []).map((r, i) => '<tr><td>' + adEsc(r.username) + '</td><td>' + adEsc(AD_RANK[r.rank]) + '</td><td>' + (R >= 3 && r.rank < R && r.username !== (adMe && adMe.user) ? '<select data-rs="' + i + '"><option value="">Change rank</option>' + opts.filter((k) => k !== r.rank).map((k) => '<option value="' + k + '">' + AD_RANK[k] + '</option>').join('') + '<option value="0">Remove rank</option></select>' : '') + '</td></tr>').join('');
 }
+$('admin').addEventListener('change', async (e) => {
+  const sel = e.target.closest('[data-rs]'); if (!sel) return;
+  const r = adLists.ranks[Number(sel.dataset.rs)], k = Number(sel.value);
+  sel.value = '';
+  if (!r || sel.querySelector('option[value="' + k + '"]') === null) return;
+  if (k === 0) { if (confirm('Take the ' + AD_RANK[r.rank] + ' rank away from ' + r.username + '?')) await adAct({ action: 'setrank', username: r.username, rank: 0 }); }
+  else if (k && confirm('Make ' + r.username + ' a ' + AD_RANK[k] + '?')) await adAct({ action: 'setrank', username: r.username, rank: k });
+});
 $('adTabs').onclick = (e) => { const b = e.target.closest('[data-t]'); if (b) adSelectTab(b.dataset.t); };
 $('admin').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-a]'); if (!b) return;
@@ -9916,10 +9927,6 @@ $('admin').addEventListener('click', async (e) => {
     const u = adLists.accounts[i]; if (u && confirm('Unban ' + u.username + '?')) await adAct({ action: 'unban', username: u.username });
   } else if (a === 'wunban') {
     const x = adLists.worldbans[i]; if (x && confirm('Remove this world ban?')) await adAct({ action: 'worldunban', wid: x.wid, who: x.who });
-  } else if (a === 'setrank') {
-    const r = adLists.ranks[i]; const k = Number(b.dataset.k); if (r && k && confirm('Make ' + r.username + ' a ' + AD_RANK[k] + '?')) await adAct({ action: 'setrank', username: r.username, rank: k });
-  } else if (a === 'rmrank') {
-    const r = adLists.ranks[i]; if (r && confirm('Take the ' + AD_RANK[r.rank] + ' rank away from ' + r.username + '?')) await adAct({ action: 'setrank', username: r.username, rank: 0 });
   }
 });
 $('adMsgGo').onclick = async () => { const u = $('adMsgUser').value.trim(), t = $('adMsgText').value.trim(); if (u && t && await adAct({ action: 'message', username: u, text: t })) $('adMsgText').value = ''; };
