@@ -659,6 +659,7 @@ export class Registry {
         if (u === FIRST_ADMIN || u === by) return deny("You cannot change that account's rank.");
         const T = this.rankOf(u);
         if (T >= R) return deny("You can only change the rank of someone below you.");
+        if (R < 3 && (T > 0 || N === 0)) return deny("Only admins can change or remove an existing rank. Supervisors can only give the Mod rank to someone with no rank.");
         if (N !== 0 && N !== R - 1) return deny("You can only give the " + RANK_NAMES[R - 1] + " rank.");
         if (N === T) return json({ ok: true });
         if (N === 0) this.sql.exec("DELETE FROM ranks WHERE username = ?", u);

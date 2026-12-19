@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.78.0</title>
+<title>MinecraftZ v5.78.1</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -9881,10 +9881,10 @@ function adRender() {
   $('adMRows').innerHTML = (adLists.msgs || []).map((m, i) => '<tr><td>' + adEsc(m.username) + '</td><td>' + adEsc(m.text) + '</td><td>' + new Date(m.at).toLocaleString() + (m.sent_by ? '<br><span class="mu">by ' + adEsc(m.sent_by) + '</span>' : '') + '</td><td>' + (m.delivered ? '<span class="ok">Read ' + new Date(m.delivered).toLocaleString() + '</span>' : 'Waiting') + '</td><td>' + (!m.delivered && (R >= 3 || (m.sent_by || '') === (adMe && adMe.user)) ? btn('', 'delmsg', i, 'Cancel') : '') + '</td></tr>').join('');
   // ranks: you manage people below you; you can only hand out the rank directly below yours
   const below = R - 1;
-  $('adRankHint').textContent = R >= 2 ? 'You are ' + AD_RANK[R] + '. You can give the ' + AD_RANK[below] + ' rank and take ranks away from people below you.' : '';
+  $('adRankHint').textContent = R >= 2 ? 'You are ' + AD_RANK[R] + '. ' + (R >= 3 ? 'You can give the ' + AD_RANK[below] + ' rank, and change or take away the rank of anyone below you.' : 'You can give the ' + AD_RANK[below] + ' rank to someone who has no rank. Only admins can change or remove ranks.') : '';
   $('adRankAdd').style.display = R >= 2 ? '' : 'none';
   $('adRankGo').textContent = 'Make ' + (AD_RANK[below] || '');
-  $('adLRows').innerHTML = (adLists.ranks || []).map((r, i) => '<tr><td>' + adEsc(r.username) + '</td><td>' + adEsc(AD_RANK[r.rank]) + '</td><td>' + (r.rank < R && r.username !== (adMe && adMe.user) ? (r.rank !== below ? btn('', 'setrank', i, 'Make ' + AD_RANK[below]) : '') + btn('red', 'rmrank', i, 'Remove rank') : '') + '</td></tr>').join('');
+  $('adLRows').innerHTML = (adLists.ranks || []).map((r, i) => '<tr><td>' + adEsc(r.username) + '</td><td>' + adEsc(AD_RANK[r.rank]) + '</td><td>' + (R >= 3 && r.rank < R && r.username !== (adMe && adMe.user) ? (r.rank !== below ? btn('', 'setrank', i, 'Make ' + AD_RANK[below]) : '') + btn('red', 'rmrank', i, 'Remove rank') : '') + '</td></tr>').join('');
 }
 $('adTabs').onclick = (e) => { const b = e.target.closest('[data-t]'); if (b) adSelectTab(b.dataset.t); };
 $('admin').addEventListener('click', async (e) => {

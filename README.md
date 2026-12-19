@@ -6,6 +6,9 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.78.1
+- Ranks: only the top admin and admins can change or remove an existing rank. Supervisors can still give the Mod rank, but only to someone who has no rank yet. (Needs a worker redeploy.)
+
 ### v5.78.0
 - **Staff ranks.** The Admin tab now has four ranks: **Top admin** (only player666thegoat), **Admin**, **Supervisor** and **Mod**.
   - Top admin can do everything, including banning accounts and banning or kicking people from any world.
