@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.78.1</title>
+<title>MinecraftZ v5.79.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -422,7 +422,7 @@ if ("serviceWorker" in navigator) {
     <div class="tw" id="adP-accounts" style="display:none"><div class="adrow" id="adBanRow"><input id="adBanUser" maxlength="16" placeholder="Ban any username (3 to 16 letters, numbers, _)"><button class="btn red" id="adBanGo">Ban</button></div><table><thead><tr><th>Account</th><th>Status</th><th>Last seen</th><th>Actions</th></tr></thead><tbody id="adARows"></tbody></table></div>
     <div class="tw" id="adP-wbans" style="display:none"><table><thead><tr><th>Player</th><th>World</th><th>Until</th><th>Reason</th><th></th></tr></thead><tbody id="adWRows"></tbody></table><div class="hint" id="adWEmpty">Nobody is banned from a world.</div></div>
     <div class="tw" id="adP-msgs" style="display:none"><div class="adrow"><input id="adMsgUser" maxlength="16" placeholder="Account username" style="max-width:190px"><input id="adMsgText" maxlength="400" placeholder="Message shown next time they are signed in"><button class="btn" id="adMsgGo">Send</button></div><table><thead><tr><th>To</th><th>Message</th><th>Sent</th><th>Status</th><th></th></tr></thead><tbody id="adMRows"></tbody></table></div>
-    <div class="tw" id="adP-ranks" style="display:none"><div class="hint" id="adRankHint"></div><div class="adrow" id="adRankAdd"><input id="adNewRank" maxlength="16" placeholder="Account username"><button class="btn" id="adRankGo">Add</button></div><table><thead><tr><th>Account</th><th>Rank</th><th></th></tr></thead><tbody id="adLRows"></tbody></table></div>
+    <div class="tw" id="adP-ranks" style="display:none"><div class="hint" id="adRankHint"></div><div class="adrow" id="adRankAdd"><input id="adNewRank" maxlength="16" placeholder="Account username"><select id="adRankSel"></select><button class="btn" id="adRankGo">Give rank</button></div><table><thead><tr><th>Account</th><th>Rank</th><th></th></tr></thead><tbody id="adLRows"></tbody></table></div>
     <div style="text-align:center;margin-top:12px"><button class="btn" id="adBack">Back</button></div>
   </div>
 </div>
@@ -9881,10 +9881,14 @@ function adRender() {
   $('adMRows').innerHTML = (adLists.msgs || []).map((m, i) => '<tr><td>' + adEsc(m.username) + '</td><td>' + adEsc(m.text) + '</td><td>' + new Date(m.at).toLocaleString() + (m.sent_by ? '<br><span class="mu">by ' + adEsc(m.sent_by) + '</span>' : '') + '</td><td>' + (m.delivered ? '<span class="ok">Read ' + new Date(m.delivered).toLocaleString() + '</span>' : 'Waiting') + '</td><td>' + (!m.delivered && (R >= 3 || (m.sent_by || '') === (adMe && adMe.user)) ? btn('', 'delmsg', i, 'Cancel') : '') + '</td></tr>').join('');
   // ranks: you manage people below you; you can only hand out the rank directly below yours
   const below = R - 1;
-  $('adRankHint').textContent = R >= 2 ? 'You are ' + AD_RANK[R] + '. ' + (R >= 3 ? 'You can give the ' + AD_RANK[below] + ' rank, and change or take away the rank of anyone below you.' : 'You can give the ' + AD_RANK[below] + ' rank to someone who has no rank. Only admins can change or remove ranks.') : '';
+  $('adRankHint').textContent = R >= 2 ? 'You are ' + AD_RANK[R] + '. ' + (R >= 3 ? 'You can give any rank below yours, and change or take away the rank of anyone below you.' : 'You can give the ' + AD_RANK[below] + ' rank to someone who has no rank. Only admins can change or remove ranks.') : '';
   $('adRankAdd').style.display = R >= 2 ? '' : 'none';
-  $('adRankGo').textContent = 'Make ' + (AD_RANK[below] || '');
-  $('adLRows').innerHTML = (adLists.ranks || []).map((r, i) => '<tr><td>' + adEsc(r.username) + '</td><td>' + adEsc(AD_RANK[r.rank]) + '</td><td>' + (R >= 3 && r.rank < R && r.username !== (adMe && adMe.user) ? (r.rank !== below ? btn('', 'setrank', i, 'Make ' + AD_RANK[below]) : '') + btn('red', 'rmrank', i, 'Remove rank') : '') + '</td></tr>').join('');
+  const opts = []; for (let k = R - 1; k >= (R >= 3 ? 1 : below); k--) opts.push(k);
+  const selOld = $('adRankSel').value;
+  $('adRankSel').innerHTML = opts.map((k) => '<option value="' + k + '">' + AD_RANK[k] + '</option>').join('');
+  if (selOld && opts.includes(Number(selOld))) $('adRankSel').value = selOld;
+  $('adRankSel').style.display = opts.length > 1 ? '' : 'none';
+  $('adLRows').innerHTML = (adLists.ranks || []).map((r, i) => '<tr><td>' + adEsc(r.username) + '</td><td>' + adEsc(AD_RANK[r.rank]) + '</td><td>' + (R >= 3 && r.rank < R && r.username !== (adMe && adMe.user) ? opts.filter((k) => k !== r.rank).map((k) => '<button class="btn sm" data-a="setrank" data-i="' + i + '" data-k="' + k + '">Make ' + AD_RANK[k] + '</button>').join('') + btn('red', 'rmrank', i, 'Remove rank') : '') + '</td></tr>').join('');
 }
 $('adTabs').onclick = (e) => { const b = e.target.closest('[data-t]'); if (b) adSelectTab(b.dataset.t); };
 $('admin').addEventListener('click', async (e) => {
@@ -9913,14 +9917,14 @@ $('admin').addEventListener('click', async (e) => {
   } else if (a === 'wunban') {
     const x = adLists.worldbans[i]; if (x && confirm('Remove this world ban?')) await adAct({ action: 'worldunban', wid: x.wid, who: x.who });
   } else if (a === 'setrank') {
-    const r = adLists.ranks[i]; if (r && confirm('Make ' + r.username + ' a ' + AD_RANK[adRank() - 1] + '?')) await adAct({ action: 'setrank', username: r.username, rank: adRank() - 1 });
+    const r = adLists.ranks[i]; const k = Number(b.dataset.k); if (r && k && confirm('Make ' + r.username + ' a ' + AD_RANK[k] + '?')) await adAct({ action: 'setrank', username: r.username, rank: k });
   } else if (a === 'rmrank') {
     const r = adLists.ranks[i]; if (r && confirm('Take the ' + AD_RANK[r.rank] + ' rank away from ' + r.username + '?')) await adAct({ action: 'setrank', username: r.username, rank: 0 });
   }
 });
 $('adMsgGo').onclick = async () => { const u = $('adMsgUser').value.trim(), t = $('adMsgText').value.trim(); if (u && t && await adAct({ action: 'message', username: u, text: t })) $('adMsgText').value = ''; };
 $('adBanGo').onclick = async () => { const n = $('adBanUser').value.trim(); if (!n) return; const q = adAskBan('Ban the account "' + n + '".'); if (q && await adAct({ action: 'ban', username: n, minutes: q.minutes, reason: q.reason })) $('adBanUser').value = ''; };
-$('adRankGo').onclick = async () => { const n = $('adNewRank').value.trim(); if (n && await adAct({ action: 'setrank', username: n, rank: adRank() - 1 })) $('adNewRank').value = ''; };
+$('adRankGo').onclick = async () => { const n = $('adNewRank').value.trim(); if (n && await adAct({ action: 'setrank', username: n, rank: Number($('adRankSel').value) || adRank() - 1 })) $('adNewRank').value = ''; };
 $('mmAdmin').onclick = () => openScreen('admin');
 $('adBack').onclick = () => closeScreen();
 

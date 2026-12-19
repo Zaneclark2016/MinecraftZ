@@ -652,7 +652,7 @@ export class Registry {
       const okUser = (v) => { const u = clean(v, 16).toLowerCase(); return /^[a-z0-9_]{3,16}$/.test(u) ? u : ""; };
       if (R < 1) return deny();
       if (b.action === "setrank") {
-        // you can only manage people below your rank, and only hand out the rank directly below yours (or take a rank away)
+        // admins and the top admin can give any rank below their own to anyone below them; supervisors can only give Mod to someone with no rank
         if (R < 2) return deny("Mods cannot change ranks.");
         const u = okUser(b.username); if (!u) return json({ error: "Bad username." }, 400);
         const N = Math.floor(Number(b.rank)); if (!(N >= 0 && N <= 3)) return json({ error: "Bad rank." }, 400);
@@ -660,7 +660,7 @@ export class Registry {
         const T = this.rankOf(u);
         if (T >= R) return deny("You can only change the rank of someone below you.");
         if (R < 3 && (T > 0 || N === 0)) return deny("Only admins can change or remove an existing rank. Supervisors can only give the Mod rank to someone with no rank.");
-        if (N !== 0 && N !== R - 1) return deny("You can only give the " + RANK_NAMES[R - 1] + " rank.");
+        if (N >= R) return deny("You can only give ranks below your own.");
         if (N === T) return json({ ok: true });
         if (N === 0) this.sql.exec("DELETE FROM ranks WHERE username = ?", u);
         else this.sql.exec("INSERT INTO ranks (username, rank, setby, at) VALUES (?, ?, ?, ?) ON CONFLICT(username) DO UPDATE SET rank = excluded.rank, setby = excluded.setby, at = excluded.at", u, N, by, now);
