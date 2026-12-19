@@ -6,6 +6,9 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.81.1
+- Fix: Parkour worlds (and their map choice) were turned into Creative when saved to or loaded from the cloud, which is where Public and Private worlds live.
+
 ### v5.81.0
 - New **Parkour** game mode. Jump across floating platforms from the start pad to the yellow finish pad. The host picks one of 5 maps (Green Hills, Stone Pillars, Sky Ladder, Wool Rainbow, Nether Run) or "Random each race" when creating the world.
 - The host starts a race with the Start race button or H: 5 second countdown, then the first player onto the finish pad wins. Solo play works as a time trial.
