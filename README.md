@@ -6,6 +6,15 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.78.0
+- **Staff ranks.** The Admin tab now has four ranks: **Top admin** (only player666thegoat), **Admin**, **Supervisor** and **Mod**.
+  - Top admin can do everything, including banning accounts and banning or kicking people from any world.
+  - Admin can do everything except ban accounts.
+  - Supervisor can do the same as an admin, but can only kick or ban people from worlds they own.
+  - Mod can only send private messages.
+  - Ranks: you can only give the rank directly below yours (top admin gives Admin, admin gives Supervisor, supervisor gives Mod) and take ranks away from people below you. The account must already exist. Staff cannot kick or ban someone of their own rank or higher, and staff accounts cannot be banned until their rank is removed.
+  - Anyone who was an admin in v5.77 becomes an Admin. Needs a worker redeploy.
+
 ### v5.77.1
 - Admin tab: closing a tab now removes you from the Online list straight away, and a player who stops sending updates drops off after 1 minute instead of 2. Before, every tab you had just closed or reloaded was still counted as a player for up to 2 minutes, so one person could show up several times. (The server part needs a worker redeploy.)
 

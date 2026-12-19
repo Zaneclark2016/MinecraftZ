@@ -29,28 +29,31 @@ async function hashToken(token) {
   return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
 }
 
-// The first admin account. Admin accounts can open the Admin tab in the game. Only this account (or the ADMIN_KEY secret) can add or remove other admins.
+// Staff ranks. 4 = top admin (only FIRST_ADMIN), 3 = admin, 2 = supervisor, 1 = mod.
 const FIRST_ADMIN = "player666thegoat";
+const RANK_NAMES = { 4: "Top admin", 3: "Admin", 2: "Supervisor", 1: "Mod" };
 
-// Who is asking? Bearer <ADMIN_KEY> (emergency key), or Bearer <username>:<session token> for an account on the admin list.
-// Returns { ok, user, first } or { ok: false }.
+// Who is asking? Bearer <ADMIN_KEY> (emergency key, top admin), or Bearer <username>:<session token> for an account with a rank.
+// Returns { ok, user, rank }.
 async function adminAuth(request, env) {
   const given = (request.headers.get("authorization") || "").slice(7);
-  if (env.ADMIN_KEY && given.length === env.ADMIN_KEY.length && given === env.ADMIN_KEY) return { ok: true, user: "(admin key)", first: true };
+  if (env.ADMIN_KEY && given.length === env.ADMIN_KEY.length && given === env.ADMIN_KEY) return { ok: true, user: "(admin key)", rank: 4 };
   const i = given.indexOf(":");
   if (i < 3) return { ok: false };
   const user = given.slice(0, i).toLowerCase(), token = given.slice(i + 1);
   if (!/^[a-z0-9_]{3,16}$/.test(user) || !token) return { ok: false };
+  let rank = 4;
   if (user !== FIRST_ADMIN) {
-    const r = await env.REGISTRY.get(env.REGISTRY.idFromName("registry")).fetch("https://registry.internal/is-admin?u=" + user);
+    const r = await env.REGISTRY.get(env.REGISTRY.idFromName("registry")).fetch("https://registry.internal/rank?u=" + user);
     const d = await r.json().catch(() => ({}));
-    if (!d.admin) return { ok: false };
+    rank = Number(d.rank) || 0;
+    if (rank < 1) return { ok: false };
   }
   const stub = env.ACCOUNTS.get(env.ACCOUNTS.idFromName("u:" + user));
   const c = await stub.fetch("https://account.internal/check", { method: "POST", headers: { authorization: "Bearer " + token, "content-type": "application/json" }, body: "{}" });
   const cd = await c.json().catch(() => ({}));
   if (!cd.ok) return { ok: false };
-  return { ok: true, user, first: user === FIRST_ADMIN };
+  return { ok: true, user, rank };
 }
 
 function validId(value) {
@@ -153,13 +156,23 @@ export default {
       if (url.pathname.startsWith("/api/admin/")) {
         const who = await adminAuth(request, env);
         if (!who.ok) return cors(json({ error: "Not an admin." }, 401));
-        if (url.pathname === "/api/admin/me" && request.method === "GET") return cors(json({ admin: true, user: who.user, first: who.first }));
+        if (url.pathname === "/api/admin/me" && request.method === "GET") return cors(json({ admin: true, user: who.user, rank: who.rank, rankName: RANK_NAMES[who.rank], first: who.rank === 4 }));
         const reg = env.REGISTRY.get(env.REGISTRY.idFromName("registry"));
-        if (url.pathname === "/api/admin/online" && request.method === "GET") return cors(await reg.fetch("https://registry.internal/online"));
-        if (url.pathname === "/api/admin/lists" && request.method === "GET") return cors(await reg.fetch("https://registry.internal/admin-lists"));
+        if (url.pathname === "/api/admin/online" && request.method === "GET") {
+          if (who.rank < 2) return cors(json({ error: "Your rank cannot see this." }, 403));
+          return cors(await reg.fetch("https://registry.internal/online"));
+        }
+        if (url.pathname === "/api/admin/lists" && request.method === "GET") return cors(await reg.fetch("https://registry.internal/admin-lists?by=" + encodeURIComponent(who.user) + "&rank=" + who.rank));
         if (url.pathname === "/api/admin/act" && request.method === "POST") {
           const ab = await request.json().catch(() => ({}));
-          return cors(await reg.fetch("https://registry.internal/admin-act", { method: "POST", body: JSON.stringify({ ...ab, _by: who.user, _first: who.first }) }));
+          if (ab.action === "setrank" && Number(ab.rank) > 0) {   // never give a rank to a name nobody has registered (someone could register it later)
+            const un = String(ab.username || "").toLowerCase();
+            if (!/^[a-z0-9_]{3,16}$/.test(un)) return cors(json({ error: "Bad username." }, 400));
+            const ex = await env.ACCOUNTS.get(env.ACCOUNTS.idFromName("u:" + un)).fetch("https://account.internal/exists", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+            const exd = await ex.json().catch(() => ({}));
+            if (!exd.exists) return cors(json({ error: "There is no account with that username." }, 404));
+          }
+          return cors(await reg.fetch("https://registry.internal/admin-act", { method: "POST", body: JSON.stringify({ ...ab, _by: who.user, _rank: who.rank }) }));
         }
         return cors(json({ error: "Not found." }, 404));
       }
@@ -512,9 +525,23 @@ export class Registry {
     this.sql.exec("CREATE TABLE IF NOT EXISTS accts (username TEXT PRIMARY KEY, last_seen INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS bans (username TEXT PRIMARY KEY, until INTEGER NOT NULL, reason TEXT NOT NULL, at INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS admins (username TEXT PRIMARY KEY, at INTEGER NOT NULL)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS ranks (username TEXT PRIMARY KEY, rank INTEGER NOT NULL, setby TEXT NOT NULL, at INTEGER NOT NULL)");
+    try { this.sql.exec("INSERT OR IGNORE INTO ranks (username, rank, setby, at) SELECT username, 3, 'migrated', at FROM admins"); } catch (e) {}   // v5.77 admins become admins (rank 3)
+    try { this.sql.exec("ALTER TABLE online ADD COLUMN own INTEGER NOT NULL DEFAULT 0"); } catch (e) {}
     this.sql.exec("CREATE TABLE IF NOT EXISTS kicks (cid TEXT PRIMARY KEY, reason TEXT NOT NULL, at INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS msgs (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL, text TEXT NOT NULL, at INTEGER NOT NULL, delivered INTEGER NOT NULL DEFAULT 0)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS worldbans (wid TEXT NOT NULL, who TEXT NOT NULL, label TEXT NOT NULL, wname TEXT NOT NULL, until INTEGER NOT NULL, reason TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (wid, who))");
+    try { this.sql.exec("ALTER TABLE msgs ADD COLUMN sender TEXT NOT NULL DEFAULT ''"); } catch (e) {}
+  }
+  rankOf(u) {
+    u = String(u || "").toLowerCase();
+    if (u === FIRST_ADMIN) return 4;
+    const r = this.sql.exec("SELECT rank FROM ranks WHERE username = ?", u).toArray()[0];
+    return r ? r.rank : 0;
+  }
+  ownsWorld(by, wid) {   // is this staff member currently in that world as its owner or host?
+    if (!wid) return false;
+    return this.sql.exec("SELECT 1 AS x FROM online WHERE lower(acct) = ? AND wid = ? AND own = 1 AND state = 'world' AND seen > ?", String(by).toLowerCase(), wid, Date.now() - 60000).toArray().length > 0;
   }
   rl(ip, max) {   // simple per-IP limit: at most `max` calls per minute
     const now = Date.now();
@@ -548,8 +575,8 @@ export class Registry {
       if (b.state === "gone") { this.sql.exec("DELETE FROM online WHERE cid = ?", cid); return json({ ok: true }); }   // the tab was closed
       const inWorld = b.state === "world";
       this.sql.exec(
-        "INSERT INTO online (cid, name, acct, state, world, kind, mode, seen, wid) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(cid) DO UPDATE SET name=excluded.name, acct=excluded.acct, state=excluded.state, world=excluded.world, kind=excluded.kind, mode=excluded.mode, seen=excluded.seen, wid=excluded.wid",
-        cid, clean(b.name, 16) || "Player", acct, inWorld ? "world" : "menu", clean(b.world, 48), clean(b.kind, 12), clean(b.mode, 12), now, wid
+        "INSERT INTO online (cid, name, acct, state, world, kind, mode, seen, wid, own) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(cid) DO UPDATE SET name=excluded.name, acct=excluded.acct, state=excluded.state, world=excluded.world, kind=excluded.kind, mode=excluded.mode, seen=excluded.seen, wid=excluded.wid, own=excluded.own",
+        cid, clean(b.name, 16) || "Player", acct, inWorld ? "world" : "menu", clean(b.world, 48), clean(b.kind, 12), clean(b.mode, 12), now, wid, inWorld && b.own ? 1 : 0
       );
       if (Math.random() < 0.05) this.sql.exec("DELETE FROM online WHERE seen < ?", now - 600000);
       const low = acct.toLowerCase();
@@ -612,10 +639,7 @@ export class Registry {
       this.sql.exec("INSERT INTO accts (username, last_seen) VALUES (?, ?) ON CONFLICT(username) DO UPDATE SET last_seen = excluded.last_seen", String(b.u || "").toLowerCase().slice(0, 16), Date.now());
       return json({ ok: true });
     }
-    if (url.pathname === "/is-admin") {
-      const u = (url.searchParams.get("u") || "").toLowerCase();
-      return json({ admin: u === FIRST_ADMIN || this.sql.exec("SELECT 1 AS x FROM admins WHERE username = ?", u).toArray().length > 0 });
-    }
+    if (url.pathname === "/rank") return json({ rank: this.rankOf(url.searchParams.get("u")) });
     if (url.pathname === "/admin-act" && request.method === "POST") {
       const b = await request.json();
       const now = Date.now();
@@ -623,61 +647,91 @@ export class Registry {
       const mins = Math.max(0, Math.min(5256000, Number(b.minutes) || 0));
       const until = mins > 0 ? now + mins * 60000 : Number.MAX_SAFE_INTEGER;
       const reason = clean(b.reason, 120) || "No reason given";
-      if (b.action === "addadmin" || b.action === "removeadmin") {
-        if (!b._first) return json({ error: "Only the first admin can change who is an admin." }, 403);
-        const u = clean(b.username, 16).toLowerCase();
-        if (!/^[a-z0-9_]{3,16}$/.test(u)) return json({ error: "Bad username." }, 400);
-        if (u === FIRST_ADMIN) return json({ error: "The first admin cannot be changed." }, 400);
-        if (b.action === "addadmin") this.sql.exec("INSERT OR IGNORE INTO admins (username, at) VALUES (?, ?)", u, now);
-        else this.sql.exec("DELETE FROM admins WHERE username = ?", u);
+      const R = Number(b._rank) || 0, by = String(b._by || "").toLowerCase();
+      const deny = (m) => json({ error: m || "Your rank cannot do that." }, 403);
+      const okUser = (v) => { const u = clean(v, 16).toLowerCase(); return /^[a-z0-9_]{3,16}$/.test(u) ? u : ""; };
+      if (R < 1) return deny();
+      if (b.action === "setrank") {
+        // you can only manage people below your rank, and only hand out the rank directly below yours (or take a rank away)
+        if (R < 2) return deny("Mods cannot change ranks.");
+        const u = okUser(b.username); if (!u) return json({ error: "Bad username." }, 400);
+        const N = Math.floor(Number(b.rank)); if (!(N >= 0 && N <= 3)) return json({ error: "Bad rank." }, 400);
+        if (u === FIRST_ADMIN || u === by) return deny("You cannot change that account's rank.");
+        const T = this.rankOf(u);
+        if (T >= R) return deny("You can only change the rank of someone below you.");
+        if (N !== 0 && N !== R - 1) return deny("You can only give the " + RANK_NAMES[R - 1] + " rank.");
+        if (N === T) return json({ ok: true });
+        if (N === 0) this.sql.exec("DELETE FROM ranks WHERE username = ?", u);
+        else this.sql.exec("INSERT INTO ranks (username, rank, setby, at) VALUES (?, ?, ?, ?) ON CONFLICT(username) DO UPDATE SET rank = excluded.rank, setby = excluded.setby, at = excluded.at", u, N, by, now);
         return json({ ok: true });
       }
-      if (b.action === "ban") {
-        const u = clean(b.username, 16).toLowerCase();
-        if (!/^[a-z0-9_]{3,16}$/.test(u)) return json({ error: "Bad username." }, 400);
-        if (u === FIRST_ADMIN || (!b._first && this.sql.exec("SELECT 1 AS x FROM admins WHERE username = ?", u).toArray().length)) return json({ error: "Admins cannot be banned." }, 400);
+      if (b.action === "ban" || b.action === "unban") {
+        if (R < 4) return deny("Only the top admin can ban or unban accounts.");
+        const u = okUser(b.username); if (!u) return json({ error: "Bad username." }, 400);
+        if (b.action === "unban") { this.sql.exec("DELETE FROM bans WHERE username = ?", u); return json({ ok: true }); }
+        if (this.rankOf(u) > 0) return json({ error: "Staff cannot be banned. Take their rank away first." }, 400);
         this.sql.exec("INSERT INTO accts (username, last_seen) VALUES (?, ?) ON CONFLICT(username) DO NOTHING", u, 0);
         this.sql.exec("INSERT INTO bans (username, until, reason, at) VALUES (?, ?, ?, ?) ON CONFLICT(username) DO UPDATE SET until = excluded.until, reason = excluded.reason, at = excluded.at", u, until, reason, now);
         return json({ ok: true });
       }
       if (b.action === "message") {
-        const u = clean(b.username, 16).toLowerCase(), text = clean(String(b.text || "").replace(/[\r\n]+/g, " "), 400).trim();
-        if (!/^[a-z0-9_]{3,16}$/.test(u)) return json({ error: "Bad username." }, 400);
+        const u = okUser(b.username), text = clean(String(b.text || "").replace(/[\r\n]+/g, " "), 400).trim();
+        if (!u) return json({ error: "Bad username." }, 400);
         if (!text) return json({ error: "Write a message first." }, 400);
         if (this.sql.exec("SELECT COUNT(*) AS n FROM msgs WHERE username = ? AND delivered = 0", u).toArray()[0].n >= 5) return json({ error: "That player already has 5 unread messages." }, 400);
         this.sql.exec("INSERT INTO accts (username, last_seen) VALUES (?, ?) ON CONFLICT(username) DO NOTHING", u, 0);
-        this.sql.exec("INSERT INTO msgs (username, text, at) VALUES (?, ?, ?)", u, text, now);
+        this.sql.exec("INSERT INTO msgs (username, text, at, sender) VALUES (?, ?, ?, ?)", u, text, now, by);
         return json({ ok: true });
       }
-      if (b.action === "delmsg") { this.sql.exec("DELETE FROM msgs WHERE id = ? AND delivered = 0", Math.floor(Number(b.id) || 0)); return json({ ok: true }); }
-      if (b.action === "unban") { this.sql.exec("DELETE FROM bans WHERE username = ?", clean(b.username, 16).toLowerCase()); return json({ ok: true }); }
+      if (b.action === "delmsg") {
+        const id = Math.floor(Number(b.id) || 0);
+        if (R >= 3) this.sql.exec("DELETE FROM msgs WHERE id = ? AND delivered = 0", id);
+        else this.sql.exec("DELETE FROM msgs WHERE id = ? AND delivered = 0 AND sender = ?", id, by);
+        return json({ ok: true });
+      }
+      if (R < 2) return deny("Mods can only send private messages.");
+      // supervisors may only act in worlds they own; admins and the top admin in any world
+      const worldOk = (wid) => R >= 3 || this.ownsWorld(by, wid);
       if (b.action === "kick") {
         const cid = clean(b.cid, 40); if (!cid) return json({ error: "Missing player." }, 400);
+        const t = this.sql.exec("SELECT acct, wid FROM online WHERE cid = ?", cid).toArray()[0];
+        if (R < 3 && !(t && worldOk(t.wid))) return deny("Supervisors can only kick people from worlds they own.");
+        if (t && t.acct && this.rankOf(t.acct) >= R) return deny("You cannot kick someone of your rank or higher.");
         this.sql.exec("INSERT OR REPLACE INTO kicks (cid, reason, at) VALUES (?, ?, ?)", cid, clean(b.reason, 120) || "Removed by an admin", now);
         return json({ ok: true });
       }
       if (b.action === "worldban") {
         const wid = clean(b.wid, 40), who = clean(b.who, 48);
         if (!wid || !who) return json({ error: "Missing world or player." }, 400);
+        if (!worldOk(wid)) return deny("Supervisors can only ban people from worlds they own.");
+        if (!who.toLowerCase().startsWith("c:") && this.rankOf(who) >= R) return deny("You cannot ban someone of your rank or higher.");
         this.sql.exec("INSERT OR REPLACE INTO worldbans (wid, who, label, wname, until, reason, at) VALUES (?, ?, ?, ?, ?, ?, ?)", wid, who.toLowerCase().startsWith("c:") ? who.split(".")[0] : who.toLowerCase(), clean(b.label, 24), clean(b.wname, 48), until, reason, now);
         return json({ ok: true });
       }
-      if (b.action === "worldunban") { this.sql.exec("DELETE FROM worldbans WHERE wid = ? AND who = ?", clean(b.wid, 40), clean(b.who, 48)); return json({ ok: true }); }
+      if (b.action === "worldunban") {
+        const wid = clean(b.wid, 40);
+        if (!worldOk(wid)) return deny("Supervisors can only change bans in worlds they own.");
+        this.sql.exec("DELETE FROM worldbans WHERE wid = ? AND who = ?", wid, clean(b.who, 48));
+        return json({ ok: true });
+      }
       return json({ error: "Unknown action." }, 400);
     }
     if (url.pathname === "/admin-lists") {
       const now = Date.now();
+      const R = Number(url.searchParams.get("rank")) || 0, by = (url.searchParams.get("by") || "").toLowerCase();
       this.sql.exec("DELETE FROM worldbans WHERE until < ?", now);
+      this.sql.exec("DELETE FROM msgs WHERE at < ?", now - 30 * 86400000);
+      // mods only see the messages they sent themselves
+      const msgs = R >= 2 ? this.sql.exec("SELECT id, username, text, at, delivered, sender AS sent_by FROM msgs ORDER BY id DESC LIMIT 100").toArray() : this.sql.exec("SELECT id, username, text, at, delivered, sender AS sent_by FROM msgs WHERE sender = ? ORDER BY id DESC LIMIT 100", by).toArray();
+      if (R < 2) return json({ accounts: [], worldbans: [], msgs, ranks: [], now });
       const accounts = this.sql.exec("SELECT a.username, a.last_seen, b.until AS ban_until, b.reason AS ban_reason, (SELECT COUNT(*) FROM online o WHERE lower(o.acct) = a.username AND o.seen > ?) AS online FROM accts a LEFT JOIN bans b ON b.username = a.username AND b.until > ? ORDER BY online DESC, a.last_seen DESC LIMIT 300", now - 60000, now).toArray();
       const worldbans = this.sql.exec("SELECT wid, who, label, wname, until, reason FROM worldbans ORDER BY at DESC LIMIT 200").toArray();
-      this.sql.exec("DELETE FROM msgs WHERE at < ?", now - 30 * 86400000);
-      const msgs = this.sql.exec("SELECT id, username, text, at, delivered FROM msgs ORDER BY id DESC LIMIT 100").toArray();
-      const admins = [FIRST_ADMIN].concat(this.sql.exec("SELECT username FROM admins ORDER BY username").toArray().map((r) => r.username));
-      return json({ accounts, worldbans, msgs, admins, now });
+      const ranks = [{ username: FIRST_ADMIN, rank: 4 }].concat(this.sql.exec("SELECT username, rank FROM ranks ORDER BY rank DESC, username").toArray());
+      return json({ accounts, worldbans, msgs, ranks, now });
     }
     if (url.pathname === "/online") {
       const now = Date.now();
-      const rows = this.sql.exec("SELECT cid, name, acct, state, world, kind, mode, seen, wid FROM online WHERE seen > ? ORDER BY state DESC, name", now - 60000).toArray();
+      const rows = this.sql.exec("SELECT cid, name, acct, state, world, kind, mode, seen, wid, own FROM online WHERE seen > ? ORDER BY state DESC, name", now - 60000).toArray();
       return json({ online: rows, now });
     }
     if (url.pathname === "/list") {
@@ -737,6 +791,7 @@ export class Account {
       const row = this.sql.exec("SELECT * FROM acct WHERE id = 1").toArray()[0];
 
       if (action === "check") return json({ ok: !!row && await this.authed(request) });
+      if (action === "exists") return json({ exists: !!row });
 
       if (action === "register") {
         if (row) return json({ error: "That username is taken." }, 409);
