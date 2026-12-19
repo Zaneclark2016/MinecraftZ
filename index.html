@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.80.0</title>
+<title>MinecraftZ v5.81.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -170,6 +170,9 @@
   #brawlHud .btn { margin: 2px 0 0; padding: 3px 14px; font-size: 13px; pointer-events: auto; }
   #hsBlind { display: none; position: fixed; inset: 0; background: #000; z-index: 6; pointer-events: none; color: #fff; font-size: 34px; font-weight: bold; text-align: center; align-items: center; justify-content: center; padding: 20px; }
   #hsBar { display: none; position: fixed; top: 152px; left: 50%; transform: translateX(-50%); z-index: 7; background: rgba(0,0,0,0.65); color: #fff; font-size: 14px; font-weight: bold; padding: 6px 12px; border-radius: 8px; pointer-events: none; text-align: center; width: max-content; max-width: 40vw; }
+  #pkBar { display: none; position: fixed; top: 152px; left: 50%; transform: translateX(-50%); z-index: 7; background: rgba(0,0,0,0.65); color: #fff; font-size: 14px; font-weight: bold; padding: 6px 12px; border-radius: 8px; pointer-events: none; text-align: center; width: max-content; max-width: 70vw; }
+  #pkBanner { display: none; position: fixed; top: 28%; left: 50%; transform: translateX(-50%); z-index: 7; color: #ffe14d; font-size: 56px; font-weight: bold; text-shadow: 0 3px 0 #000, 0 0 12px #000; pointer-events: none; text-align: center; width: max-content; max-width: 90vw; }
+  #pkBtn { display: none; position: fixed; top: 222px; left: 50%; transform: translateX(-50%); z-index: 8; pointer-events: auto; margin: 0; }
   #hsBtn { display: none; position: fixed; top: 222px; left: 50%; transform: translateX(-50%); z-index: 8; pointer-events: auto; margin: 0; }
   #brawlBanner { display: none; position: fixed; top: 22%; left: 0; right: 0; z-index: 7; text-align: center; color: #fff; font-size: 54px; font-weight: bold; text-shadow: 0 3px 10px #000; pointer-events: none; transition: opacity 0.6s; }
   .shoprow { display: flex; align-items: center; gap: 10px; padding: 6px 8px; margin: 4px 0; background: #383838; border-radius: 6px; }
@@ -310,9 +313,11 @@ if ("serviceWorker" in navigator) {
     <div class="row"><span>World name</span><input type="text" id="cName" maxlength="32" value="New World"></div>
     <div class="row"><span>Seed</span><input type="text" id="cSeed" maxlength="40" placeholder="blank = random"></div>
     <div class="hint">The same seed gives the same terrain, but every world is its own separate world, even with the same seed, so nobody can land in yours by accident. To play together, use the Friends list or share your world's join code.</div>
-    <div class="row"><span>Mode</span><select id="cMode"><option value="creative">Creative</option><option value="hideandseek">Hide &amp; Seek</option><option value="survival">Survival</option><option value="brawl">Waves (fight waves of mobs)</option></select></div>
+    <div class="row"><span>Mode</span><select id="cMode"><option value="creative">Creative</option><option value="hideandseek">Hide &amp; Seek</option><option value="parkour">Parkour (race to the finish)</option><option value="survival">Survival</option><option value="brawl">Waves (fight waves of mobs)</option></select></div>
     <div class="hint" id="cBrawlHint" style="display:none">Waves: fight waves of mobs in a closed 20x20 arena. Earn points for every kill and spend them in the shop between waves. The other world options are ignored.</div>
     <div class="row" id="cHsRow" style="display:none"><span>Map</span><select id="cHsMap"><option value="4">Random each round</option><option value="1">Whispering Woods (80x80)</option><option value="2">Sandstone Town (80x80)</option><option value="3">Stone Maze (80x80)</option><option value="5">Frozen Tundra (80x80)</option><option value="6">Brick Castle (80x80)</option><option value="7">Crystal Cavern (80x80)</option><option value="0">Open world (no limits)</option></select></div>
+    <div class="row" id="cPkRow" style="display:none"><span>Map</span><select id="cPkMap"><option value="0">Random each race</option><option value="1">Green Hills (easy)</option><option value="2">Stone Pillars (hard)</option><option value="3">Sky Ladder</option><option value="4">Wool Rainbow</option><option value="5">Nether Run</option></select></div>
+    <div class="hint" id="cPkHint" style="display:none">Parkour: jump across floating platforms from the start pad to the yellow finish pad. The host picks a map (or Random) and starts the race with a button or H: after a 5 second countdown, the first player onto the finish pad wins. Falling sends you back to your last checkpoint. Flying and block editing are off.</div>
     <div class="hint" id="cHideHint" style="display:none">Hide &amp; Seek uses Creative rules with hidden nametags. Pick a map: each is a closed 80x80 arena with a boundary wall and a height limit. In multiplayer the host starts a round (button or H): a random player becomes the seeker and is frozen and blind for 30 seconds while everyone else hides. Then the seeker has 5 minutes to tag hiders by clicking or tapping near them, and every tagged hider becomes another seeker.</div>
     <div class="row"><span>Difficulty</span><select id="cDiff"><option value="peaceful">Peaceful</option><option value="normal" selected>Normal</option><option value="hard">Hard</option></select></div>
     <div class="row"><span>Caves &amp; Ores</span><input type="checkbox" id="cCaves" checked></div>
@@ -512,7 +517,7 @@ if ("serviceWorker" in navigator) {
 </div>
 <div id="brawlHud"><div id="bhTop"></div><div id="bhSub"></div><button class="btn" id="bhShop">Shop (B)</button></div>
 <div id="brawlBanner"></div>
-<div id="hsBlind"></div><div id="hsBar"></div><button class="btn primary" id="hsBtn">Start round (H)</button>
+<div id="pkBar"></div><div id="pkBanner"></div><button class="btn primary" id="pkBtn">Start race (H)</button><div id="hsBlind"></div><div id="hsBar"></div><button class="btn primary" id="hsBtn">Start round (H)</button>
 <div id="ttt"><div class="panel" style="width:min(94vw,380px)"><h2 style="text-align:center;margin:0 0 8px">Tic-Tac-Toe</h2><div id="tttSeats"></div><div id="tttStatus"></div><div id="tttGrid"></div><div id="tttBtns"><button class="btn primary" id="tttSit">Sit down</button><button class="btn" id="tttCpu">Play the computer</button><button class="btn primary" id="tttAgain">Play again</button><button class="btn" id="tttLeave">Leave seat</button><button class="btn" id="tttReset">Reset board</button><button class="btn" id="tttClose">Close</button></div></div></div>
 <div id="modsPage"><div class="panel" style="width:min(94vw,540px)"><h2 style="text-align:center;margin:0 0 6px">Mods</h2>
   <div class="hint" id="mpStatus"></div>
@@ -2308,7 +2313,7 @@ class WSPeer {
   };
 })();
 const isSurvival = () => settings.mode === 'survival';
-const modeLabel = (mode = settings.mode, brawl = false, arenaFlag = false) => brawl ? (arenaFlag ? 'Arena' : 'Waves') : mode === 'survival' ? 'Survival' : mode === 'hideandseek' ? 'Hide & Seek' : 'Creative';
+const modeLabel = (mode = settings.mode, brawl = false, arenaFlag = false) => brawl ? (arenaFlag ? 'Arena' : 'Waves') : mode === 'survival' ? 'Survival' : mode === 'hideandseek' ? 'Hide & Seek' : mode === 'parkour' ? 'Parkour' : 'Creative';
 
 // ---------- Inventory ----------
 const emptySlot = () => ({ id: 0, count: 0 });
@@ -2546,6 +2551,7 @@ const WATER_LEVEL = 16;
 function terrainHeight(wx, wz) {
   if (netherMode) return 9 + Math.floor(smoothNoise(wx * 0.045 + 90, wz * 0.045 - 30) * 5);
   if (brawlWorld) return 20;
+  if (pkMap) return 2;
   if (hsMap) return hsGround(wx, wz);
   const n1 = smoothNoise(wx * 0.04, wz * 0.04) * 14;
   const n2 = smoothNoise(wx * 0.12, wz * 0.12) * 4;
@@ -2654,7 +2660,7 @@ function isUnderground(wx, wy, wz) {
   }
   return false;
 }
-function areaName(wx, wy, wz) { if (brawlWorld) return 'Arena'; if (hsMap) return HS_MAPS[hsMap].name; if (netherMode) return 'The Nether'; return isUnderground(wx, wy, wz) ? 'Mines' : biomeAt(wx, wz); }
+function areaName(wx, wy, wz) { if (brawlWorld) return 'Arena'; if (pkMap) return PK_MAPS[pkMap].name; if (hsMap) return HS_MAPS[hsMap].name; if (netherMode) return 'The Nether'; return isUnderground(wx, wy, wz) ? 'Mines' : biomeAt(wx, wz); }
 
 function brawlChunk(cx, cz) {
   const data = new Uint8Array(CHUNK_SIZE * CHUNK_HEIGHT * CHUNK_SIZE);
@@ -2730,6 +2736,7 @@ const HS_MAPS = [null,
 const HS_IDS = [1, 2, 3, 5, 6, 7];
 const hsPickMap = (not) => { let n; do { n = HS_IDS[Math.floor(Math.random() * HS_IDS.length)]; } while (n === not); return n; };
 let hsMap = 0, hsVar = 0, hsRandom = false;
+let pkMap = 0, pkVar = 0, pkRandom = false, pkCourse = null;
 const hsInside = (wx, wz) => wx >= -HS_HALF && wx < HS_HALF && wz >= -HS_HALF && wz < HS_HALF;
 function hsGround(wx, wz) {
   if (hsMap === 1) {
@@ -2942,6 +2949,7 @@ function hsClampPlayer() {
   if (player.y > c) { player.y = c; if (player.vy > 0) player.vy = 0; }
 }
 function generateChunkData(cx, cz) {
+  if (pkMap) return pkMapChunk(cx, cz);
   if (hsMap) return hsMapChunk(cx, cz);
   if (brawlWorld) return brawlChunk(cx, cz);
   if (netherMode) {
@@ -4248,7 +4256,7 @@ let cursor = { id: 0, count: 0 };
 
 function refreshUI() {
   document.body.classList.toggle('ingame', inGame);
-  document.body.classList.toggle('hideseek', inGame && settings.mode === 'hideandseek');   // Hide & Seek has no hotbar
+  document.body.classList.toggle('hideseek', inGame && (settings.mode === 'hideandseek' || settings.mode === 'parkour'));   // Hide & Seek has no hotbar
   overlay.style.display = (inGame && !locked && screen === null) ? 'flex' : 'none';
   $('mainMenu').style.display = (!inGame && screen === null) ? 'flex' : 'none';
   $('createPanel').style.display = (!inGame && screen === 'create') ? 'flex' : 'none';
@@ -4415,9 +4423,9 @@ $('invBook').onclick = () => openScreen('book');
 $('rbClose').onclick = () => closeScreen();
 setInterval(() => { try { if (inGame && screen !== 'book') rbScan(true); } catch (e) {} }, 700);
 $('mmSettings').onclick = () => openScreen('settings');
-$('mmNew').onclick = () => { modsResetCreate(); $('cBrawlHint').style.display = $('cMode').value === 'brawl' ? 'block' : 'none'; $('cHideHint').style.display = $('cHsRow').style.display = $('cMode').value === 'hideandseek' ? 'block' : 'none'; $('cName').value = 'New World'; $('cSeed').value = ''; $('cMobs').checked = true; $('cCaves').checked = true; $('cPvp').checked = false; $('cVis').value = 'public'; openScreen('create'); };
+$('mmNew').onclick = () => { modsResetCreate(); $('cBrawlHint').style.display = $('cMode').value === 'brawl' ? 'block' : 'none'; $('cHideHint').style.display = $('cHsRow').style.display = $('cMode').value === 'hideandseek' ? 'block' : 'none'; $('cPkHint').style.display = $('cPkRow').style.display = $('cMode').value === 'parkour' ? 'block' : 'none'; $('cName').value = 'New World'; $('cSeed').value = ''; $('cMobs').checked = true; $('cCaves').checked = true; $('cPvp').checked = false; $('cVis').value = 'public'; openScreen('create'); };
 $('cCancel').onclick = () => closeScreen();
-$('cMode').onchange = () => { $('cBrawlHint').style.display = $('cMode').value === 'brawl' ? 'block' : 'none'; $('cHideHint').style.display = $('cHsRow').style.display = $('cMode').value === 'hideandseek' ? 'block' : 'none'; };
+$('cMode').onchange = () => { $('cBrawlHint').style.display = $('cMode').value === 'brawl' ? 'block' : 'none'; $('cHideHint').style.display = $('cHsRow').style.display = $('cMode').value === 'hideandseek' ? 'block' : 'none'; $('cPkHint').style.display = $('cPkRow').style.display = $('cMode').value === 'parkour' ? 'block' : 'none'; };
 $('cPlay').onclick = () => createAndPlay();
 // ---- My mods: saved on this device, and on the account when signed in ----
 const MYMODS_KEY = 'minecraftz_mymods_v1', DELMODS_KEY = 'minecraftz_deletedmods_v1', MYMODS_MAX = 8;
@@ -5118,6 +5126,9 @@ function startWorld(entry, pre) {
   if (arenaWorld) { settings.pvp = true; settings.mobs = true; settings.mode = 'survival'; settings.difficulty = 'normal'; settings.keepInv = false; }
   hsVar = 0; hsRandom = entry.mode === 'hideandseek' && (entry.hsMap | 0) === 4;
   hsMap = entry.mode === 'hideandseek' ? (hsRandom ? hsPickMap(0) : ((entry.hsMap | 0) === 0 || HS_MAPS[entry.hsMap | 0] ? entry.hsMap | 0 : 0)) : 0;
+  pkRandom = entry.mode === 'parkour' && (entry.pkMap | 0) === 0;
+  if (entry.mode === 'parkour') pkSetMap(pkRandom ? pkPickMap(0) : (PK_MAPS[entry.pkMap | 0] ? entry.pkMap | 0 : 1), 0); else { pkMap = 0; pkVar = 0; pkCourse = null; }
+  PK.phase = 'lobby'; PK.shown = 'lobby'; PK.best = 0; PK.cp = 0;
   settings.dayLen = DAY_MIN;
   netDayLen = null;
   { const mr = modsApply(entry.mods, entry.modIds); if (entry.mods) entry.modIds = mr.ids; }
@@ -5142,6 +5153,7 @@ function startWorld(entry, pre) {
   player.y = terrainHeight(Math.floor(player.x), Math.floor(player.z)) + 3;
   player.vx = player.vy = player.vz = 0;
   const hadSave = (brawlWorld || entry.realm) ? false : loadSaveInto(entry);
+  if (pkMap && pkCourse) { const sp = pkStartPos(); player.x = sp[0]; player.z = sp[2]; player.y = sp[1] + 0.05; player.vx = player.vy = player.vz = 0; }
   if (arenaWorld) arenaReset();
   else if (brawlWorld) { brawl.best = entry.best || 0; brawlReset(); }
   if (entry.cloud) {
@@ -5177,7 +5189,7 @@ function quitToMenu() {
   cloudStop();
   $('cloudDot').textContent = '';
   mpStop();
-  inGame = false; screen = null; currentWorld = null; guestSession = false; brawlWorld = false; arenaWorld = false; hsMap = 0; hsVar = 0; hsRandom = false;
+  inGame = false; screen = null; currentWorld = null; guestSession = false; brawlWorld = false; arenaWorld = false; hsMap = 0; hsVar = 0; hsRandom = false; pkMap = 0; pkVar = 0; pkRandom = false; pkCourse = null;
   $('brawlHud').style.display = 'none'; $('brawlBanner').style.display = 'none';
   mobs.length = 0; drops.length = 0; tnts.length = 0; minecarts.length = 0; ridingCart = null;
   deadTimer = 0;
@@ -5198,6 +5210,8 @@ async function createAndPlay() {
   if (isB) { entry.brawl = true; entry.best = 0; }
   else { const chosen = createMods.filter((q) => q.on).map((q) => q.mod); if (chosen.length) { const tb = modsBuildTable(chosen, null); entry.mods = chosen.filter((q) => !tb.bad.has(q.id)); entry.modIds = tb.ids; } }
   entry.hsMap = entry.mode === 'hideandseek' ? (+$('cHsMap').value | 0) : 0;
+  entry.pkMap = entry.mode === 'parkour' ? (+$('cPkMap').value | 0) : 0;
+  if (entry.mode === 'parkour') entry.mobs = false;
   entry.vis = isB ? 'solo' : $('cVis').value;
   if (entry.vis === 'solo') entry.solo = true;
   if (entry.vis !== 'solo') {
@@ -6264,7 +6278,7 @@ function mpHostMsg(conn, m) {
     MP.conns.set(conn.peer, conn);
     MP.players.set(conn.peer, { id: conn.peer, name, pid: String(m.pid || '').slice(0, 12), x: player.x, y: player.y, z: player.z, yaw: 0, pitch: 0, dim: netherMode ? 1 : 0 });
     conn.send({ t: 'welcome', seed: worldSeed, seedText: currentWorld ? currentWorld.seedText : String(worldSeed),
-               mode: settings.mode, difficulty: settings.difficulty, mobs: settings.mobs, pvp: !!settings.pvp, ki: !!settings.keepInv, caves: cavesOn, hs: hsMap, hv: hsVar, wt: worldTime, day: dayCount, dl: settings.dayLen, mods: modState.mods, modIds: modState.ids,
+               mode: settings.mode, difficulty: settings.difficulty, mobs: settings.mobs, pvp: !!settings.pvp, ki: !!settings.keepInv, caves: cavesOn, hs: hsMap, hv: hsVar, pk: pkMap, pv: pkVar, wt: worldTime, day: dayCount, dl: settings.dayLen, mods: modState.mods, modIds: modState.ids,
                host: { name: myName(), x: player.x, y: player.y, z: player.z, dim: netherMode ? 1 : 0 }, netherMode: !!netherMode });
     if (!isCloud()) {
       for (const [k, mm] of overworldEdits) {
@@ -6280,6 +6294,7 @@ function mpHostMsg(conn, m) {
     conn.send({ t: 'chests', a: [...chests].map(([k, a]) => [k, chestStr(a)]) });
     conn.send({ t: 'ready' });
     try { conn.send(hsMsg()); } catch (e) {}
+    if (settings.mode === 'parkour') { try { conn.send(pkMsg()); } catch (e) {} }
     mpToast(name + ' joined');
   } else if (m.t === 'pos') {
     const p = MP.players.get(conn.peer);
@@ -6380,6 +6395,175 @@ function pvpSwing(q) {
   if (MP.role === 'host') pvpHost(MP.myId, q.id);
   else if (MP.hostConn) { try { MP.hostConn.send({ t: 'pvp', id: q.id }); } catch (e) {} }
 }
+
+// ===== Parkour: void world with a course of floating platforms from a start pad to a finish pad =====
+const PK_MAPS = [null,
+  { name: 'Green Hills', info: 'Easy: wide grass blocks', n: 34, sizes: [3, 3, 4], gap: 2, dys: [0, 0, 0, 1, -1], shift: 3, y0: 22, lo: 14, hi: 32, blk: () => 1 },
+  { name: 'Stone Pillars', info: 'Hard: tiny stone pillars', n: 36, sizes: [1, 1, 2], gap: 3, dys: [0, 0, 1, -1], shift: 3, y0: 22, lo: 14, hi: 32, blk: (i) => i % 4 === 3 ? 48 : 6 },
+  { name: 'Sky Ladder', info: 'Climb a staircase in the sky', n: 36, sizes: [2, 3], gap: 2, dys: [1], shift: 2, y0: 6, lo: 4, hi: 44, blk: (i) => i % 2 ? 5 : 4 },
+  { name: 'Wool Rainbow', info: 'Colourful zigzag over the clouds', n: 34, sizes: [2, 2, 3], gap: 3, dys: [0, 0, 1, -1], shift: 4, y0: 24, lo: 16, hi: 34, blk: (i) => 55 + (i % 4) },
+  { name: 'Nether Run', info: 'Narrow netherrack and obsidian', n: 36, sizes: [1, 2, 2], gap: 3, dys: [0, 1, 0, -1], shift: 3, y0: 24, lo: 16, hi: 34, blk: (i) => i % 3 === 2 ? 53 : 114 }
+];
+function pkRng(seed) { let a = (seed * 2654435761 + 12345) >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function pkEdgeGap(a, b) {
+  const gz = Math.max(0, Math.max(a.z, b.z) - Math.min(a.z + a.d, b.z + b.d) - 0), gx = Math.max(0, Math.max(a.x, b.x) - Math.min(a.x + a.w, b.x + b.w));
+  return Math.hypot(gx, gz);
+}
+// Builds the platform list for a map. Every jump is kept inside what the player's physics can do:
+// flat jumps up to 3 empty blocks, climbing +1 up to 2 empty blocks, dropping up to 3.
+function pkBuild(map, variant) {
+  const M = PK_MAPS[map], r = pkRng(map * 977 + (variant | 0) * 31 + 7);
+  const P = [{ x: -2, z: -2, w: 5, d: 5, y: M.y0, b: 49, cp: 1, kind: 'start' }];
+  let prev = P[0];
+  for (let i = 1; i <= M.n; i++) {
+    const isFin = i === M.n, isCp = !isFin && i % 6 === 0;
+    let made = null;
+    for (let tries = 0; tries < 60 && !made; tries++) {
+      const dy = isFin || isCp ? (r() < 0.6 ? 0 : 1) : M.dys[Math.floor(r() * M.dys.length)];
+      let y = prev.y + dy; if (y < M.lo || y > M.hi) continue;
+      const w = isFin ? 5 : isCp ? 3 : M.sizes[Math.floor(r() * M.sizes.length)], d = isFin ? 5 : isCp ? 3 : M.sizes[Math.floor(r() * M.sizes.length)];
+      const gap = 1 + Math.floor(r() * M.gap);
+      const z = prev.z + prev.d + gap;
+      const cxp = prev.x + prev.w / 2 + Math.round((r() * 2 - 1) * M.shift);
+      const x = Math.round(cxp - w / 2);
+      const cand = { x, z, w, d, y, b: isFin ? 58 : isCp ? 5 : M.blk(i), cp: isCp ? 1 : 0, kind: isFin ? 'fin' : isCp ? 'cp' : 'p' };
+      const g = pkEdgeGap(prev, cand), lim = dy > 0 ? 2 : dy < 0 ? 3.3 : 3;
+      if (g > lim || Math.abs(x + w / 2) > 14) continue;
+      made = cand;
+    }
+    if (!made) { const w = isFin ? 5 : 3; made = { x: Math.round(prev.x + prev.w / 2 - w / 2), z: prev.z + prev.d + 1, w, d: w, y: prev.y, b: isFin ? 58 : 5, cp: 0, kind: isFin ? 'fin' : 'p' }; }
+    P.push(made); prev = made;
+  }
+  let lo = 999; for (const p of P) lo = Math.min(lo, p.y);
+  return { plats: P, fin: P[P.length - 1], minY: lo, name: M.name };
+}
+function pkSetMap(n, v) {
+  pkMap = n | 0; pkVar = v | 0;
+  pkCourse = PK_MAPS[pkMap] ? pkBuild(pkMap, pkVar) : null;
+}
+function pkPickMap(not) { let n; do { n = 1 + Math.floor(Math.random() * (PK_MAPS.length - 1)); } while (n === not && PK_MAPS.length > 2); return n; }
+function pkStartPos() { const s = pkCourse.plats[0]; return [s.x + s.w / 2, s.y + 1, s.z + s.d / 2]; }
+function pkMapChunk(cx, cz) {
+  const data = new Uint8Array(CHUNK_SIZE * CHUNK_HEIGHT * CHUNK_SIZE);
+  if (!pkCourse) return data;
+  const x0 = cx * CHUNK_SIZE, z0 = cz * CHUNK_SIZE;
+  const put = (wx, y, wz, id) => { if (wx < x0 || wx >= x0 + CHUNK_SIZE || wz < z0 || wz >= z0 + CHUNK_SIZE || y < 0 || y >= CHUNK_HEIGHT) return; data[(y * CHUNK_SIZE + (wz - z0)) * CHUNK_SIZE + (wx - x0)] = id; };
+  for (const p of pkCourse.plats) {
+    if (p.x >= x0 + CHUNK_SIZE || p.x + p.w <= x0 || p.z >= z0 + CHUNK_SIZE || p.z + p.d <= z0) continue;
+    for (let i = 0; i < p.w; i++) for (let j = 0; j < p.d; j++) put(p.x + i, p.y, p.z + j, p.b);
+    if (p.kind === 'fin') for (const [i, j] of [[0, 0], [p.w - 1, 0], [0, p.d - 1], [p.w - 1, p.d - 1]]) for (let h = 1; h <= 4; h++) put(p.x + i, p.y + h, p.z + j, 3);
+    if (p.kind === 'cp') put(p.x + 1, p.y, p.z + 1, 58);
+  }
+  return data;
+}
+// ----- Parkour rounds (host runs the clock; the first player onto the finish pad wins) -----
+const PK = { phase: 'lobby', endAt: 0, runStart: 0, winner: '', best: 0, cp: 0, shown: 'lobby', lastSync: 0, countSecs: 5, capSecs: 600, overUntil: 0 };
+const pkActive = () => settings.mode === 'parkour' && inGame;
+const pkAuth = () => MP.role !== 'client';
+const pkFrozen = () => settings.mode === 'parkour' && PK.phase === 'count';
+const pkLeft = () => Math.max(0, Math.ceil((PK.endAt - performance.now()) / 1000));
+const pkClock = (s) => { s = Math.max(0, s); return Math.floor(s / 60) + ':' + (s % 60 < 10 ? '0' : '') + (s % 60).toFixed(1); };
+function pkMsg(note) { return { t: 'pk', mp: pkMap, v: pkVar, p: PK.phase, left: Math.max(0, (PK.endAt - performance.now()) / 1000), w: PK.winner, note: note || '' }; }
+function pkBroadcast(note) { const m = pkMsg(note); for (const c of MP.conns.values()) { try { c.send(m); } catch (e) {} } }
+function pkTeleportStart(spread) {
+  if (!pkCourse) return;
+  const s = pkStartPos();
+  player.x = s[0] + (spread ? (Math.random() - 0.5) * 3 : 0); player.z = s[2] + (spread ? (Math.random() - 0.5) * 3 : 0); player.y = s[1] + 0.05;
+  player.vx = player.vy = player.vz = 0; player.yaw = Math.PI; player.pitch = -0.1;
+  PK.cp = 0; PK.best = 0;
+}
+function pkLoadMap(n, v) {
+  n = n | 0; v = v | 0;
+  if (!PK_MAPS[n] || (n === pkMap && v === pkVar && pkCourse)) return;
+  pkSetMap(n, v);
+  clearChunks(); mobs.length = 0; drops.length = 0; edits.clear();
+  pkTeleportStart(true);
+  pregenAround(player.x, player.z);
+}
+function pkSet(m) {
+  if (MP.role !== 'host' && m.mp) pkLoadMap(m.mp, m.v);
+  const prev = PK.phase;
+  PK.phase = ['count', 'run', 'over'].includes(m.p) ? m.p : 'lobby';
+  PK.endAt = performance.now() + (Number(m.left) || 0) * 1000;
+  PK.winner = String(m.w || '').slice(0, 16);
+  if (PK.phase === 'run' && prev !== 'run') PK.runStart = performance.now();
+  if (PK.phase === 'count' && prev !== 'count') pkTeleportStart(true);
+  pkNotice(m.note); pkUi();
+}
+function pkNotice(note) {
+  const was = PK.shown;
+  if (PK.phase === was && !note) return;
+  PK.shown = PK.phase;
+  if (PK.phase === 'count' && was !== 'count') mpToast('Get ready! The race starts soon.');
+  else if (PK.phase === 'run' && was !== 'run') mpToast('GO! Reach the yellow finish pad first!');
+  else if (note) mpToast(note);
+}
+function pkStart() {
+  if (!pkAuth() || settings.mode !== 'parkour') return;
+  if (pkRandom) pkLoadMap(pkPickMap(pkMap), Math.floor(Math.random() * 1000));
+  pkTeleportStart(true);
+  PK.phase = 'count'; PK.winner = ''; PK.endAt = performance.now() + PK.countSecs * 1000;
+  pkNotice(); pkBroadcast(); pkUi();
+}
+function pkEnd(why, winner) {
+  PK.phase = 'over'; PK.winner = winner || ''; PK.endAt = performance.now() + 8000;
+  pkNotice(why); pkBroadcast(why); pkUi();
+}
+function pkToggle() {
+  if (!pkActive() || !pkAuth() || screen !== null) return;
+  if (PK.phase === 'lobby' || PK.phase === 'over') pkStart(); else pkEnd('Race cancelled by the host');
+}
+function pkOnPad(p, q) { return q && p && q.x >= p.x - 0.4 && q.x <= p.x + p.w + 0.4 && q.z >= p.z - 0.4 && q.z <= p.z + p.d + 0.4 && q.y >= p.y + 0.4 && q.y <= p.y + 3; }
+// Tracks the player's furthest platform and checkpoint, and sends them back to the checkpoint after a fall
+function pkTrack() {
+  if (!pkActive() || !pkCourse) return;
+  const P = pkCourse.plats;
+  for (let i = P.length - 1; i >= 0; i--) {
+    if (Math.abs(player.y - (P[i].y + 1)) < 0.6 && pkOnPad(P[i], player)) { if (i > PK.best) PK.best = i; if (P[i].cp && i > PK.cp) PK.cp = i; break; }
+  }
+  if (player.y < pkCourse.minY - 6 && deadTimer <= 0) {
+    const c = P[PK.cp];
+    player.x = c.x + c.w / 2; player.z = c.z + c.d / 2; player.y = c.y + 1.05; player.vx = player.vy = player.vz = 0;
+    mpToast(PK.cp ? 'Back to your checkpoint' : 'Back to the start');
+  }
+}
+function pkUi() {
+  const bar = $('pkBar'), btn = $('pkBtn'), ban = $('pkBanner');
+  if (!pkActive() || !pkCourse) { bar.style.display = btn.style.display = ban.style.display = 'none'; return; }
+  const total = pkCourse.plats.length - 1;
+  let t = pkCourse.name + '   Platform ' + PK.best + '/' + total;
+  if (PK.phase === 'run') t += '   ' + pkClock((performance.now() - PK.runStart) / 1000);
+  else if (PK.phase === 'lobby') t += pkAuth() ? '   Practice run. Press Start race (H) when everyone is in' : '   Practice run. Waiting for the host to start a race';
+  bar.textContent = t; bar.style.display = screen === null || screen === 'chat' ? 'block' : 'none';
+  let b = '';
+  if (PK.phase === 'count') b = pkLeft() > 0 ? String(pkLeft()) : 'GO!';
+  else if (PK.phase === 'over') b = PK.winner ? PK.winner + ' wins!' : 'Time is up, nobody finished';
+  if (ban.textContent !== b) ban.textContent = b;
+  ban.style.display = b && (screen === null || screen === 'chat') ? 'block' : 'none';
+  btn.style.display = pkAuth() && screen === null ? 'block' : 'none';
+  const bt = PK.phase === 'lobby' || PK.phase === 'over' ? 'Start race (H)' : 'Cancel race (H)';
+  if (btn.textContent !== bt) btn.textContent = bt;
+}
+function pkLoop() {
+  if (!pkActive()) { if (PK.phase !== 'lobby') { PK.phase = 'lobby'; PK.shown = 'lobby'; } pkUi(); return; }
+  const now = performance.now();
+  if (pkAuth()) {
+    if (PK.phase === 'count' && now >= PK.endAt) { PK.phase = 'run'; PK.runStart = now; PK.endAt = now + PK.capSecs * 1000; pkNotice(); pkBroadcast(); }
+    else if (PK.phase === 'run') {
+      const fin = pkCourse && pkCourse.fin;
+      let won = null;
+      if (fin && pkOnPad(fin, player)) won = myName();
+      if (!won && fin && MP.role === 'host') for (const q of MP.players.values()) if (pkOnPad(fin, q)) { won = q.name; break; }
+      if (won) pkEnd(won + ' reached the finish and wins!', won);
+      else if (now >= PK.endAt) pkEnd('Time is up, nobody finished');
+      else if (now - PK.lastSync > 2000) { PK.lastSync = now; pkBroadcast(); }
+    } else if (PK.phase === 'over' && now >= PK.endAt) { PK.phase = 'lobby'; PK.winner = ''; pkNotice(); pkBroadcast(); }
+  } else if (PK.phase !== 'lobby' && now > PK.endAt + 15000) { PK.phase = 'lobby'; PK.shown = 'lobby'; }
+  pkUi();
+}
+setInterval(pkLoop, 250);
+$('pkBtn').addEventListener('click', (e) => { e.stopPropagation(); pkToggle(); });
+$('pkBtn').addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); pkToggle(); }, { passive: false });
 
 // ----- Hide & Seek rounds (host runs the clock, clients follow) -----
 const HS = { phase: 'lobby', seekers: [], names: {}, endAt: 0, hideSecs: 30, seekSecs: 300, lastSync: 0, shown: 'lobby' };
@@ -6595,6 +6779,8 @@ function mpClientMsg(m) {
     chatPost(String(m.n || 'Player').slice(0, 16), String(m.m || '').slice(0, 120));
   } else if (m.t === 'hs') {
     hsSet(m);
+  } else if (m.t === 'pk') {
+    if (settings.mode === 'parkour') pkSet(m);
   } else if (m.t === 'players') {
     const seen = new Set();
     for (const q of m.list || []) {
@@ -6636,7 +6822,7 @@ function mpFinishJoin() {
   MP.role = 'client';
   MP.wasInRoom = true;
   guestSession = !isCloud();
-  settings.mode = ['survival','hideandseek'].includes(wl.mode) ? wl.mode : 'creative';
+  settings.mode = ['survival','hideandseek','parkour'].includes(wl.mode) ? wl.mode : 'creative';
   if (!iAmCloudOwner()) {   // the owner keeps their own rules; everyone else takes the host's
     settings.difficulty = ['peaceful', 'normal', 'hard'].includes(wl.difficulty) ? wl.difficulty : 'normal';
     settings.mobs = wl.mobs !== false;
@@ -6647,6 +6833,8 @@ function mpFinishJoin() {
   if (!isCloud()) modsApply(wl.mods, wl.modIds);
   hsVar = Number.isFinite(wl.hv) ? wl.hv | 0 : 0; hsRandom = false;
   hsMap = settings.mode === 'hideandseek' && HS_MAPS[Number(wl.hs) | 0] ? Number(wl.hs) | 0 : 0;
+  pkRandom = false; PK.phase = 'lobby'; PK.shown = 'lobby';
+  if (settings.mode === 'parkour' && PK_MAPS[Number(wl.pk) | 0]) { pkSetMap(Number(wl.pk) | 0, Number(wl.pv) | 0); const sp = pkStartPos(); player.x = sp[0]; player.z = sp[2]; player.y = sp[1] + 0.05; } else { pkMap = 0; pkVar = 0; pkCourse = null; }
   if (Number.isFinite(wl.seed)) worldSeed = wl.seed;
   if (!isCloud()) {
     edits.clear(); overworldEdits.clear(); netherEdits.clear();
@@ -6681,7 +6869,7 @@ function mpFinishJoin() {
 
 // ----- block sync -----
 function mpApplyBlock(m) {
-  if (settings.mode === 'hideandseek') return;
+  if (settings.mode === 'hideandseek' || settings.mode === 'parkour') return;
   const x = m.x | 0, y = m.y | 0, z = m.z | 0, id = m.id | 0, dim = m.d === 1;
   if (y < 1 || y >= CHUNK_HEIGHT || Math.abs(x) > 5000000 || Math.abs(z) > 5000000) return;
   if (id !== 0 && (!BLOCK_MAP[id] || id === 9)) return;
@@ -7348,7 +7536,7 @@ function joinRemote(rid, seedText, wname, mode, who) {
   const ps = parseSeed(seedText);
   let entry = worlds.find(w => w.rid === rid);
   if (!entry) {
-    entry = { id: newId(), name: String(wname || who + "'s world").slice(0, 32), seed: ps.seed, seedText: ps.text, mode: ['survival','hideandseek'].includes(mode) ? mode : 'creative', difficulty: 'normal', mobs: true, caves: true, dayLen: 6, rid, remote: true, created: Date.now(), played: Date.now() };
+    entry = { id: newId(), name: String(wname || who + "'s world").slice(0, 32), seed: ps.seed, seedText: ps.text, mode: ['survival','hideandseek','parkour'].includes(mode) ? mode : 'creative', difficulty: 'normal', mobs: true, caves: true, dayLen: 6, rid, remote: true, created: Date.now(), played: Date.now() };
     worlds.push(entry); saveWorldList();
   }
   screen = null;
@@ -7757,7 +7945,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyN') toggleNoclip();
   if (e.code === 'KeyE') handleUseOrPlace(true);
   if (e.code === 'KeyT') { e.preventDefault(); openChat(); return; }
-  if (e.code === 'KeyH') { hsToggle(); return; }
+  if (e.code === 'KeyH') { hsToggle(); pkToggle(); return; }
   if (e.code === 'KeyQ') {
     if (isSurvival()) { e.preventDefault(); if (!e.repeat) dropHeld(e.ctrlKey); }   // Q drops one, Ctrl+Q drops the whole stack
     else handleBreak();
@@ -7807,6 +7995,7 @@ function cycleView() {
 }
 function toggleNoclip() {
   if (settings.mode === 'hideandseek') { mpToast('Noclip is turned off in Hide & Seek.'); return; }
+  if (settings.mode === 'parkour') { mpToast('Flying is turned off in Parkour.'); return; }
   if (isSurvival()) return;
   if (ridingCart) dismountCart();
   player.noclip = !player.noclip;
@@ -8155,9 +8344,9 @@ function lightNetherPortalFromFrame(bx, by, bz) {
 function handleUseOrPlace(viaKey, targetOverride) {
   if (sleeping) return;
   if (!handState.swing) handState.swing = 0.0001;
-  if (deadTimer > 0 || hsFrozen()) return;
+  if (deadTimer > 0 || hsFrozen() || pkFrozen()) return;
   if (hsTryTag()) return;
-  if (settings.mode === 'hideandseek') return;
+  if (settings.mode === 'hideandseek' || settings.mode === 'parkour') return;
   if (viaKey || touchMode) {
     const ld = getLookDir(), lh = Math.hypot(ld.x, ld.z) || 1;
     const facing = (v) => { const dx = v.x - player.x, dz = v.z - player.z, dl = Math.hypot(dx, dz) || 1; return (dx * ld.x + dz * ld.z) / (dl * lh) > 0.5; };
@@ -8522,9 +8711,9 @@ function removeCart(cart) {
 // Creative: instant. Used by click / Q in Creative.
 function handleBreak(targetOverride) {
   if (!handState.swing) handState.swing = 0.0001;
-  if (deadTimer > 0 || hsFrozen()) return;
+  if (deadTimer > 0 || hsFrozen() || pkFrozen()) return;
   if (hsTryTag()) return;
-  if (settings.mode === 'hideandseek') return;
+  if (settings.mode === 'hideandseek' || settings.mode === 'parkour') return;
   const target = targetOverride !== undefined ? targetOverride : raycastTarget();
   if (!target) return;
   if (target.type === 'cart') { removeCart(target.cart); return; }
@@ -9275,7 +9464,7 @@ function primeTnt(bx, by, bz, fuse, remote, force) {
   return q;
 }
 function igniteTnt(bx, by, bz) {
-  if (brawlWorld || settings.mode === 'hideandseek') return;
+  if (brawlWorld || settings.mode === 'hideandseek' || settings.mode === 'parkour') return;
   if (isCloud() && currentWorld && currentWorld.cloudRole === 'visitor') return;
   if (getBlock(bx, by, bz) !== 165) return;
   if (primeTnt(bx, by, bz, 4, false)) mpSendTnt(bx, by, bz);
@@ -9287,7 +9476,7 @@ function mpSendTnt(x, y, z) {
   else if (MP.role === 'client' && MP.hostConn && MP.hostConn.open) { try { MP.hostConn.send(m); } catch (e) {} }
 }
 function mpApplyTnt(m) {
-  if (brawlWorld || settings.mode === 'hideandseek') return;
+  if (brawlWorld || settings.mode === 'hideandseek' || settings.mode === 'parkour') return;
   primeTnt(num(m.x) | 0, num(m.y) | 0, num(m.z) | 0, 3.8, true, true);
 }
 // true when nothing solid sits on the straight line between the blast and a point
@@ -10623,8 +10812,8 @@ function loop(now) {
   }
   if (touchMode) {
     $('tExit').style.display = ridingCart ? 'flex' : 'none';
-    $('tFly').style.display = (isSurvival() || settings.mode === 'hideandseek') ? 'none' : 'flex';
-    if ((isSurvival() || settings.mode === 'hideandseek') && player.noclip) { player.noclip = false; document.body.classList.remove('noclipping'); }
+    $('tFly').style.display = (isSurvival() || settings.mode === 'hideandseek' || settings.mode === 'parkour') ? 'none' : 'flex';
+    if ((isSurvival() || settings.mode === 'hideandseek' || settings.mode === 'parkour') && player.noclip) { player.noclip = false; document.body.classList.remove('noclipping'); }
   }
   document.getElementById('mpLine').textContent = MP.role === 'none' ? (inGame && settings.online && (!brawlWorld || arenaWorld) ? 'Online: ' + MP.status : '') : (MP.role === 'host' ? 'Hosting' : 'Joined') + ' · ' + (MP.players.size + 1) + ' online';
 
@@ -10671,7 +10860,7 @@ function loop(now) {
 
   // Player movement
   pFl.w = pFl.l = false; pFl.head = null;
-  if (locked && !ridingCart && !sleeping && deadTimer <= 0 && !hsFrozen()) {
+  if (locked && !ridingCart && !sleeping && deadTimer <= 0 && !hsFrozen() && !pkFrozen()) {
     const fwdX = -Math.sin(player.yaw);
     const fwdZ = -Math.cos(player.yaw);
     const rightX = Math.cos(player.yaw);
@@ -10777,8 +10966,9 @@ function loop(now) {
     arenaTick(dt);
     if (!brawlWorld) updateFluids(dt);
     updateFurnaces(dt);
-    if (settings.mode === 'hideandseek' && player.noclip) { player.noclip = false; document.body.classList.remove('noclipping'); document.getElementById('mode').textContent = 'Walking'; }
+    if ((settings.mode === 'hideandseek' || settings.mode === 'parkour') && player.noclip) { player.noclip = false; document.body.classList.remove('noclipping'); document.getElementById('mode').textContent = 'Walking'; }
     hsClampPlayer();
+    pkTrack();
     updateMinecarts(dt);
     modTick(dt);
     updateVillagers(dt);

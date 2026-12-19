@@ -6,6 +6,11 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.81.0
+- New **Parkour** game mode. Jump across floating platforms from the start pad to the yellow finish pad. The host picks one of 5 maps (Green Hills, Stone Pillars, Sky Ladder, Wool Rainbow, Nether Run) or "Random each race" when creating the world.
+- The host starts a race with the Start race button or H: 5 second countdown, then the first player onto the finish pad wins. Solo play works as a time trial.
+- Checkpoints every few platforms; falling sends you back to the last one. Flying and block editing are off.
+
 ### v5.80.0
 - **World chat for staff.** New "World chat" tab in the Admin tab: pick an online world, read its chat, and (admins and the top admin) write in it. Admin lines appear in the world as a red **@admin: message** within about 8 seconds. Supervisors can only read; mods do not get the tab.
   - To make this possible, chat lines you send in online worlds (not solo worlds, not /commands) are sent to the server and kept for 24 hours (the latest 150 lines per world). Staff can read them.
