@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.79.1</title>
+<title>MinecraftZ v5.80.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -210,6 +210,8 @@
   #admin .adStats { display: flex; gap: 8px; margin: 6px 0; } #admin .adStats div { flex: 1; background: #383838; border-radius: 6px; padding: 6px 10px; } #admin .adStats b { display: block; font-size: 20px; }
   #admin .ok { color: #7fe08f; } #admin .bad { color: #f88; } #admin .mu { color: #aaa; }
   #admin .tw { overflow-x: auto; }
+  #adChatView { background: #1d1d1d; border: 1px solid #555; border-radius: 6px; height: 260px; overflow-y: auto; padding: 6px 8px; font-size: 13px; word-break: break-word; user-select: text; }
+  #adChatView div { padding: 1px 0; } #adChatView .t { color: #777; font-size: 11px; margin-right: 6px; } #adChatView .a b { color: #ff6b6b; }
   #admin select { background: #444; color: #fff; border: 1px solid #888; padding: 4px; border-radius: 4px; font: inherit; font-size: 13px; }
   #admin .adrow select { flex: 0 0 auto; padding: 7px 6px; }
   #admin .adrow { align-items: center; }
@@ -419,11 +421,12 @@ if ("serviceWorker" in navigator) {
     <div class="hint" id="adUpd">Players, accounts and world moderation</div>
     <div class="adStats"><div><b id="adNAll">0</b>Online</div><div><b id="adNWorld">0</b>In a world</div><div><b id="adNMenu">0</b>In the main menu</div></div>
     <div class="adTabs" id="adTabs">
-      <button class="btn on" data-t="online">Online and worlds</button><button class="btn" data-t="accounts">Accounts</button><button class="btn" data-t="wbans">World bans</button><button class="btn" data-t="msgs">Messages</button><button class="btn" data-t="ranks" id="adRanksTab">Ranks</button>
+      <button class="btn on" data-t="online">Online and worlds</button><button class="btn" data-t="accounts">Accounts</button><button class="btn" data-t="wbans">World bans</button><button class="btn" data-t="chat">World chat</button><button class="btn" data-t="msgs">Messages</button><button class="btn" data-t="ranks" id="adRanksTab">Ranks</button>
     </div>
     <div class="tw" id="adP-online"><table><thead><tr><th>Player</th><th>Account</th><th>Status</th><th>World</th><th>Type</th><th>Actions</th></tr></thead><tbody id="adRows"></tbody></table><div class="hint" id="adEmpty">Nobody is online.</div></div>
     <div class="tw" id="adP-accounts" style="display:none"><div class="adrow" id="adBanRow"><input id="adBanUser" maxlength="16" placeholder="Ban any username (3 to 16 letters, numbers, _)"><button class="btn red" id="adBanGo">Ban</button></div><table><thead><tr><th>Account</th><th>Status</th><th>Last seen</th><th>Actions</th></tr></thead><tbody id="adARows"></tbody></table></div>
     <div class="tw" id="adP-wbans" style="display:none"><table><thead><tr><th>Player</th><th>World</th><th>Until</th><th>Reason</th><th></th></tr></thead><tbody id="adWRows"></tbody></table><div class="hint" id="adWEmpty">Nobody is banned from a world.</div></div>
+    <div class="tw" id="adP-chat" style="display:none"><div class="hint" id="adChatHint"></div><div class="adrow"><select id="adChatWorld"></select></div><div id="adChatView"></div><div class="adrow" id="adChatRow"><input id="adChatText" maxlength="120" placeholder="Say something as @admin"><button class="btn" id="adChatGo">Send</button></div></div>
     <div class="tw" id="adP-msgs" style="display:none"><div class="adrow"><input id="adMsgUser" maxlength="16" placeholder="Account username" style="max-width:190px"><input id="adMsgText" maxlength="400" placeholder="Message shown next time they are signed in"><button class="btn" id="adMsgGo">Send</button></div><table><thead><tr><th>To</th><th>Message</th><th>Sent</th><th>Status</th><th></th></tr></thead><tbody id="adMRows"></tbody></table></div>
     <div class="tw" id="adP-ranks" style="display:none"><div class="hint" id="adRankHint"></div><div class="adrow" id="adRankAdd"><input id="adNewRank" maxlength="16" placeholder="Account username"><select id="adRankSel"></select><button class="btn" id="adRankGo">Give rank</button></div><table><thead><tr><th>Account</th><th>Rank</th><th></th></tr></thead><tbody id="adLRows"></tbody></table></div>
     <div style="text-align:center;margin-top:12px"><button class="btn" id="adBack">Back</button></div>
@@ -2207,6 +2210,7 @@ if (!/^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(settings.pid || '')) {
   settings.pid = s.slice(0, 4) + '-' + s.slice(4);
   try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {}
 }
+settings.name = String(settings.name || '').replace(/@/g, '');   // @ is reserved for staff
 if (!settings.name) settings.name = 'Player' + (1000 + Math.floor(Math.random() * 9000));
 function saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {} }
 
@@ -4207,8 +4211,13 @@ $('sAutoJump').onchange = (e) => { settings.autoJump = e.target.checked; saveSet
 $('sFpsCap').onchange = (e) => { settings.fpsCap = +e.target.value; saveSettings(); };
 $('sFog').onchange = (e) => { settings.fog = e.target.checked; applySettings(); };
 $('sHud').onchange = (e) => { settings.hud = e.target.checked; applySettings(); };
-$('sName').oninput = (e) => { settings.name = e.target.value.slice(0, 16); $('mmName').value = settings.name; saveSettings(); };
-$('mmName').oninput = (e) => { settings.name = e.target.value.slice(0, 16); $('sName').value = settings.name; saveSettings(); };
+function nameInput(e, other) {
+  let v = e.target.value;
+  if (v.includes('@')) { v = v.replace(/@/g, ''); e.target.value = v; mpToast('@ is reserved for ranked users only.'); }
+  settings.name = v.slice(0, 16); $(other).value = settings.name; saveSettings();
+}
+$('sName').oninput = (e) => nameInput(e, 'mmName');
+$('mmName').oninput = (e) => nameInput(e, 'sName');
 function onlineChanged(v) {
   settings.online = v; $('sOnline').checked = v; $('mmOnline').checked = v; saveSettings();
   if (inGame) { if (v) mpStart(); else mpStop(); }
@@ -5432,10 +5441,12 @@ function chatBarUi() {
 }
 setInterval(() => { try { chatBarUi(); } catch (e) {} }, 1000);
 $('chatBar').addEventListener('click', () => { if (screen === null) openChat(); });
-function chatPost(name, text) {
+function chatPost(name, text, adm) {
   const log = document.getElementById('chatLog');
   const d = document.createElement('div');
-  const b = document.createElement('b'); b.textContent = name + ': ';
+  // only real admin lines (from the server) may show @admin: any @ in a player's name is dropped, so nobody can pretend to be staff
+  const b = document.createElement('b'); b.textContent = adm ? '@admin: ' : String(name).replace(/@/g, '') + ': ';
+  if (adm) { b.style.color = '#ff6b6b'; d.style.borderLeft = '3px solid #ff6b6b'; }
   d.append(b, document.createTextNode(text));
   log.appendChild(d);
   while (log.children.length > 12) log.firstChild.remove();
@@ -6054,6 +6065,9 @@ function cmdBlockRun(x, y, z, forTest, quiet, textOverride) {
   if (msg && !forTest && !quiet) mpToast(out[out.length - 1]);
   return msg;
 }
+// lines you send in an online world are also sent to the server so staff can read them (never commands, never solo worlds)
+let chatUp = [], chatCur = { wid: '', id: null };
+function chatUpPush(msg) { if (chatUp.length < 6) chatUp.push(String(msg).slice(0, 120)); }
 function chatSend() {
   if (screen !== 'chat') { openChat(); return; }
   const msg = $('chatIn').value.trim().slice(0, 120);
@@ -6067,6 +6081,7 @@ function chatSend() {
     return;
   }
   if (!isCloud() && MP.role === 'none') { chatPost('Server', 'Nobody else is here to hear that. Type /help for commands.'); $('chatIn').value = ''; return; }
+  chatUpPush(msg);
   if (MP.role === 'host' && MP.conns.size) {
     chatPost(myName(), msg);
     const out = { t: 'chat', n: myName(), m: msg };
@@ -9828,7 +9843,7 @@ function adShowTab(on) { $('mmAdmin').style.display = on ? '' : 'none'; if (!on 
 function adApplyRank() {
   const R = adRank();
   $('adTitle').textContent = 'Admin - ' + (AD_RANK[R] || '');
-  const tabs = { online: R >= 2, accounts: R >= 2, wbans: R >= 2, msgs: R >= 1, ranks: R >= 2 };
+  const tabs = { online: R >= 2, accounts: R >= 2, wbans: R >= 2, chat: R >= 2, msgs: R >= 1, ranks: R >= 2 };
   for (const b of $('adTabs').querySelectorAll('[data-t]')) b.style.display = tabs[b.dataset.t] ? '' : 'none';
   if (!tabs[adTab]) adSelectTab(R >= 2 ? 'online' : 'msgs');
   document.querySelector('.adStats').style.display = R >= 2 ? '' : 'none';
@@ -9839,7 +9854,7 @@ async function adProbe() {
   try { adMe = await adCall('/api/admin/me', 'GET'); adShowTab(true); adApplyRank(); }
   catch (e) { if (e.status === 401) { adMe = null; adShowTab(false); } }
 }
-function adStart() { clearInterval(adTimer); adApplyRank(); adLoad(); adTimer = setInterval(() => { if (screen === 'admin') adLoad(); else clearInterval(adTimer); }, 5000); }
+function adStart() { clearInterval(adChatTimer); adChatTimer = setInterval(() => { if (screen === 'admin' && adTab === 'chat') adChatLoad(); }, 3000); clearInterval(adTimer); adApplyRank(); adLoad(); adTimer = setInterval(() => { if (screen === 'admin') adLoad(); else clearInterval(adTimer); }, 5000); }
 async function adLoad() {
   try {
     const R = adRank();
@@ -9847,6 +9862,7 @@ async function adLoad() {
     adOnline = o.online || []; adLists = l;
     $('adUpd').textContent = 'Updated ' + new Date().toLocaleTimeString() + ' (refreshes every 5 seconds)';
     adRender();
+    if (adTab === 'chat') adChatRender();
   } catch (e) {
     if (e.status === 401) { adMe = null; adShowTab(false); } else $('adUpd').textContent = 'Could not reach the server, retrying...';
   }
@@ -9865,8 +9881,38 @@ function adAskBan(what) {
 function adSelectTab(t) {
   adTab = t;
   for (const x of $('adTabs').querySelectorAll('.btn')) x.classList.toggle('on', x.dataset.t === t);
-  for (const k of ['online', 'accounts', 'wbans', 'msgs', 'ranks']) $('adP-' + k).style.display = k === t ? '' : 'none';
+  for (const k of ['online', 'accounts', 'wbans', 'chat', 'msgs', 'ranks']) $('adP-' + k).style.display = k === t ? '' : 'none';
+  if (t === 'chat') { adChatRender(); adChatLoad(); }
 }
+// ---- world chat: pick an online world, read it (supervisor and up) and write as @admin (admin and top admin) ----
+let adChatTimer = null, adChatLines = [], adChatWid = '';
+function adChatWorlds() {
+  const m = new Map();
+  for (const p of adOnline) if (p.state === 'world' && p.wid && p.kind !== 'solo') { const e = m.get(p.wid) || { wid: p.wid, name: p.world, n: 0 }; e.n++; m.set(p.wid, e); }
+  return [...m.values()];
+}
+function adChatRender() {
+  const R = adRank(), list = adChatWorlds(), sel = $('adChatWorld'), old = sel.value;
+  sel.innerHTML = list.length ? list.map((w) => '<option value="' + adEsc(w.wid) + '">' + adEsc(w.name) + ' (' + w.n + ' online)</option>').join('') : '<option value="">No online worlds right now</option>';
+  if (old && list.some((w) => w.wid === old)) sel.value = old;
+  $('adChatRow').style.display = R >= 3 ? '' : 'none';
+  $('adChatHint').textContent = R >= 3 ? 'Messages you send appear in that world as "@admin: ..." within about 8 seconds. Only chat sent from players in online worlds shows here (not solo worlds, not commands).' : 'View only: your rank can read world chat but not write in it.';
+  const view = $('adChatView'), atEnd = view.scrollTop + view.clientHeight >= view.scrollHeight - 30;
+  view.innerHTML = adChatLines.length ? adChatLines.map((l) => '<div class="' + (l.admin ? 'a' : '') + '"><span class="t">' + new Date(l.at).toLocaleTimeString() + '</span><b>' + (l.admin ? '@admin (' + adEsc(l.sender) + ')' : adEsc(l.name) + (l.acct ? ' [' + adEsc(l.acct) + ']' : '')) + ':</b> ' + adEsc(l.text) + '</div>').join('') : '<div class="mu">' + (sel.value ? 'No chat yet.' : '') + '</div>';
+  if (atEnd) view.scrollTop = view.scrollHeight;
+}
+async function adChatLoad() {
+  const wid = $('adChatWorld').value;
+  if (wid !== adChatWid) { adChatWid = wid; adChatLines = []; }
+  if (!wid) { adChatRender(); return; }
+  try { const d = await adCall('/api/admin/chat?wid=' + encodeURIComponent(wid), 'GET'); if ($('adChatWorld').value === wid) { adChatLines = d.chat || []; adChatRender(); } } catch (e) {}
+}
+$('adChatWorld').onchange = () => { adChatWid = ''; adChatLoad(); };
+$('adChatGo').onclick = async () => {
+  const wid = $('adChatWorld').value, t = $('adChatText').value.trim(); if (!wid || !t) return;
+  if (await adAct({ action: 'chatsend', wid, text: t })) { $('adChatText').value = ''; adChatLoad(); }
+};
+$('adChatText').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('adChatGo').click(); e.stopPropagation(); });
 function adRender() {
   const R = adRank();
   const w = adOnline.filter((p) => p.state === 'world').length;
@@ -11090,6 +11136,7 @@ async function acctPull() {
 async function acctSubmit(mode) {
   const u = $('acUser').value.trim(), p = $('acPass').value;
   const st = $('acStatus'); st.dataset.err = '1';
+  if (u.includes('@')) { st.textContent = '@ is reserved for ranked users only.'; return; }
   if (!/^[A-Za-z0-9_]{3,16}$/.test(u)) { st.textContent = 'Usernames are 3 to 16 letters, numbers or underscores.'; return; }
   if (p.length < 6) { st.textContent = 'Passwords need at least 6 characters.'; return; }
   st.textContent = mode === 'register' ? 'Creating account...' : 'Logging in...';
@@ -11119,6 +11166,7 @@ $('acOut').onclick = async () => { let saved = false; try { saved = await acctPu
   try { presStart(); } catch (e) {} delete $('acStatus').dataset.err; acctShow(); $('acStatus').textContent = saved ? 'Logged out. Your cloud worlds are saved to your account; log in to see them again.' : 'Logged out. Your worlds could not be saved to the account just now, so they stay on this device until someone else signs in.'; };
 $('acRename').onclick = async () => {
   const nu = $('acNew').value.trim(), p = $('acNewPass').value, st = $('acStatus');
+  if (nu.includes('@')) { st.textContent = '@ is reserved for ranked users only.'; return; }
   if (!/^[A-Za-z0-9_]{3,16}$/.test(nu)) { st.textContent = 'Usernames are 3 to 16 letters, numbers or underscores.'; return; }
   if (!p) { st.textContent = 'Type your password to confirm.'; return; }
   st.textContent = 'Changing username...';
@@ -11175,9 +11223,12 @@ function presenceBeat() {
   const inW = inGame && currentWorld;
   const kind = !inW ? '' : arenaWorld ? 'arena' : currentWorld.realm ? 'realm' : brawlWorld ? 'brawl' : isCloud() ? 'cloud' : (currentWorld.solo || currentWorld.vis === 'solo') ? 'solo' : 'local';
   const body = { cid: settings.pid + '.' + presTab(), name: myName(), acct: acct ? acct.u : '', state: inW ? 'world' : 'menu', world: inW ? String(currentWorld.name || 'World') : '', kind, mode: inW ? String(settings.mode || '') : '', own: !!(inW && !(MP.role === 'client' || (isCloud() && currentWorld.cloudRole !== 'owner') || currentWorld.realm || arenaWorld)), wid: inW ? String(currentWorld.cid || currentWorld.rid || currentWorld.id || '') : '' };
+  const wantChat = !!(inW && kind !== 'solo');
+  if (!wantChat) chatUp = [];
+  else { if (chatUp.length) body.chat = chatUp.splice(0, 3); if (chatCur.wid === body.wid && chatCur.id !== null) body.cc = chatCur.id; }
   try {
     fetch(CLOUD_API + '/api/presence', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), keepalive: true })
-      .then((r) => r.json()).then((d) => { if (d && d.kick) handleAdminKick(d.kick); else if (d && d.msgs && d.msgs.length && acct) showAdminMsgs(d.msgs); }).catch(() => {});
+      .then((r) => r.json()).then((d) => { if (d && d.ccn !== undefined && wantChat) { chatCur = { wid: body.wid, id: d.ccn }; } if (d && d.ac && d.ac.length) for (const l of d.ac) chatPost('@admin', l.text, true); if (d && d.kick) handleAdminKick(d.kick); else if (d && d.msgs && d.msgs.length && acct) showAdminMsgs(d.msgs); }).catch(() => {});
   } catch (e) {}
 }
 // messages an admin left for your account

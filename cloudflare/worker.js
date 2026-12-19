@@ -105,6 +105,7 @@ export default {
         let body = {};
         if (request.method === "POST") body = await request.json().catch(() => ({}));
         user = String(body.username || url.searchParams.get("u") || "");
+        if (user.includes("@")) return cors(json({ error: "@ is reserved for ranked users only." }, 400));
         if (!/^[A-Za-z0-9_]{3,16}$/.test(user)) return cors(json({ error: "Usernames are 3 to 16 letters, numbers or underscores." }, 400));
         if (!["register", "login", "logout", "data", "rename", "play"].includes(action)) return cors(json({ error: "Not found." }, 404));
         if ((action === "register" || action === "login" || action === "rename") && (typeof body.password !== "string" || body.password.length < 6 || body.password.length > 100)) {
@@ -124,6 +125,7 @@ export default {
         if (auth) headers.set("authorization", auth);
         if (action === "rename") {
           const nu = String(body.newUsername || "");
+          if (nu.includes("@")) return cors(json({ error: "@ is reserved for ranked users only." }, 400));
           if (!/^[A-Za-z0-9_]{3,16}$/.test(nu)) return cors(json({ error: "Usernames are 3 to 16 letters, numbers or underscores." }, 400));
           const call = (s, path, payload) => s.fetch("https://account.internal/" + path, { method: "POST", headers, body: JSON.stringify(payload) });
           if (nu.toLowerCase() === user.toLowerCase()) {
@@ -161,6 +163,10 @@ export default {
         if (url.pathname === "/api/admin/online" && request.method === "GET") {
           if (who.rank < 2) return cors(json({ error: "Your rank cannot see this." }, 403));
           return cors(await reg.fetch("https://registry.internal/online"));
+        }
+        if (url.pathname === "/api/admin/chat" && request.method === "GET") {
+          if (who.rank < 2) return cors(json({ error: "Your rank cannot see this." }, 403));
+          return cors(await reg.fetch("https://registry.internal/chat?wid=" + encodeURIComponent(url.searchParams.get("wid") || "")));
         }
         if (url.pathname === "/api/admin/lists" && request.method === "GET") return cors(await reg.fetch("https://registry.internal/admin-lists?by=" + encodeURIComponent(who.user) + "&rank=" + who.rank));
         if (url.pathname === "/api/admin/act" && request.method === "POST") {
@@ -531,6 +537,8 @@ export class Registry {
     this.sql.exec("CREATE TABLE IF NOT EXISTS kicks (cid TEXT PRIMARY KEY, reason TEXT NOT NULL, at INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS msgs (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL, text TEXT NOT NULL, at INTEGER NOT NULL, delivered INTEGER NOT NULL DEFAULT 0)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS worldbans (wid TEXT NOT NULL, who TEXT NOT NULL, label TEXT NOT NULL, wname TEXT NOT NULL, until INTEGER NOT NULL, reason TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (wid, who))");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS chatlog (id INTEGER PRIMARY KEY AUTOINCREMENT, wid TEXT NOT NULL, name TEXT NOT NULL, acct TEXT NOT NULL, text TEXT NOT NULL, at INTEGER NOT NULL, admin INTEGER NOT NULL DEFAULT 0, sender TEXT NOT NULL DEFAULT '')");
+    this.sql.exec("CREATE INDEX IF NOT EXISTS chatlog_wid ON chatlog (wid, id)");
     try { this.sql.exec("ALTER TABLE msgs ADD COLUMN sender TEXT NOT NULL DEFAULT ''"); } catch (e) {}
   }
   rankOf(u) {
@@ -576,7 +584,7 @@ export class Registry {
       const inWorld = b.state === "world";
       this.sql.exec(
         "INSERT INTO online (cid, name, acct, state, world, kind, mode, seen, wid, own) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(cid) DO UPDATE SET name=excluded.name, acct=excluded.acct, state=excluded.state, world=excluded.world, kind=excluded.kind, mode=excluded.mode, seen=excluded.seen, wid=excluded.wid, own=excluded.own",
-        cid, clean(b.name, 16) || "Player", acct, inWorld ? "world" : "menu", clean(b.world, 48), clean(b.kind, 12), clean(b.mode, 12), now, wid, inWorld && b.own ? 1 : 0
+        cid, clean(b.name, 16).replace(/@/g, "") || "Player", acct, inWorld ? "world" : "menu", clean(b.world, 48), clean(b.kind, 12), clean(b.mode, 12), now, wid, inWorld && b.own ? 1 : 0
       );
       if (Math.random() < 0.05) this.sql.exec("DELETE FROM online WHERE seen < ?", now - 600000);
       const low = acct.toLowerCase();
@@ -592,14 +600,30 @@ export class Registry {
         const wb = this.sql.exec("SELECT until, reason FROM worldbans WHERE wid = ? AND (who = ? OR who = ?) AND until > ?", wid, low || "-", "c:" + cid.split(".")[0], now).toArray()[0];
         if (wb) return json({ ok: true, kick: { type: "worldban", until: wb.until, reason: wb.reason } });
       }
+      let extra = {};
+      if (inWorld && wid) {
+        // chat lines this player sent (kept 24 hours, for staff to read) and admin chat lines for this world
+        if (Array.isArray(b.chat) && clean(b.kind, 12) !== "solo") {
+          const nm = clean(b.name, 16).replace(/@/g, "") || "Player";
+          for (const t of b.chat.slice(0, 3)) {
+            const text = clean(t, 120).trim();
+            if (text) this.sql.exec("INSERT INTO chatlog (wid, name, acct, text, at, admin) VALUES (?, ?, ?, ?, ?, 0)", wid, nm, acct, text, now);
+          }
+          this.sql.exec("DELETE FROM chatlog WHERE wid = ? AND id <= COALESCE((SELECT id FROM chatlog WHERE wid = ? ORDER BY id DESC LIMIT 1 OFFSET 150), 0)", wid, wid);
+        }
+        if (Math.random() < 0.02) this.sql.exec("DELETE FROM chatlog WHERE at < ?", now - 86400000);
+        const top = this.sql.exec("SELECT COALESCE(MAX(id), 0) AS m FROM chatlog WHERE wid = ? AND admin = 1", wid).toArray()[0].m;
+        extra.ccn = top;
+        if (b.cc !== undefined && b.cc !== null) extra.ac = this.sql.exec("SELECT id, text FROM chatlog WHERE wid = ? AND admin = 1 AND id > ? ORDER BY id LIMIT 5", wid, Math.floor(Number(b.cc) || 0)).toArray();
+      }
       if (low) {   // admin messages waiting for this account are handed over once
         const pend = this.sql.exec("SELECT id, text, at FROM msgs WHERE username = ? AND delivered = 0 ORDER BY id LIMIT 5", low).toArray();
         if (pend.length) {
           for (const m of pend) this.sql.exec("UPDATE msgs SET delivered = ? WHERE id = ?", now, m.id);
-          return json({ ok: true, msgs: pend });
+          return json({ ok: true, msgs: pend, ...extra });
         }
       }
-      return json({ ok: true });
+      return json({ ok: true, ...extra });
     }
     if (url.pathname === "/code-new" && request.method === "POST") {
       if (!this.rl(request.headers.get("x-ip"), 20)) return json({ error: "Too many requests. Wait a minute." }, 429);
@@ -691,6 +715,14 @@ export class Registry {
         return json({ ok: true });
       }
       if (R < 2) return deny("Mods can only send private messages.");
+      if (b.action === "chatsend") {
+        if (R < 3) return deny("Supervisors can read world chat but not write in it.");
+        const wid = clean(b.wid, 40), text = clean(String(b.text || "").replace(/[\r\n]+/g, " "), 120).trim();
+        if (!wid || !text) return json({ error: "Pick a world and write a message." }, 400);
+        if (!this.sql.exec("SELECT 1 AS x FROM online WHERE wid = ? AND state = 'world' AND seen > ? LIMIT 1", wid, now - 60000).toArray().length) return json({ error: "Nobody is in that world right now." }, 400);
+        this.sql.exec("INSERT INTO chatlog (wid, name, acct, text, at, admin, sender) VALUES (?, '@admin', ?, ?, ?, 1, ?)", wid, by, text, now, by);
+        return json({ ok: true });
+      }
       // supervisors may only act in worlds they own; admins and the top admin in any world
       const worldOk = (wid) => R >= 3 || this.ownsWorld(by, wid);
       if (b.action === "kick") {
@@ -729,6 +761,11 @@ export class Registry {
       const worldbans = this.sql.exec("SELECT wid, who, label, wname, until, reason FROM worldbans ORDER BY at DESC LIMIT 200").toArray();
       const ranks = [{ username: FIRST_ADMIN, rank: 4 }].concat(this.sql.exec("SELECT username, rank FROM ranks ORDER BY rank DESC, username").toArray());
       return json({ accounts, worldbans, msgs, ranks, now });
+    }
+    if (url.pathname === "/chat") {
+      const wid = (url.searchParams.get("wid") || "").slice(0, 40);
+      const rows = this.sql.exec("SELECT id, name, acct, text, at, admin, sender FROM chatlog WHERE wid = ? ORDER BY id DESC LIMIT 80", wid).toArray().reverse();
+      return json({ chat: rows, now: Date.now() });
     }
     if (url.pathname === "/online") {
       const now = Date.now();

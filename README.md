@@ -6,6 +6,11 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.80.0
+- **World chat for staff.** New "World chat" tab in the Admin tab: pick an online world, read its chat, and (admins and the top admin) write in it. Admin lines appear in the world as a red **@admin: message** within about 8 seconds. Supervisors can only read; mods do not get the tab.
+  - To make this possible, chat lines you send in online worlds (not solo worlds, not /commands) are sent to the server and kept for 24 hours (the latest 150 lines per world). Staff can read them.
+- **@ is reserved for staff.** Player names and usernames can no longer contain @ (you get "@ is reserved for ranked users only."), and any @ in someone else's name is dropped in chat, so nobody can pretend to be @admin. Account usernames stay letters, numbers and underscores. Needs a worker redeploy.
+
 ### v5.79.1
 - Ranks tab: each person now has a single "Change rank" dropdown (listing the ranks you can give, plus Remove rank) instead of one button per rank, and the dropdowns match the ones in the Create World menu.
 
