@@ -6,6 +6,10 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.82.0
+- New **Build Battle** game mode. Every player gets a 16x16 plot. The host starts a round (button or H): everyone gets a random theme and 3 minutes to build it in Creative, then each build is shown for 12 seconds and everyone rates it 1-5 with the number keys (you can't rate your own). The best average rating wins; the top five are listed.
+- You can only build inside your own plot (the host also enforces this); plots are cleared at the start of each round. Solo play is free building.
+
 ### v5.81.1
 - Fix: Parkour worlds (and their map choice) were turned into Creative when saved to or loaded from the cloud, which is where Public and Private worlds live.
 
