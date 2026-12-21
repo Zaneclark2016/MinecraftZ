@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.82.0</title>
+<title>MinecraftZ v5.82.1</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -5401,6 +5401,8 @@ function cloudVisiblePlayers() {
   return out;
 }
 let cloudPresT = 0, cloudPingT = 0;
+// Keep a public world listed even when the tab is in the background or the mouse is unlocked (the game loop pauses then)
+setInterval(() => { try { if (inGame && isCloud() && currentWorld.vis === 'public' && currentWorld.cloudRole !== 'visitor') { cloudPingT = 60; cloudReq(CLOUD_API, '/api/worlds/' + currentWorld.cid + '/ping', 'POST', {}, currentWorld.ownerToken || currentWorld.cloudToken).catch(() => {}); } } catch (e) {} }, 30000);
 function cloudSendPresence(dt) {
   if (!isCloud() || !locked) return;
   cloudPingT -= dt;
