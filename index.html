@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.83.0</title>
+<title>MinecraftZ v5.84.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -3897,6 +3897,16 @@ gl.bindBuffer(gl.ARRAY_BUFFER, cartVbo);
 gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(cartVerts), gl.STATIC_DRAW);
 setupAttribs();
 const cartVertCount = cartVerts.length / 7;
+// A burning furnace block: its glowing front drawn just outside the block, flickering between two brightness levels
+const furnaceLitModels = [1, 0.7].map((bl) => {
+  const v = [];
+  pushBox(v, -0.003, -0.003, -0.003, 1.003, 1.003, 1.003, TILE.COBBLE, TILE.F_ON, TILE.COBBLE, bl);
+  const vao = gl.createVertexArray(), vbo = gl.createBuffer();
+  gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
+  setupAttribs();
+  return { vao, count: v.length / 7 };
+});
 const furnaceModels = [TILE.F_OFF, TILE.F_ON].map((t) => {
   const v = cartVerts.slice();
   pushBox(v, -0.3, 0.22, -0.3, 0.3, 0.7, 0.3, TILE.STONE, t, TILE.STONE);
@@ -6979,6 +6989,8 @@ function mpClientMsg(m) {
     if (MP.pending) MP.pending.signs = Array.isArray(m.a) ? m.a : [];
   } else if (m.t === 'chests') {
     if (MP.pending) MP.pending.chests = Array.isArray(m.a) ? m.a : [];
+  } else if (m.t === 'flit') {
+    litFurn.clear(); if (Array.isArray(m.l)) for (const k of m.l.slice(0, 60)) if (/^-?\d+,-?\d+,-?\d+$/.test(String(k))) litFurn.add(String(k));
   } else if (m.t === 'chest') {
     mpApplyChest(m);
   } else if (m.t === 'ready') {
@@ -7480,7 +7492,40 @@ function heldDraw(v) {
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.DYNAMIC_DRAW);
   gl.drawArrays(gl.TRIANGLES, 0, v.length / 7);
 }
-const handState = { swing: 0, eq: 1, id: -1 };
+const handState = { swing: 0, eq: 1, id: -1, eat: 0, eatId: 0, crunch: 0 };
+const EAT_TIME = 1.3;
+function startEating(item) {
+  if (handState.eat > 0) return;
+  handState.eat = 0.0001; handState.eatId = item.id; handState.crunch = 0;
+}
+function playCrunch() {
+  if (settings.sound === false) return;
+  try {
+    if (!sfxCtx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; sfxCtx = new AC(); }
+    if (sfxCtx.state === 'suspended') sfxCtx.resume();
+    const now = sfxCtx.currentTime, n = Math.floor(sfxCtx.sampleRate * 0.07), buf = sfxCtx.createBuffer(1, n, sfxCtx.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.5);
+    const src = sfxCtx.createBufferSource(), f = sfxCtx.createBiquadFilter(), g = sfxCtx.createGain();
+    src.buffer = buf; f.type = 'bandpass'; f.frequency.value = 900 + Math.random() * 900; f.Q.value = 0.8; g.gain.value = 0.35;
+    src.connect(f); f.connect(g); g.connect(sfxCtx.destination); src.start(now);
+  } catch (e) {}
+}
+// Advances the eating timer; returns 0..1 progress (0 when not eating). Heals and uses the item up when the meal is finished.
+function eatStep(dt) {
+  if (handState.eat <= 0) return 0;
+  const id = heldId() || 0;
+  if (id !== handState.eatId || deadTimer > 0 || screen !== null || !locked) { handState.eat = 0; return 0; }
+  handState.eat += dt / EAT_TIME;
+  const c = Math.floor(handState.eat * 6);
+  if (c > handState.crunch && handState.eat > 0.25) { handState.crunch = c; playCrunch(); }
+  if (handState.eat >= 1) {
+    handState.eat = 0;
+    const it = ITEM_DEFS[id];
+    if (it && it.food && isSurvival() && hp < maxHp) { hp = Math.min(maxHp, hp + it.food); renderHearts(); consumeHeld(); }
+    return 0;
+  }
+  return handState.eat;
+}
 const HAND_IDENT = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 function drawHand(dt, view) {   // first person: your arm and the item, drawn on top of the world in camera space
   const id = heldId() || 0;
@@ -7488,6 +7533,8 @@ function drawHand(dt, view) {   // first person: your arm and the item, drawn on
   handState.eq = Math.min(1, handState.eq + dt * 4.5);
   if (handState.swing > 0) { handState.swing += dt / 0.3; if (handState.swing >= 1) handState.swing = (mouseHeld && locked && screen === null) ? 0.0001 : 0; }
   else if (mouseHeld && locked && screen === null) handState.swing = 0.0001;
+  const eatP = eatStep(dt);
+  if (eatP > 0) handState.swing = 0;
   const sw = handState.swing > 0 ? Math.sin(handState.swing * Math.PI) : 0;
   const drop = (1 - handState.eq) * (1 - handState.eq) * 0.6;
   const HK = 0.67, bx = (0.34 + Math.cos(selfAnim.ph) * 0.016 * selfAnim.amp) * HK, by = (-0.3 - Math.abs(Math.sin(selfAnim.ph)) * 0.02 * selfAnim.amp - drop) * HK, bz = -0.55;
@@ -7509,6 +7556,10 @@ function drawHand(dt, view) {   // first person: your arm and the item, drawn on
   else if (isSword) group = base.concat([['z', sw * 0.5], ['x', -sw * 0.5], ['t', px, py, 0], ['t', bx, by, bz], ['t', -sw * 0.12, sw * 0.22, -sw * 0.3]]);
   else if (isPick) group = base.concat([['x', -sw * 1.745], ['t', px, py, 0], ['t', bx, by, bz], ['t', -sw * 0.08, sw * 0.32, -sw * 0.08]]);
   else group = base.concat([['z', ss * 0.7], ['x', -sw * 0.15], ['t', px, py, 0], ['t', bx, by, bz], ['t', -ss * 0.1, sw * 0.1, -sw * 0.08]]);   // bare hand, blocks, torches, food: the right-to-left swing from v5.26.0
+  if (eatP > 0) {   // raise the food to your mouth and take quick bites
+    const e = Math.min(1, eatP / 0.18, (1 - eatP) / 0.1), ee = e * e * (3 - 2 * e), bite = Math.sin(eatP * Math.PI * 12) * 0.018 * ee;
+    group = base.concat([['x', -ee * 0.25], ['t', px, py, 0], ['t', bx, by, bz], ['t', -0.17 * ee, 0.17 * ee + bite, 0.1 * ee]]);
+  }
   gl.clear(gl.DEPTH_BUFFER_BIT);
   gl.uniformMatrix4fv(uProjLoc, false, perspective(50 * Math.PI / 180, canvas.width / canvas.height, 0.05, 10.0));   // narrower lens for the hand so it isn't stretched at the screen edge
   gl.uniformMatrix4fv(uViewLoc, false, HAND_IDENT);
@@ -8698,7 +8749,7 @@ function handleUseOrPlace(viaKey, targetOverride) {
   }
 
   if (item.food) {
-    if (isSurvival() && hp < maxHp) { hp = Math.min(maxHp, hp + item.food); renderHearts(); consumeHeld(); }
+    if (isSurvival() && hp < maxHp) startEating(item);
     return;
   }
   if (item.id === 85) {
@@ -10724,6 +10775,8 @@ $('shopStart').onclick = () => { if (brawlWorld && !arenaWorld && brawl.phase ==
 
 
 // Minecart Physics & Track Following
+const litFurn = new Set();   // keys of furnace blocks that are burning right now (host and solo compute it, clients receive it)
+let litSentAt = 0;
 const furnState = new Map();   // furnace block key -> { burn, burnMax, cook } (progress is not saved; contents are)
 function furnSync(k, a) {
   worldDirty = true;
@@ -10734,7 +10787,7 @@ function updateFurnaceBlocks(dt) {
   if (MP.role === 'client' || !isSurvival()) return;   // the host smelts for everyone in a hosted world
   for (const [k, arr] of chests) {
     const q = k.split(',').map(Number);
-    if (getBlock(q[0], q[1], q[2]) !== FURNACE) { furnState.delete(k); continue; }
+    if (getBlock(q[0], q[1], q[2]) !== FURNACE) { furnState.delete(k); litFurn.delete(k); continue; }
     let st = furnState.get(k); if (!st) { st = { burn: 0, burnMax: 0, cook: 0 }; furnState.set(k, st); }
     const inS = arr[0], fS = arr[1], oS = arr[2];
     const res = inS.id ? SMELT[inS.id] : undefined;
@@ -10757,8 +10810,14 @@ function updateFurnaceBlocks(dt) {
         }
       } else st.cook = Math.max(0, st.cook - dt);
     } else st.cook = Math.max(0, st.cook - dt * 2);
+    if (st.burn > 0) litFurn.add(k); else litFurn.delete(k);
     if (changed) { furnSync(k, arr); if (guiChest === k && screen === 'inv') renderInv(); }
     else if (guiChest === k && screen === 'inv') updateFurnaceInfo();
+  }
+  if (MP.role === 'host' && performance.now() - litSentAt > 1500) {
+    litSentAt = performance.now();
+    const m = { t: 'flit', l: [...litFurn].slice(0, 60) };
+    for (const c of MP.conns.values()) { try { c.send(m); } catch (e) {} }
   }
 }
 function updateFurnaces(dt) {
@@ -11453,6 +11512,16 @@ function loop(now) {
   for (const cart of minecarts) {
     if (cart.type === 'furnace') { const fm = furnaceModels[cart.burn > 0 ? 1 : 0]; gl.bindVertexArray(fm.vao); gl.uniform3f(uOffsetLoc, cart.x, cart.y, cart.z); gl.drawArrays(gl.TRIANGLES, 0, fm.count); }
     else { gl.bindVertexArray(cartVao); gl.uniform3f(uOffsetLoc, cart.x, cart.y, cart.z); gl.drawArrays(gl.TRIANGLES, 0, cartVertCount); }
+  }
+  if (litFurn.size) {
+    const tt = performance.now() / 120;
+    for (const k of litFurn) {
+      const q = k.split(',').map(Number);
+      if (getBlock(q[0], q[1], q[2]) !== FURNACE) { litFurn.delete(k); continue; }
+      if (Math.abs(q[0] + 0.5 - player.x) > 60 || Math.abs(q[2] + 0.5 - player.z) > 60) continue;
+      const fm = furnaceLitModels[(Math.floor(tt + q[0] * 3 + q[2] * 5) & 3) === 0 ? 1 : 0];
+      gl.bindVertexArray(fm.vao); gl.uniform3f(uOffsetLoc, q[0], q[1], q[2]); gl.drawArrays(gl.TRIANGLES, 0, fm.count);
+    }
   }
   gl.bindVertexArray(arrowModel.vao);
   for (const cart of minecarts) {

@@ -6,6 +6,10 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.84.0
+- **Eating animation:** right-clicking food now raises it to your mouth and takes quick bites with crunch sounds for 1.3 seconds. You get the hearts and the food is used up when you finish; switching items or opening a menu cancels the meal.
+- **Burning furnaces:** a furnace that is smelting now glows, with its fire face lit and flickering. Other players in a hosted world see it too.
+
 ### v5.83.0
 - New **Achievements** tab on the home page: 43 achievements in 6 groups (getting started, survival, building, exploring, game modes, social), with a progress bar and unlock dates. A gold pop-up appears when you unlock one.
 - Counts blocks broken/placed, mobs defeated, distance walked and play time. Unlocks are saved on the device and with your account (merged across devices).
