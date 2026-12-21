@@ -6,6 +6,10 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.84.1
+- Fix: your inventory, health, armor and bed in a cloud (Public/Private) world now follow your account. Before, they were saved only in the browser for that one site, so opening the game on Railway, GitHub Pages or another device showed an empty inventory. Play a world once on this version, and it will carry over (newest save wins).
+- Solo worlds still live only on the device and site where they were created.
+
 ### v5.84.0
 - **Eating animation:** right-clicking food now raises it to your mouth and takes quick bites with crunch sounds for 1.3 seconds. You get the hearts and the food is used up when you finish; switching items or opening a menu cancels the meal.
 - **Burning furnaces:** a furnace that is smelting now glows, with its fire face lit and flickering. Other players in a hosted world see it too.

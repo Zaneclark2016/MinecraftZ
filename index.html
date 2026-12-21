@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.84.0</title>
+<title>MinecraftZ v5.84.1</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -5060,6 +5060,44 @@ function migrateOldWorlds() {
   saveWorldList();
 }
 
+// Your own progress in a cloud world (inventory, health, armor, bed...) is kept with your account so it follows you to other devices and sites
+let psPushAt = 0;
+function pstateSnap() {
+  return { at: Date.now(), inv: inv.map(s => [s.id, s.count]), hp: deadTimer > 0 ? maxHp : hp, maxHp, deaths, armor: { head: armor.head, chest: armor.chest, legs: armor.legs, feet: armor.feet },
+    bar: creativeBar.map(s => s.id), sel: selectedSlot, bed: bedSpawn ? [bedSpawn.x, bedSpawn.y, bedSpawn.z] : null };
+}
+function applyPState(st) {
+  maxHp = Math.max(2, Math.min(20, st.maxHp || 20)); deaths = st.deaths || 0; hp = Math.max(1, Math.min(maxHp, st.hp || maxHp));
+  for (let i = 0; i < 36; i++) inv[i] = { id: 0, count: 0 };
+  (st.inv || []).forEach((q, i) => { if (i < 36 && Array.isArray(q) && q[0] && ITEMS_OK(q[0])) inv[i] = { id: q[0], count: Math.max(1, Math.min(64, q[1] | 0)) }; });
+  for (const k of ARMOR_KEYS) armor[k] = ITEMS_OK(st.armor && st.armor[k]) ? st.armor[k] : 0;
+  (st.bar || []).forEach((id, i) => { if (i < 9 && ITEMS_OK(id)) creativeBar[i] = { id, count: 1 }; });
+  selectedSlot = Math.min(8, st.sel || 0);
+  bedSpawn = Array.isArray(st.bed) && st.bed.length === 3 && st.bed.every(Number.isInteger) ? { x: st.bed[0], y: st.bed[1], z: st.bed[2] } : null;
+}
+function psRemember() {
+  if (!isCloud() || !currentWorld || !currentWorld.cid) return;
+  if (!settings.ps || typeof settings.ps !== 'object') settings.ps = {};
+  settings.ps[currentWorld.cid] = pstateSnap();
+  const ks = Object.keys(settings.ps);
+  if (ks.length > 40) { ks.sort((a, b) => settings.ps[a].at - settings.ps[b].at); for (const k of ks.slice(0, ks.length - 40)) delete settings.ps[k]; }
+  saveSettings();
+  if (Date.now() - psPushAt > 45000) { psPushAt = Date.now(); try { acctPushSoon(); } catch (e) {} }
+}
+function psForSync() { return settings.ps && Object.keys(settings.ps).length ? [{ pstate: true, w: settings.ps }] : []; }
+function psMerge(list) {
+  if (!settings.ps || typeof settings.ps !== 'object') settings.ps = {};
+  let ch = false;
+  for (const w of list) {
+    if (!w || typeof w !== 'object' || w.pstate !== true || !w.w || typeof w.w !== 'object') continue;
+    for (const cid of Object.keys(w.w).slice(0, 60)) {
+      const st = w.w[cid];
+      if (!st || typeof st !== 'object' || !Array.isArray(st.inv) || !(st.at > 0)) continue;
+      if (!settings.ps[cid] || st.at > settings.ps[cid].at) { settings.ps[cid] = st; ch = true; }
+    }
+  }
+  if (ch) saveSettings();
+}
 function saveWorld() {
   if (!inGame || !currentWorld || guestSession || pendingReset) return;
   if (arenaWorld) { saveArena(); return; }
@@ -5090,9 +5128,10 @@ function saveWorld() {
       carts: minecarts.map(c => [c.x, c.y, c.z, c.type === 'furnace' ? 1 : 0, c.burn, c.run ? 1 : 0, c.sl.map(q => [q.id, q.count]), c.front ? minecarts.indexOf(c.front) : -1, c.cook]),
       signs: isCloud() ? [] : [...signs].map(([k, s]) => [k, s.text, s.face]),
       chests: isCloud() ? [] : [...chests].map(([k, a]) => [k, chestStr(a)]),
-      selectedSlot
+      selectedSlot, at: Date.now()
     };
     localStorage.setItem(worldKey(), JSON.stringify(data));
+    psRemember();
     currentWorld.played = Date.now();
     saveWorldList();
     worldDirty = false;
@@ -5114,6 +5153,8 @@ function ITEMS_OK(id) { return !!id && !!itemInfo(id); }
 function loadSaveInto(entry) {
   try {
     const d = JSON.parse(localStorage.getItem(saveKeyFor(entry)) || 'null');
+    const ps = entry.cloud && entry.cid && settings.ps ? settings.ps[entry.cid] : null;
+    if ((!d || d.v !== 1 || !d.player) && ps) { applyPState(ps); return true; }   // first time on this device or site: bring your inventory from your account
     if (!d || d.v !== 1 || !d.player) return false;
     edits.clear();
     for (const k in d.edits) {
@@ -5157,6 +5198,7 @@ function loadSaveInto(entry) {
     });
     (d.carts || []).forEach((c, i) => { if (c[7] >= 0 && minecarts[c[7]] && minecarts[c[7]] !== minecarts[i]) minecarts[i].front = minecarts[c[7]]; });
     selectedSlot = Math.min(8, d.selectedSlot || 0);
+    if (ps && ps.at > (d.at || 0)) applyPState(ps);   // you played this world somewhere else more recently
     return true;
   } catch (err) {
     return false;
@@ -11737,6 +11779,7 @@ function acctMerge(remote) {
   try { friendsMerge(list); } catch (e) {}
   try { lookMerge(list); } catch (e) {}
   try { achMerge(list); } catch (e) {}
+  try { psMerge(list); } catch (e) {}
   const had = worlds.length;
   worlds = worlds.filter((x) => !(x.cloud && x.cid && deletedCids.has(x.cid)));
   const removed = had - worlds.length;
@@ -11757,7 +11800,7 @@ function acctPushSoon() {
 }
 async function acctPush() {
   if (!acct) return;
-  try { await acctCall('/api/account/data?u=' + encodeURIComponent(acct.u), 'POST', { worlds: worlds.filter(w => w.cloud && w.cid && !w.brawl).slice(0, 50).concat([...deletedCids].slice(-20).map((cid) => ({ cid, deleted: true })), myMods.map((mod) => ({ modLib: true, mod })), friendsForSync(), lookForSync(), achForSync(), [...deletedMods].slice(-8).map((mid) => ({ modLib: true, deleted: true, mid }))) }, true); return true; } catch (e) { if (e.status === 401) { acct = null; try { localStorage.removeItem(ACCT_KEY); } catch (x) {} acctShow(); } }
+  try { await acctCall('/api/account/data?u=' + encodeURIComponent(acct.u), 'POST', { worlds: worlds.filter(w => w.cloud && w.cid && !w.brawl).slice(0, 45).concat([...deletedCids].slice(-15).map((cid) => ({ cid, deleted: true })), myMods.map((mod) => ({ modLib: true, mod })), friendsForSync(), lookForSync(), achForSync(), psForSync(), [...deletedMods].slice(-8).map((mid) => ({ modLib: true, deleted: true, mid }))) }, true); return true; } catch (e) { if (e.status === 401) { acct = null; try { localStorage.removeItem(ACCT_KEY); } catch (x) {} acctShow(); } }
   return false;
 }
 async function acctPull() {
