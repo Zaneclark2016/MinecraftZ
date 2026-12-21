@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.82.1</title>
+<title>MinecraftZ v5.83.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -62,10 +62,26 @@
   .btn:hover { background: #666; border-color: #ffd166; }
   .btn.primary { background: #3d8f3d; border-color: #8fd68f; }
   .btn:disabled { opacity: 0.4; cursor: default; }
-  #settings, #wset, #realms, #admin, #character, #invScreen, #recipeBook, #friends, #signEditor, #joinPanel, #acctPanel, #shop, #ttt, #modsPage {
+  #settings, #wset, #realms, #admin, #character, #achPage, #invScreen, #recipeBook, #friends, #signEditor, #joinPanel, #acctPanel, #shop, #ttt, #modsPage {
     display: none; position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,0.78);
     color: #fff; align-items: center; justify-content: center; overflow: auto;
   }
+  #achPage { align-items: flex-start; }
+  #achPage .panel { margin: auto; width: min(94vw, 640px); }
+  #achList { max-height: 60vh; overflow: auto; margin-top: 8px; }
+  #achBar { height: 8px; background: rgba(255,255,255,0.14); border-radius: 4px; overflow: hidden; margin: 6px 0; }
+  #achBar div { height: 100%; width: 0; background: #ffd166; }
+  .achGroup { color: #ffd166; font-weight: bold; margin: 12px 0 4px; font-size: 14px; }
+  .achRow { display: flex; gap: 10px; align-items: center; padding: 6px 8px; margin: 3px 0; border-radius: 6px; background: rgba(255,255,255,0.05); opacity: 0.6; }
+  .achRow.got { opacity: 1; background: rgba(255,209,102,0.14); border: 1px solid rgba(255,209,102,0.5); }
+  .achIc { font-size: 22px; width: 26px; text-align: center; color: #ffd166; }
+  .achTx { display: flex; flex-direction: column; font-size: 13px; color: #ddd; }
+  .achTx b { font-size: 15px; color: #fff; }
+  #achToast { display: none; position: fixed; top: 14px; left: 50%; transform: translate(-50%, -140%); z-index: 30; background: rgba(30,24,8,0.94); border: 2px solid #ffd166; color: #fff; padding: 8px 16px; border-radius: 10px; text-align: center; pointer-events: none; max-width: 90vw; transition: transform 0.35s ease; }
+  #achToast.in { transform: translate(-50%, 0); }
+  #achToast.out { transform: translate(-50%, -140%); }
+  #achToast .achHead { color: #ffd166; font-weight: bold; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; }
+  #achToast .achName { font-size: 15px; font-weight: bold; }
   #character { align-items: flex-start; }
   #character .panel { margin: auto; width: min(94vw, 760px); }
   #character .opt { display: flex; align-items: center; gap: 6px; margin: 7px 0; flex-wrap: wrap; }
@@ -170,9 +186,10 @@
   #brawlHud .btn { margin: 2px 0 0; padding: 3px 14px; font-size: 13px; pointer-events: auto; }
   #hsBlind { display: none; position: fixed; inset: 0; background: #000; z-index: 6; pointer-events: none; color: #fff; font-size: 34px; font-weight: bold; text-align: center; align-items: center; justify-content: center; padding: 20px; }
   #hsBar { display: none; position: fixed; top: 152px; left: 50%; transform: translateX(-50%); z-index: 7; background: rgba(0,0,0,0.65); color: #fff; font-size: 14px; font-weight: bold; padding: 6px 12px; border-radius: 8px; pointer-events: none; text-align: center; width: max-content; max-width: 40vw; }
-  #bbBar { display: none; position: fixed; top: 152px; left: 50%; transform: translateX(-50%); z-index: 7; background: rgba(0,0,0,0.65); color: #fff; font-size: 14px; font-weight: bold; padding: 6px 12px; border-radius: 8px; pointer-events: none; text-align: center; width: max-content; max-width: 80vw; }
+  #bbBar { display: none; position: fixed; top: 152px; left: 50%; transform: translateX(-50%); z-index: 7; background: rgba(0,0,0,0.65); color: #fff; font-size: 14px; font-weight: bold; padding: 8px 14px; border-radius: 8px; pointer-events: none; text-align: center; width: max-content; max-width: 80vw; white-space: pre-line; line-height: 1.55; }
+  #bbBar .bbTh { font-size: 17px; color: #ffe14d; }
   #bbBanner { display: none; position: fixed; top: 28%; left: 50%; transform: translateX(-50%); z-index: 7; color: #ffe14d; font-size: 48px; font-weight: bold; text-shadow: 0 3px 0 #000, 0 0 12px #000; pointer-events: none; text-align: center; width: max-content; max-width: 90vw; }
-  #bbBtn { display: none; position: fixed; top: 222px; left: 50%; transform: translateX(-50%); z-index: 8; pointer-events: auto; margin: 0; }
+  #bbBtn { display: none; position: fixed; bottom: 110px; top: auto; left: 50%; transform: translateX(-50%); z-index: 8; pointer-events: auto; margin: 0; }
   #pkBar { display: none; position: fixed; top: 152px; left: 50%; transform: translateX(-50%); z-index: 7; background: rgba(0,0,0,0.65); color: #fff; font-size: 14px; font-weight: bold; padding: 6px 12px; border-radius: 8px; pointer-events: none; text-align: center; width: max-content; max-width: 70vw; }
   #pkBanner { display: none; position: fixed; top: 28%; left: 50%; transform: translateX(-50%); z-index: 7; color: #ffe14d; font-size: 56px; font-weight: bold; text-shadow: 0 3px 0 #000, 0 0 12px #000; pointer-events: none; text-align: center; width: max-content; max-width: 90vw; }
   #pkBtn { display: none; position: fixed; top: 222px; left: 50%; transform: translateX(-50%); z-index: 8; pointer-events: auto; margin: 0; }
@@ -297,6 +314,7 @@ if ("serviceWorker" in navigator) {
       <button class="mmTab" id="mmRealms" type="button">Realms</button>
       <button class="mmTab" id="mmFriends" type="button">Friends</button>
       <button class="mmTab" id="mmChar" type="button">Character</button>
+      <button class="mmTab" id="mmAch" type="button">Achievements</button>
       <button class="mmTab" id="mmMods" type="button">Mods</button>
       <button class="mmTab" id="mmAcct" type="button">Account</button>
       <button class="mmTab" id="mmAdmin" type="button" style="display:none">Admin</button>
@@ -404,6 +422,16 @@ if ("serviceWorker" in navigator) {
     <div style="text-align:center;margin-top:12px"><button class="btn primary" id="frBack">Done</button></div>
   </div>
 </div>
+<div id="achPage">
+  <div class="panel" style="min-width:min(94vw,360px)">
+    <h2>Achievements</h2>
+    <div class="hint" id="achCount"></div>
+    <div id="achBar"><div></div></div>
+    <div id="achList"></div>
+    <div style="text-align:center;margin-top:12px"><button class="btn" id="achBack">Back</button></div>
+  </div>
+</div>
+<div id="achToast"></div>
 <div id="character">
   <div class="panel" style="min-width:min(94vw,360px);max-width:780px">
     <h2>Character</h2>
@@ -2334,6 +2362,7 @@ function heldId() { return heldSlot().id; }
 function countItem(id) { let n = 0; for (const s of inv) if (s.id === id) n += s.count; return n; }
 const known = new Set();   // every item type you have ever carried (survival); a recipe unlocks once all its materials are known
 function addItem(id, count = 1) {
+  if (id && count > 0) achItem(id);
   if (id && count > 0) known.add(id);
   const max = stackMax(id);
   for (const s of inv) if (count > 0 && s.id === id && s.count < max) { const a = Math.min(max - s.count, count); s.count += a; count -= a; }
@@ -4021,6 +4050,7 @@ function bedSleepers() {
   return { inBed, total };
 }
 function skipNight() {
+  achGrant('sleep');
   if (isCloud()) {
     const D = DAY_MIN * 60000, tt = (Date.now() - currentWorld.epoch + (currentWorld.skipMs || 0)) / D + 0.08;
     const fl = Math.floor(tt), target = (tt - fl > 0.5 ? fl + 1 : fl) + 0.03;
@@ -4077,6 +4107,7 @@ function buildPortalAt(x, y, z) {
 }
 function changeDimension(toNether) {
   if (portalCooldown > 0 || netherMode === toNether) return;
+  if (toNether) achGrant('nether');
   if (toNether) {
     overworldEdits = cloneEditMap(edits);
     portalReturn = { x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch };
@@ -4275,6 +4306,7 @@ function refreshUI() {
   $('realms').style.display = (!inGame && screen === 'realms') ? 'flex' : 'none';
   $('admin').style.display = (!inGame && screen === 'admin') ? 'flex' : 'none';
   $('character').style.display = (!inGame && screen === 'character') ? 'flex' : 'none';
+  $('achPage').style.display = (!inGame && screen === 'ach') ? 'flex' : 'none';
   $('friends').style.display = screen === 'friends' ? 'flex' : 'none';
   $('shop').style.display = screen === 'shop' ? 'flex' : 'none';
   $('ttt').style.display = screen === 'ttt' ? 'flex' : 'none';
@@ -4298,6 +4330,7 @@ function openScreen(name) {
   if (name === 'realms') realmsRender();
   if (name === 'admin') adStart();
   if (name === 'character') charRender();
+  if (name === 'ach') achRender();
   if (locked) unlockGame(); else refreshUI();
 }
 function closeScreen() {
@@ -4635,6 +4668,7 @@ function takeCraftOutput() {
     if (cursor.id !== rec.out || stackMax(rec.out) <= 1 || cursor.count + rec.n > stackMax(rec.out)) return;
     cursor.count += rec.n;
   } else cursor = { id: rec.out, count: rec.n };
+  achCraft(rec.out);
   for (const s of craftGrid) if (s.count > 0) {
     if (s.id === 83 || s.id === 84) { s.id = 82; s.count = 1; continue; }   // a filled bucket used in a recipe leaves the empty bucket behind
     s.count--; if (s.count <= 0) { s.id = 0; s.count = 0; }
@@ -5252,7 +5286,7 @@ const isFav = (w) => !!(settings.favs && settings.favs[favKey(w)]);
 function toggleFav(w) {
   const k = favKey(w); if (!k) return;
   const f = Object.assign({}, settings.favs || {});
-  if (f[k]) delete f[k]; else f[k] = 1;
+  if (f[k]) delete f[k]; else { f[k] = 1; achGrant('fav'); }
   settings.favs = f; saveSettings(); renderWorldList();
 }
 function renderWorldList() {
@@ -6504,6 +6538,7 @@ function pkSet(m) {
   PK.phase = ['count', 'run', 'over'].includes(m.p) ? m.p : 'lobby';
   PK.endAt = performance.now() + (Number(m.left) || 0) * 1000;
   PK.winner = String(m.w || '').slice(0, 16);
+  if (PK.phase === 'over' && PK.winner && PK.winner === myName()) achGrant('pkwin');
   if (PK.phase === 'run' && prev !== 'run') PK.runStart = performance.now();
   if (PK.phase === 'count' && prev !== 'count') pkTeleportStart(true);
   pkNotice(m.note); pkUi();
@@ -6524,6 +6559,7 @@ function pkStart() {
   pkNotice(); pkBroadcast(); pkUi();
 }
 function pkEnd(why, winner) {
+  if (winner && winner === myName() && MP.players.size) achGrant('pkwin');
   PK.phase = 'over'; PK.winner = winner || ''; PK.endAt = performance.now() + 8000;
   pkNotice(why); pkBroadcast(why); pkUi();
 }
@@ -6539,6 +6575,7 @@ function pkTrack() {
   for (let i = P.length - 1; i >= 0; i--) {
     if (Math.abs(player.y - (P[i].y + 1)) < 0.6 && pkOnPad(P[i], player)) { if (i > PK.best) PK.best = i; if (P[i].cp && i > PK.cp) PK.cp = i; break; }
   }
+  if (PK.phase === 'run' && pkOnPad(pkCourse.fin, player)) achGrant('pkfin');
   if (player.y < pkCourse.minY - 6 && deadTimer <= 0) {
     const c = P[PK.cp];
     player.x = c.x + c.w / 2; player.z = c.z + c.d / 2; player.y = c.y + 1.05; player.vx = player.vy = player.vz = 0;
@@ -6645,6 +6682,8 @@ function bbSet(m) {
   BB.phase = ['build', 'vote', 'results'].includes(m.p) ? m.p : 'lobby';
   BB.theme = String(m.th || '').slice(0, 40); BB.endAt = performance.now() + (Number(m.left) || 0) * 1000;
   BB.view = Number.isFinite(m.view) ? m.view | 0 : -1;
+  if (m.p === 'vote' && bbMySlot() >= 0) achGrant('bbplay');
+  if (m.p === 'results' && Array.isArray(m.res) && m.res.length && m.res[0][2] > 0 && String(m.res[0][0]) === myName()) achGrant('bbwin');
   BB.res = Array.isArray(m.res) ? m.res.slice(0, BB_MAXP).map(r => [String(r[0] || '').slice(0, 16), Number(r[1]) || 0, Number(r[2]) || 0]) : [];
   bbSlotCheck();
   if (BB.phase === 'build' && prev !== 'build') bbTeleportPlot();
@@ -6684,6 +6723,7 @@ function bbStart() {
 }
 function bbBuilders() { const a = []; for (let i = 0; i < BB.ids.length; i++) if (BB.ids[i]) a.push(i); return a; }
 function bbBeginVote() {
+  if (bbMySlot() >= 0) achGrant('bbplay');
   const b = bbBuilders();
   if (b.length < 2) { BB.phase = 'results'; BB.view = -1; BB.res = []; BB.endAt = performance.now() + 8000; BB.theme = BB.theme; bbNotice('Nice build! Rounds with two or more players get voting.'); bbBroadcast('Nice build! Rounds with two or more players get voting.'); bbUi(); return; }
   BB.phase = 'vote'; BB.view = b[0]; BB.endAt = performance.now() + BB.voteSecs * 1000; BB.mine = 0;
@@ -6695,7 +6735,7 @@ function bbNextView() {
   const res = [];
   for (const i of b) { const v = Object.values(BB.votes[i] || {}); const n = v.length, avg = n ? v.reduce((a, c) => a + c, 0) / n : 0; res.push([BB.names[i] || 'Player', Math.round(avg * 10), n, i]); }
   res.sort((a, c) => c[1] - a[1] || c[2] - a[2] || a[3] - c[3]);
-  BB.res = res.map(r => r.slice(0, 3)); BB.phase = 'results'; BB.view = -1; BB.endAt = performance.now() + 14000;
+  BB.res = res.map(r => r.slice(0, 3)); if (res.length && res[0][2] && res[0][0] === myName()) achGrant('bbwin'); BB.phase = 'results'; BB.view = -1; BB.endAt = performance.now() + 14000;
   const note = res.length && res[0][2] ? res[0][0] + ' wins Build Battle!' : 'No votes were cast';
   bbNotice(note); bbBroadcast(note); bbUi();
 }
@@ -6708,7 +6748,7 @@ function bbToggle() {
 }
 function bbVote(n) {
   if (!bbVoting() || n < 1 || n > 5) return;
-  BB.mine = n;
+  BB.mine = n; achGrant('bbvote');
   if (bbAuth()) bbHostVote(MP.myId || 'me', n);
   else if (MP.hostConn) { try { MP.hostConn.send({ t: 'bbv', s: n }); } catch (e) {} }
   bbUi();
@@ -6721,16 +6761,18 @@ function bbHostVote(id, n) {
 function bbUi() {
   const bar = $('bbBar'), btn = $('bbBtn'), ban = $('bbBanner');
   if (!bbActive()) { bar.style.display = btn.style.display = ban.style.display = 'none'; return; }
-  const s = bbMySlot();
-  let t = s >= 0 ? 'Your plot: #' + (s + 1) : 'Spectating (all plots taken)', b = '';
-  if (BB.phase === 'lobby') t += bbAuth() ? '   Free building. Press Start round (H) when everyone is in' : '   Free building. Waiting for the host to start';
-  else if (BB.phase === 'build') { t = 'Theme: ' + BB.theme + '   ' + Math.floor(bbLeft() / 60) + ':' + String(bbLeft() % 60).padStart(2, '0') + '   ' + t; }
+  const s = bbMySlot(), plot = s >= 0 ? 'Your plot: #' + (s + 1) : 'Spectating (all plots taken)';
+  let t = '', b = '';
+  const clk = (n) => Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0');
+  if (BB.phase === 'lobby') t = plot + '\n' + (bbAuth() ? 'Free building. Press Start round (H) when everyone is in' : 'Free building. Waiting for the host to start');
+  else if (BB.phase === 'build') t = 'Theme: ' + BB.theme + '\n' + clk(bbLeft()) + ' left  |  ' + plot;
   else if (BB.phase === 'vote') {
     const own = BB.view >= 0 && BB.ids[BB.view] === MP.myId, who = BB.names[BB.view] || 'Player';
-    t = 'Theme: ' + BB.theme + '   ' + who + "'s build   " + (own ? 'This is yours, no voting on it' : 'Rate it 1-5 with the number keys' + (BB.mine ? '   Your rating: ' + BB.mine : '')) + '   ' + bbLeft() + 's';
+    const stars = '\u2605'.repeat(BB.mine) + '\u2606'.repeat(5 - BB.mine);
+    t = 'Theme: ' + BB.theme + '\n' + who + "'s build  |  " + bbLeft() + 's left\n' + (own ? 'This is your build, so you cannot rate it' : 'Rate it: ' + stars + (BB.mine ? '  (' + BB.mine + '/5)' : '  press 1 to 5'));
   } else if (BB.phase === 'results') {
     b = BB.res.length && BB.res[0][2] ? BB.res[0][0] + ' wins!' : 'Nice build!';
-    t = BB.res.slice(0, 5).map((r, i) => (i + 1) + '. ' + r[0] + ' ' + (r[1] / 10).toFixed(1)).join('   ') || 'Round over';
+    t = BB.res.length ? 'Results\n' + BB.res.slice(0, 5).map((r, i) => (i + 1) + '. ' + r[0] + '  ' + (r[1] / 10).toFixed(1) + ' \u2605  (' + r[2] + ' vote' + (r[2] === 1 ? '' : 's') + ')').join('\n') : 'Round over';
   }
   if (bar.textContent !== t) bar.textContent = t; bar.style.display = screen === null || screen === 'chat' ? 'block' : 'none';
   if (ban.textContent !== b) ban.textContent = b; ban.style.display = b && screen === null ? 'block' : 'none';
@@ -6791,6 +6833,7 @@ function hsLoadMap(n, v) {
 function hsSet(m) {
   if (MP.role !== 'host' && m.mp) hsLoadMap(m.mp, m.v);
   const prevPhase = HS.phase, wasSeeker = hsAmSeeker();
+  if (prevPhase === 'seek' && m.p === 'lobby' && !wasSeeker && /hiders win/i.test(String(m.note || ''))) achGrant('hshide');
   HS.phase = m.p === 'hide' || m.p === 'seek' ? m.p : 'lobby';
   HS.seekers = HS.phase === 'lobby' || !Array.isArray(m.s) ? [] : m.s.map(String).slice(0, 8);
   HS.names = {}; HS.seekers.forEach((id, k) => { HS.names[id] = String((m.n || [])[k] || 'Player').slice(0, 16); });
@@ -6819,6 +6862,7 @@ function hsStart() {
   hsNotice(); hsBroadcast(); hsUi();
 }
 function hsEnd(why) {
+  if (/hiders win/i.test(why || '') && !hsAmSeeker()) achGrant('hshide');
   HS.phase = 'lobby'; HS.seekers = []; HS.names = {}; HS.endAt = 0;
   hsNotice(why || 'Round over'); hsBroadcast(why || 'Round over'); hsUi();
 }
@@ -6854,7 +6898,7 @@ function hsTryTag() {
     if (MP.role === 'host' && !HS.seekers.includes(MP.myId)) return false;
     return false;
   }
-  mpToast('Tagged ' + best.name + '!');
+  achGrant('hstag'); mpToast('Tagged ' + best.name + '!');
   if (MP.role === 'host') hsHostTag(MP.myId, best.id);
   else if (MP.hostConn) { try { MP.hostConn.send({ t: 'hstag', id: best.id }); } catch (e) {} }
   return true;
@@ -6927,6 +6971,7 @@ function surfaceY(x, z) {
 function mpClientMsg(m) {
   if (!m || typeof m !== 'object') return;
   if (m.t === 'welcome') {
+    achGrant('join');
     MP.pending = { welcome: m, edits: [] };
   } else if (m.t === 'edits') {
     if (MP.pending) MP.pending.edits.push(m);
@@ -7707,7 +7752,7 @@ function frAdd(rawId) {
   if (f && f.state === 'friend') { mpToast('Already friends'); return; }
   if (f && f.state === 'out') { mpToast('Request already sent'); return; }
   if (f && f.state === 'in') { frAccept(f); return; }
-  friends.push({ id: norm, name: norm, state: 'out', at: Date.now() });
+  friends.push({ id: norm, name: norm, state: 'out', at: Date.now() }); achGrant('friend');
   delete frGone[norm];
   saveFriends();
   mpToast('Request sent. They need to be online to receive it; it is re-sent while you are.');
@@ -7782,6 +7827,7 @@ async function loadPublic() {
 }
 $('pubRefresh').onclick = loadPublic;
 function joinPublic(pw) {
+  achGrant('join');
   $('jcStatus').textContent = 'Joining...';
   let w = worlds.find(x => x.cid === pw.id);
   if (!w) { w = { id: newId(), name: String(pw.name).slice(0, 32), seed: 0, seedText: '', mode: 'creative', difficulty: 'normal', mobs: true, caves: false, dayLen: 6, cloud: true, cid: pw.id, curl: CLOUD_API, created: Date.now(), played: Date.now() }; worlds.push(w); }
@@ -8114,7 +8160,7 @@ window.addEventListener('wheel', (e) => {
 });
 
 window.addEventListener('keydown', (e) => {
-  if (e.code === 'Escape' && (screen === 'inv' || screen === 'settings' || screen === 'wset' || screen === 'realms' || screen === 'admin' || screen === 'character' || screen === 'create' || screen === 'friends' || screen === 'joincode' || screen === 'account' || screen === 'shop' || screen === 'chat' || screen === 'ttt' || screen === 'mods' || screen === 'book')) { closeScreen(); return; }
+  if (e.code === 'Escape' && (screen === 'inv' || screen === 'settings' || screen === 'wset' || screen === 'realms' || screen === 'admin' || screen === 'character' || screen === 'ach' || screen === 'create' || screen === 'friends' || screen === 'joincode' || screen === 'account' || screen === 'shop' || screen === 'chat' || screen === 'ttt' || screen === 'mods' || screen === 'book')) { closeScreen(); return; }
   if (e.code === 'Escape' && screen === 'sign') { finishSign(true); return; }
   if (screen === 'inv' && (e.code === 'KeyC' || e.code === 'KeyI')) { closeScreen(); return; }
   if (screen === 'shop' && e.code === 'KeyB') { closeScreen(); return; }
@@ -8473,6 +8519,7 @@ function raycastTarget(rayOverride = null) {
 }
 
 function mountCart(cart) {
+  achGrant('cart');
   claimCart(cart);
   ridingCart = cart;
   player.noclip = false;
@@ -8802,6 +8849,7 @@ function handleUseOrPlace(viaKey, targetOverride) {
     return;
   }
   setBlock(px, py, pz, item.id);
+  achPlace();
   consumeHeld();
 }
 
@@ -8873,6 +8921,7 @@ function breakBlock(bx, by, bz) {
   const id = getBlock(bx, by, bz);
   if (!id || by < 1) return;
   if (isSurvival() && !canMineBlock(id)) { mpToast(mineNeedMsg(id)); return; }
+  achBreak();
   if (isDoor(id)) { const oy = id >= 129 ? by - 1 : by + 1; if (isDoor(getBlock(bx, oy, bz))) setBlock(bx, oy, bz, 0); }
   if (isBed(id)) { const o = bedOther(bx, by, bz, id); if (isBed(getBlock(o[0], o[1], o[2]))) setBlock(o[0], o[1], o[2], 0); }
   if (isChestLike(id)) { const ct = chests.get(bx + ',' + by + ',' + bz); if (ct) for (const sl of ct) if (sl.id) spawnDrop(bx + 0.5, by + 0.35, bz + 0.5, sl.id, sl.count); }
@@ -9284,6 +9333,7 @@ function damagePlayer(amount, ignoreArmor, cause) {
 }
 let deathOutcome = 'respawn', pendingReset = false;
 function die() {
+  achGrant('die');
   deadTimer = 3;
   const howLine = deathCause.text && performance.now() - deathCause.t < 8000 ? 'You ' + deathCause.text + '. ' : '';
   deathCause = { text: '', t: 0 };
@@ -9658,6 +9708,7 @@ function primeTnt(bx, by, bz, fuse, remote, force) {
   return q;
 }
 function igniteTnt(bx, by, bz) {
+  achGrant('tnt');
   if (brawlWorld || settings.mode === 'hideandseek' || settings.mode === 'parkour' || settings.mode === 'buildbattle') return;
   if (isCloud() && currentWorld && currentWorld.cloudRole === 'visitor') return;
   if (getBlock(bx, by, bz) !== 165) return;
@@ -9739,6 +9790,7 @@ function updateTnts(dt) {
   }
 }
 function killMob(m) {
+  achKill(m);
   const i = mobs.indexOf(m);
   if (i >= 0) mobs.splice(i, 1);
   if (arenaWorld) { if (m.isBot) arenaBotKill(m); return; }
@@ -9999,6 +10051,7 @@ function brawlReset() {
 }
 function brawlStartWave() {
   brawl.wave++;
+  if (brawl.wave >= 5) achGrant('wave5'); if (brawl.wave >= 10) achGrant('wave10');
   const w = brawl.wave;
   const list = [];
   const add = (type, n) => { for (let i = 0; i < n; i++) list.push(type); };
@@ -10091,7 +10144,7 @@ function realmsRender() {
     const sp = document.createElement('span'); sp.textContent = r.desc; nm.appendChild(sp);
     const cnt = document.createElement('div'); cnt.style.cssText = 'font-size:12px;color:#9cd67f;margin-top:3px'; cnt.dataset.wid = r.wid; cnt.textContent = ' '; nm.appendChild(cnt);
     const btn = document.createElement('button'); btn.className = 'btn primary'; btn.textContent = 'Join';
-    btn.onclick = () => { if (inGame) return; screen = null; startWorld(r.entry()); lockGame(); };
+    btn.onclick = () => { if (inGame) return; screen = null; achGrant('realm'); startWorld(r.entry()); lockGame(); };
     row.append(nm, btn); list.appendChild(row);
   }
   realmsRefreshCounts();
@@ -10127,7 +10180,128 @@ function lookGet() {
   }
   return o;
 }
-function lookChanged() { settings.lookAt = Date.now(); saveSettings(); charRender(); try { acctPushSoon(); } catch (e) {} }
+// ---------- Achievements: unlocked by playing, saved on this device and (when signed in) with the account ----------
+const ACH = [
+  // [id, name, description, group]
+  ['break1', 'First Swing', 'Break your first block', 'Getting started'],
+  ['place1', 'Builder', 'Place your first block', 'Getting started'],
+  ['craft1', 'Crafty', 'Craft your first item', 'Getting started'],
+  ['wood', 'Timber!', 'Collect some wood', 'Getting started'],
+  ['look', 'Fresh Look', 'Change your character in the Character tab', 'Getting started'],
+  ['table', 'Workbench', 'Craft a Crafting Table', 'Survival'],
+  ['furnace', 'Hot Stuff', 'Craft a Furnace', 'Survival'],
+  ['iron', 'Getting an Upgrade', 'Get an iron ingot', 'Survival'],
+  ['gold', 'Shiny', 'Get a gold ingot', 'Survival'],
+  ['diamond', 'Diamonds!', 'Get a diamond', 'Survival'],
+  ['bed', 'Sweet Dreams', 'Craft a bed', 'Survival'],
+  ['sleep', 'Rise and Shine', 'Sleep through the night', 'Survival'],
+  ['kill1', 'Monster Hunter', 'Defeat a mob', 'Survival'],
+  ['creeper', 'Close Call', 'Defeat a creeper', 'Survival'],
+  ['skeleton', 'Bone Collector', 'Defeat a skeleton', 'Survival'],
+  ['kill25', 'Slayer', 'Defeat 25 mobs', 'Survival'],
+  ['die', 'Ouch', 'Die for the first time', 'Survival'],
+  ['tnt', 'Boom!', 'Light some TNT', 'Survival'],
+  ['elytra', 'Take Flight', 'Glide with an elytra', 'Survival'],
+  ['break100', 'Miner', 'Break 100 blocks', 'Building'],
+  ['break1000', 'Quarry', 'Break 1,000 blocks', 'Building'],
+  ['place100', 'Architect', 'Place 100 blocks', 'Building'],
+  ['place1000', 'Master Mason', 'Place 1,000 blocks', 'Building'],
+  ['nether', 'Into the Fire', 'Enter the Nether', 'Exploring'],
+  ['cart', 'All Aboard', 'Ride a minecart', 'Exploring'],
+  ['walk1000', 'Explorer', 'Travel 1,000 blocks on foot', 'Exploring'],
+  ['walk10000', 'Globetrotter', 'Travel 10,000 blocks on foot', 'Exploring'],
+  ['time30', 'Settling In', 'Play for 30 minutes', 'Exploring'],
+  ['time300', 'Dedicated', 'Play for 5 hours', 'Exploring'],
+  ['pkfin', 'Parkour Finisher', 'Reach the finish of a Parkour course', 'Game modes'],
+  ['pkwin', 'First Place', 'Win a Parkour race against other players', 'Game modes'],
+  ['bbplay', 'Contestant', 'Finish building in a Build Battle round', 'Game modes'],
+  ['bbvote', 'Critic', 'Rate a build in Build Battle', 'Game modes'],
+  ['bbwin', 'Master Builder', 'Win a Build Battle round', 'Game modes'],
+  ['hstag', 'Gotcha!', 'Tag a hider in Hide & Seek', 'Game modes'],
+  ['hshide', 'Master of Disguise', 'Survive a Hide & Seek round as a hider', 'Game modes'],
+  ['arena', 'Arena Champion', 'Win a fight in the Arena', 'Game modes'],
+  ['wave5', 'Wave Rider', 'Reach wave 5 in Waves', 'Game modes'],
+  ['wave10', 'Unstoppable', 'Reach wave 10 in Waves', 'Game modes'],
+  ['friend', 'Better Together', 'Send a friend request', 'Social'],
+  ['join', 'Welcome In', "Join someone else's world", 'Social'],
+  ['realm', 'Realm Explorer', 'Join a Realm', 'Social'],
+  ['fav', 'Bookmarked', 'Star a favorite world', 'Social']
+];
+const ACH_MAP = {}; for (const a of ACH) ACH_MAP[a[0]] = a;
+const achQueue = [];
+function achInit() { if (!settings.ach || typeof settings.ach !== 'object') settings.ach = {}; if (!settings.achSt || typeof settings.achSt !== 'object') settings.achSt = {}; }
+function achGrant(id) {
+  achInit();
+  if (!ACH_MAP[id] || settings.ach[id]) return;
+  settings.ach[id] = Date.now(); settings.achAt = Date.now(); saveSettings();
+  achQueue.push(ACH_MAP[id]); achShowNext();
+  try { acctPushSoon(); } catch (e) {}
+  if (screen === 'ach') achRender();
+}
+let achShowing = false;
+function achShowNext() {
+  if (achShowing || !achQueue.length) return;
+  const a = achQueue.shift(), el = $('achToast');
+  achShowing = true;
+  el.innerHTML = '<div class="achHead">Achievement unlocked!</div><div class="achName"></div>';
+  el.querySelector('.achName').textContent = a[1] + ' - ' + a[2];
+  el.style.display = 'block'; el.classList.remove('out'); void el.offsetWidth; el.classList.add('in');
+  setTimeout(() => { el.classList.remove('in'); el.classList.add('out'); setTimeout(() => { el.style.display = 'none'; achShowing = false; achShowNext(); }, 400); }, 4200);
+}
+function achStat(k, n) {
+  achInit();
+  const v = (settings.achSt[k] || 0) + n; settings.achSt[k] = v;
+  if (k === 'break') { if (v >= 100) achGrant('break100'); if (v >= 1000) achGrant('break1000'); }
+  else if (k === 'place') { if (v >= 100) achGrant('place100'); if (v >= 1000) achGrant('place1000'); }
+  else if (k === 'kill') { if (v >= 25) achGrant('kill25'); }
+  else if (k === 'walk') { if (v >= 1000) achGrant('walk1000'); if (v >= 10000) achGrant('walk10000'); }
+  else if (k === 'time') { if (v >= 1800) achGrant('time30'); if (v >= 18000) achGrant('time300'); }
+}
+function achBreak() { achGrant('break1'); achStat('break', 1); }
+function achPlace() { achGrant('place1'); achStat('place', 1); }
+function achItem(id) { if (id === 4) achGrant('wood'); else if (id === 26) achGrant('iron'); else if (id === 27) achGrant('gold'); else if (id === 28) achGrant('diamond'); }
+function achCraft(out) { achGrant('craft1'); achItem(out); if (out === 255) achGrant('table'); else if (out === 254) achGrant('furnace'); else if (out === 189) achGrant('bed'); }
+function achKill(m) { const n = m.skin || m.type; achGrant('kill1'); achStat('kill', 1); if (n === 'creeper') achGrant('creeper'); else if (n === 'skeleton') achGrant('skeleton'); }
+let achLast = null, achSave = 0;
+function achTick(dt) {
+  if (!inGame || deadTimer > 0) { achLast = null; return; }
+  if (achLast) { const d = Math.hypot(player.x - achLast[0], player.z - achLast[1]); if (d < 3 && !ridingCart && !player.noclip) { achWalk += d; if (achWalk >= 1) { const w = Math.floor(achWalk); achWalk -= w; achStat('walk', w); } } }
+  achLast = [player.x, player.z];
+}
+let achWalk = 0;
+setInterval(() => { if (inGame && document.visibilityState === 'visible') { achStat('time', 5); if (++achSave % 6 === 0) saveSettings(); } }, 5000);
+function achForSync() { achInit(); return Object.keys(settings.ach).length || Object.keys(settings.achSt).length ? [{ achData: true, a: settings.ach, s: settings.achSt, at: settings.achAt || 1 }] : []; }
+function achMerge(list) {
+  achInit(); let ch = false;
+  for (const w of list) {
+    if (!w || typeof w !== 'object' || w.achData !== true) continue;
+    if (w.a && typeof w.a === 'object') for (const k of Object.keys(w.a)) { const t = Number(w.a[k]); if (ACH_MAP[k] && t > 0 && (!settings.ach[k] || t < settings.ach[k])) { settings.ach[k] = t; ch = true; } }
+    if (w.s && typeof w.s === 'object') for (const k of ['break', 'place', 'kill', 'walk', 'time']) { const v = Math.floor(Number(w.s[k])); if (v > (settings.achSt[k] || 0)) { settings.achSt[k] = v; ch = true; } }
+  }
+  if (ch) { saveSettings(); if (screen === 'ach') achRender(); }
+}
+function achRender() {
+  achInit();
+  const box = $('achList'); box.textContent = '';
+  const have = ACH.filter(a => settings.ach[a[0]]).length;
+  $('achCount').textContent = have + ' of ' + ACH.length + ' unlocked';
+  $('achBar').firstChild.style.width = Math.round(have / ACH.length * 100) + '%';
+  const groups = [...new Set(ACH.map(a => a[3]))];
+  for (const g of groups) {
+    const h = document.createElement('div'); h.className = 'achGroup'; h.textContent = g; box.appendChild(h);
+    for (const a of ACH.filter(x => x[3] === g)) {
+      const got = settings.ach[a[0]];
+      const row = document.createElement('div'); row.className = 'achRow' + (got ? ' got' : '');
+      const ic = document.createElement('div'); ic.className = 'achIc'; ic.textContent = got ? '★' : '☆';
+      const tx = document.createElement('div'); tx.className = 'achTx';
+      const n = document.createElement('b'); n.textContent = a[1];
+      const d = document.createElement('span'); d.textContent = a[2] + (got ? '  (' + new Date(got).toLocaleDateString() + ')' : '');
+      tx.append(n, d); row.append(ic, tx); box.appendChild(row);
+    }
+  }
+}
+
+function lookChanged() { achGrant('look'); settings.lookAt = Date.now(); saveSettings(); charRender(); try { acctPushSoon(); } catch (e) {} }
 function lookSet(k, v) { const l = lookGet(); l[k] = v; settings.look = l; lookChanged(); }
 // the look travels with the account as one extra entry in the synced list (older versions skip it)
 function lookForSync() { return settings.look ? [{ lookData: true, look: lookGet(), at: settings.lookAt || 1 }] : []; }
@@ -10202,6 +10376,8 @@ $('charRand').onclick = () => {
 $('charReset').onclick = () => { settings.look = Object.assign({}, LOOK_DEFAULT); lookChanged(); };
 $('charBack').onclick = () => closeScreen();
 $('mmChar').onclick = () => openScreen('character');
+$('mmAch').onclick = () => openScreen('ach');
+$('achBack').onclick = () => closeScreen();
 
 $('realmsBack').onclick = () => closeScreen();
 // ---------- Admin tab: only shown to staff accounts; the server checks the rank on every call ----------
@@ -10404,6 +10580,7 @@ function arenaRespawn() {
 }
 function arenaOpenShop() { openScreen('shop'); renderShop(); }
 function arenaWin(name) {
+  if (name === myName()) achGrant('arena');
   arena.coins += ARENA_WIN_COINS; arena.wins++; arena.pk++; saveArena();
   hp = Math.min(maxHp, hp + 8); renderHearts();
   brawlBanner('You beat ' + name + '!  +' + ARENA_WIN_COINS + ' coins');
@@ -11099,7 +11276,7 @@ function loop(now) {
       const hasEly = armor.chest === 257;
       if (player.gliding && (!hasEly || player.onGround || pFl.w || pFl.l || onLadder || keys['ShiftLeft'])) player.gliding = false;
       if (!player.gliding && hasEly && spaceNow && !glideSpaceWas && !player.onGround && !pFl.w && !pFl.l && !onLadder && player.vy < 3) {
-        player.gliding = true; player.glideSpeed = Math.max(7, Math.hypot(player.vx, player.vz));
+        achGrant('elytra'); player.gliding = true; player.glideSpeed = Math.max(7, Math.hypot(player.vx, player.vz));
         if (!glideToldOnce) { glideToldOnce = true; mpToast('Gliding: look down to speed up, up to slow down. Shift stops.'); }
       }
       glideSpaceWas = spaceNow;
@@ -11163,6 +11340,7 @@ function loop(now) {
     if ((settings.mode === 'hideandseek' || settings.mode === 'parkour') && player.noclip) { player.noclip = false; document.body.classList.remove('noclipping'); document.getElementById('mode').textContent = 'Walking'; }
     hsClampPlayer();
     pkTrack();
+    achTick(dt);
     updateMinecarts(dt);
     modTick(dt);
     updateVillagers(dt);
@@ -11489,6 +11667,7 @@ function acctMerge(remote) {
   if (modChanged) { try { localStorage.setItem(MYMODS_KEY, JSON.stringify(myMods)); localStorage.setItem(DELMODS_KEY, JSON.stringify([...deletedMods].slice(-8))); } catch (e) {} if (screen === 'mods') modsPageRender(); }
   try { friendsMerge(list); } catch (e) {}
   try { lookMerge(list); } catch (e) {}
+  try { achMerge(list); } catch (e) {}
   const had = worlds.length;
   worlds = worlds.filter((x) => !(x.cloud && x.cid && deletedCids.has(x.cid)));
   const removed = had - worlds.length;
@@ -11509,7 +11688,7 @@ function acctPushSoon() {
 }
 async function acctPush() {
   if (!acct) return;
-  try { await acctCall('/api/account/data?u=' + encodeURIComponent(acct.u), 'POST', { worlds: worlds.filter(w => w.cloud && w.cid && !w.brawl).slice(0, 60).concat([...deletedCids].slice(-20).map((cid) => ({ cid, deleted: true })), myMods.map((mod) => ({ modLib: true, mod })), friendsForSync(), lookForSync(), [...deletedMods].slice(-8).map((mid) => ({ modLib: true, deleted: true, mid }))) }, true); return true; } catch (e) { if (e.status === 401) { acct = null; try { localStorage.removeItem(ACCT_KEY); } catch (x) {} acctShow(); } }
+  try { await acctCall('/api/account/data?u=' + encodeURIComponent(acct.u), 'POST', { worlds: worlds.filter(w => w.cloud && w.cid && !w.brawl).slice(0, 50).concat([...deletedCids].slice(-20).map((cid) => ({ cid, deleted: true })), myMods.map((mod) => ({ modLib: true, mod })), friendsForSync(), lookForSync(), achForSync(), [...deletedMods].slice(-8).map((mid) => ({ modLib: true, deleted: true, mid }))) }, true); return true; } catch (e) { if (e.status === 401) { acct = null; try { localStorage.removeItem(ACCT_KEY); } catch (x) {} acctShow(); } }
   return false;
 }
 async function acctPull() {

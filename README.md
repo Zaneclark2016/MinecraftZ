@@ -6,6 +6,12 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.83.0
+- New **Achievements** tab on the home page: 43 achievements in 6 groups (getting started, survival, building, exploring, game modes, social), with a progress bar and unlock dates. A gold pop-up appears when you unlock one.
+- Counts blocks broken/placed, mobs defeated, distance walked and play time. Unlocks are saved on the device and with your account (merged across devices).
+- Account sync now keeps up to 50 cloud worlds in the list (was 60) to leave room for the extra entry under the server's 100-entry limit.
+- Build Battle: the status panel is now tidy, one fact per line. While voting it shows the theme, whose build it is with a countdown, and a star rating (for example ★★★☆☆). Results list the top five with their average and vote counts. The Start/Finish button moved above the hotbar.
+
 ### v5.82.1
 - Fix: a public world could vanish from the Join list when its host tab was in the background or the mouse was unlocked (for example while testing with a second account). The world now keeps pinging every 30 seconds regardless.
 
