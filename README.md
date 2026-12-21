@@ -6,6 +6,9 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.84.2
+- Fix: opening a cloud world on a site or device that has no copy of your inventory could save an empty inventory to your account and overwrite your real one. Empty inventories are no longer synced, an empty snapshot can never replace one with items (unless you died), and your own device's save is kept over an empty account snapshot.
+
 ### v5.84.1
 - Fix: your inventory, health, armor and bed in a cloud (Public/Private) world now follow your account. Before, they were saved only in the browser for that one site, so opening the game on Railway, GitHub Pages or another device showed an empty inventory. Play a world once on this version, and it will carry over (newest save wins).
 - Solo worlds still live only on the device and site where they were created.

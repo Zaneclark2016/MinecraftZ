@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.84.1</title>
+<title>MinecraftZ v5.84.2</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -5075,10 +5075,17 @@ function applyPState(st) {
   selectedSlot = Math.min(8, st.sel || 0);
   bedSpawn = Array.isArray(st.bed) && st.bed.length === 3 && st.bed.every(Number.isInteger) ? { x: st.bed[0], y: st.bed[1], z: st.bed[2] } : null;
 }
+// An empty snapshot (a fresh site that never loaded your items) must never replace a snapshot that has items, unless you actually died since
+function psHas(st) { return !!st && ((st.inv || []).some(q => Array.isArray(q) && q[0] > 0) || Object.values(st.armor || {}).some(v => v > 0)); }
+function psWins(nw, old) { if (!old) return true; if (psHas(nw) || !psHas(old)) return nw.at > old.at; return (nw.deaths || 0) > (old.deaths || 0) && nw.at > old.at; }
 function psRemember() {
   if (!isCloud() || !currentWorld || !currentWorld.cid) return;
   if (!settings.ps || typeof settings.ps !== 'object') settings.ps = {};
-  settings.ps[currentWorld.cid] = pstateSnap();
+  const snap = pstateSnap();
+  const old = settings.ps[currentWorld.cid];
+  if (!psHas(snap) && !(old && snap.deaths > (old.deaths || 0))) return;   // never sync an empty inventory (a fresh site that has not loaded your items)
+  if (old && !psWins(snap, old)) return;
+  settings.ps[currentWorld.cid] = snap;
   const ks = Object.keys(settings.ps);
   if (ks.length > 40) { ks.sort((a, b) => settings.ps[a].at - settings.ps[b].at); for (const k of ks.slice(0, ks.length - 40)) delete settings.ps[k]; }
   saveSettings();
@@ -5093,7 +5100,7 @@ function psMerge(list) {
     for (const cid of Object.keys(w.w).slice(0, 60)) {
       const st = w.w[cid];
       if (!st || typeof st !== 'object' || !Array.isArray(st.inv) || !(st.at > 0)) continue;
-      if (!settings.ps[cid] || st.at > settings.ps[cid].at) { settings.ps[cid] = st; ch = true; }
+      if (psWins(st, settings.ps[cid])) { settings.ps[cid] = st; ch = true; }
     }
   }
   if (ch) saveSettings();
@@ -5154,7 +5161,7 @@ function loadSaveInto(entry) {
   try {
     const d = JSON.parse(localStorage.getItem(saveKeyFor(entry)) || 'null');
     const ps = entry.cloud && entry.cid && settings.ps ? settings.ps[entry.cid] : null;
-    if ((!d || d.v !== 1 || !d.player) && ps) { applyPState(ps); return true; }   // first time on this device or site: bring your inventory from your account
+    if ((!d || d.v !== 1 || !d.player) && ps && psHas(ps)) { applyPState(ps); return true; }   // first time on this device or site: bring your inventory from your account
     if (!d || d.v !== 1 || !d.player) return false;
     edits.clear();
     for (const k in d.edits) {
@@ -5198,7 +5205,7 @@ function loadSaveInto(entry) {
     });
     (d.carts || []).forEach((c, i) => { if (c[7] >= 0 && minecarts[c[7]] && minecarts[c[7]] !== minecarts[i]) minecarts[i].front = minecarts[c[7]]; });
     selectedSlot = Math.min(8, d.selectedSlot || 0);
-    if (ps && ps.at > (d.at || 0)) applyPState(ps);   // you played this world somewhere else more recently
+    if (ps && ps.at > (d.at || 0) && (psHas(ps) || !(d.inv || []).some(q => q && q[0] > 0))) applyPState(ps);   // you played this world somewhere else more recently
     return true;
   } catch (err) {
     return false;
