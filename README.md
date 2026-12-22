@@ -6,6 +6,14 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v5.85.0
+- **Farming.** Craft a hoe (wooden, stone, iron or diamond: two ingots/planks/cobblestone over two sticks) and right-click grass or dirt to till farmland. Farmland turns dark and wet when water is within 4 blocks, and crops grow about twice as fast on it.
+- Plant **seeds**, **carrots** and **potatoes** on farmland. Each crop has 4 growth stages and ripens on its own over a few minutes (the world host/owner runs growth, so it works in multiplayer and cloud worlds).
+- Harvest ripe wheat for wheat + seeds, and ripe carrots/potatoes for 1-3 each. Seeds, carrots and potatoes sometimes drop from breaking grass in Survival.
+- New foods: **Bread** (3 wheat), **Carrot**, **Potato** and **Baked Potato** (smelt a potato in a furnace).
+- 4 new Farming achievements: Green Thumb, Harvest Time, Baker, Tilling Time.
+- Note: the mod block id pool is now 191-235 (ids 236-251 are used by farming).
+
 ### v5.84.2
 - Fix: opening a cloud world on a site or device that has no copy of your inventory could save an empty inventory to your account and overwrite your real one. Empty inventories are no longer synced, an empty snapshot can never replace one with items (unless you died), and your own device's save is kept over an empty account snapshot.
 
