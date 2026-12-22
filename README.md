@@ -6,6 +6,10 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v6.1.0
+- **Villagers can be killed.** Villagers have 10 hearts' worth of health (traders 20), flash red and get knocked back. In Survival they drop food (bread, carrots, potatoes) and sometimes iron; traders drop gold and sometimes a diamond. Killed villagers stay dead in that world on your device (village life is still local to each player). New achievement: Cold Hearted.
+- **Chests in village houses.** Every village house now has a chest in its back corner with loot: food, seeds, sticks, torches, and sometimes iron, gold, a hoe or a rare diamond. The loot is the same for everyone and is rolled the first time the chest is opened or broken.
+
 ### v6.0.0 - Farming update
 - **Farming.** Craft a hoe (wooden, stone, iron or diamond: two ingots/planks/cobblestone over two sticks) and right-click grass or dirt to till farmland. Farmland turns dark and wet when water is within 4 blocks, and crops grow about twice as fast on it.
 - Plant **seeds**, **carrots** and **potatoes** on farmland. Each crop has 4 growth stages and ripens on its own over a few minutes (the world host/owner runs growth, so it works in multiplayer and cloud worlds).

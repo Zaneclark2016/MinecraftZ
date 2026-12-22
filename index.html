@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v6.0.0</title>
+<title>MinecraftZ v6.1.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -2604,6 +2604,7 @@ document.getElementById('seed').textContent = worldSeed;
 const chunks = new Map();
 const villageChunkKeys = new Set();
 const villageTraderChunkKeys = new Set();
+const villageChestKeys = new Set();   // v6.1.0: loot chests built into village houses (filled the first time they are opened or broken)
 const edits = new Map();   // active dimension edits
 let netherMode = false;
 let netherEdits = new Map();
@@ -3208,6 +3209,7 @@ function generateChunkData(cx, cz) {
         const doorX=Math.floor((x0+x1)/2);
         putRel(doorX,ground+1,z1,0);putRel(doorX,ground+2,z1,0);
         putRel(x0+1,ground+2,z0,3);putRel(x1-1,ground+2,z0,3);
+        putRel(x0+1,ground+1,z0+1,148); {const cwx=baseX+x0+1,cwz=baseZ+z0+1;if(Math.floor(cwx/CHUNK_SIZE)===cx&&Math.floor(cwz/CHUNK_SIZE)===cz)villageChestKeys.add(cwx+','+(ground+1)+','+cwz);}   // v6.1.0: a chest in the back corner of every house
         for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++)putRel(x,ground+tall+1,z,(x===x0||x===x1||z===z0||z===z1)?wall:5);
       }
       // Market stalls with colored awnings, counters, and open fronts.
@@ -4253,7 +4255,7 @@ function clearChunks() {
   villageChunkKeys.clear();
   villageTraderChunkKeys.clear();
   villagerChunks.clear();
-  villagers.length = 0;
+  villagers.length = 0; vilDead = null;
   buildQueue.length = 0;
 }
 
@@ -4891,9 +4893,27 @@ function toggleDoor(bx, by, bz) {
   if (!(lo >= 121 && lo <= 128 && hi >= 129 && hi <= 136)) return;
   setBlock(bx, ly, bz, 121 + ((lo - 121) ^ 1)); setBlock(bx, ly + 1, bz, 129 + ((hi - 129) ^ 1));
 }
+const VILLAGE_LOOT = [[282, 1, 3, 0.6], [283, 1, 4, 0.5], [284, 1, 4, 0.5], [280, 2, 6, 0.5], [281, 2, 5, 0.4], [88, 1, 2, 0.4], [20, 2, 6, 0.5], [11, 3, 8, 0.4], [26, 1, 3, 0.25], [27, 1, 2, 0.15], [28, 1, 1, 0.05], [286, 1, 1, 0.1]];
+// the same loot on every device: rolled from the chest's position
+function villageLootFor(k) {
+  const [x, y, z] = k.split(',').map(Number), c = emptyChest(), used = new Set();
+  let n = 0, slot = 0;
+  for (let i = 0; i < VILLAGE_LOOT.length * 2 && n < 5; i++) {
+    const L = VILLAGE_LOOT[i % VILLAGE_LOOT.length];
+    if (used.has(i % VILLAGE_LOOT.length)) continue;
+    if (hash2(x * 1.7 + i * 13.1, z * 2.3 - i * 7.7 + y) < L[3] * (i < VILLAGE_LOOT.length ? 1 : 0.5)) {
+      used.add(i % VILLAGE_LOOT.length);
+      c[slot * 3 % 27 + Math.floor(slot / 9)] = { id: L[0], count: L[1] + Math.floor(hash2(z * 3.1 + i, x * 1.3 - i * 5.9) * (L[2] - L[1] + 1)) };
+      slot++; n++;
+    }
+  }
+  if (!n) c[13] = { id: 282, count: 2 };
+  return c;
+}
+function chestEnsure(k) { if (!chests.has(k)) chests.set(k, villageChestKeys.has(k) ? villageLootFor(k) : emptyChest()); }
 function openChest(bx, by, bz) {
   const k = bx + ',' + by + ',' + bz;
-  if (!chests.has(k)) chests.set(k, emptyChest());
+  chestEnsure(k);
   guiChest = k; guiCart = null; openScreen('inv');
 }
 function chestChanged() {
@@ -8653,7 +8673,7 @@ function raycastTarget(rayOverride = null) {
   const eyeZ = rayOverride ? rayOverride.oz : player.z;
   const dir = rayOverride ? rayOverride.dir : getLookDir();
 
-  let hitCart = null, hitMob = null, hitPlayer = null;
+  let hitCart = null, hitMob = null, hitPlayer = null, hitVil = null;
   let bestEntDist = 5.5;
 
   for (const cart of minecarts) {
@@ -8665,6 +8685,11 @@ function raycastTarget(rayOverride = null) {
     const sc = m.sc || 1;
     const rw = m.hw ? m.hw + 0.1 : 0.4 * sc, rh = m.hh ? m.hh + 0.1 : 1.85 * sc;    const t = rayAABB(eyeX, eyeY, eyeZ, dir, m.x - rw, m.y, m.z - rw, m.x + rw, m.y + rh, m.z + rw, bestEntDist);
     if (t >= 0 && t < bestEntDist) { bestEntDist = t; hitMob = m; hitCart = null; hitPlayer = null; }
+  }
+  for (const v of villagers) {
+    if (Math.abs(v.x - eyeX) > 7 || Math.abs(v.z - eyeZ) > 7) continue;
+    const t = rayAABB(eyeX, eyeY, eyeZ, dir, v.x - 0.38, v.y, v.z - 0.38, v.x + 0.38, v.y + 1.85, v.z + 0.38, bestEntDist);
+    if (t >= 0 && t < bestEntDist) { bestEntDist = t; hitVil = v; hitMob = null; hitCart = null; }
   }
   if (pvpOn() && !ridingCart) {
     for (const q of MP.players.values()) {
@@ -8693,6 +8718,7 @@ function raycastTarget(rayOverride = null) {
     prevX = bx; prevY = by; prevZ = bz;
   }
 
+  if (hitVil && (!hitBlock || bestEntDist <= hitBlock.dist + 0.15)) return { type: 'villager', villager: hitVil };
   if (hitPlayer && (!hitBlock || bestEntDist <= hitBlock.dist + 0.15)) return { type: 'player', player: hitPlayer };
   if (hitMob && (!hitBlock || bestEntDist <= hitBlock.dist + 0.15)) return { type: 'mob', mob: hitMob };
   if (hitCart && (!hitBlock || bestEntDist <= hitBlock.dist + 0.15)) return { type: 'cart', cart: hitCart };
@@ -9166,7 +9192,7 @@ function breakBlock(bx, by, bz) {
   achBreak();
   if (isDoor(id)) { const oy = id >= 129 ? by - 1 : by + 1; if (isDoor(getBlock(bx, oy, bz))) setBlock(bx, oy, bz, 0); }
   if (isBed(id)) { const o = bedOther(bx, by, bz, id); if (isBed(getBlock(o[0], o[1], o[2]))) setBlock(o[0], o[1], o[2], 0); }
-  if (isChestLike(id)) { const ct = chests.get(bx + ',' + by + ',' + bz); if (ct) for (const sl of ct) if (sl.id) spawnDrop(bx + 0.5, by + 0.35, bz + 0.5, sl.id, sl.count); }
+  if (isChestLike(id)) { chestEnsure(bx + ',' + by + ',' + bz); const ct = chests.get(bx + ',' + by + ',' + bz); if (ct) for (const sl of ct) if (sl.id) spawnDrop(bx + 0.5, by + 0.35, bz + 0.5, sl.id, sl.count); }
   setBlock(bx, by, bz, 0);
   if (isCrop(id)) { farmHarvest(id, bx, by, bz); return; }
   if (isFarmland(id)) { if (isCrop(getBlock(bx, by + 1, bz))) breakBlock(bx, by + 1, bz); if (isSurvival()) spawnDrop(bx + 0.5, by + 0.35, bz + 0.5, 2, 1); return; }
@@ -9206,6 +9232,7 @@ function handleBreak(targetOverride) {
   if (!target) return;
   if (target.type === 'cart') { removeCart(target.cart); return; }
   if (target.type === 'mob') { attackMob(target.mob); return; }
+  if (target.type === 'villager') { attackVillager(target.villager); return; }
   if (target.type === 'player') { pvpSwing(target.player); return; }
   breakBlock(target.bx, target.by, target.bz);
 }
@@ -9226,6 +9253,11 @@ function updateMining(dt) {
   if (t.type === 'mob') {
     resetMining();
     if (attackCd <= 0) { attackMob(t.mob); attackCd = 0.45; }
+    return;
+  }
+  if (t.type === 'villager') {
+    resetMining();
+    if (attackCd <= 0) { attackVillager(t.villager); attackCd = 0.45; }
     return;
   }
   if (t.type === 'player') {
@@ -9820,8 +9852,11 @@ function makeVillagerModel(robe) {
 const villagerModel=makeVillagerModel(TILE.VILLAGER_ROBE);
 const traderModel=makeVillagerModel(TILE.WOOL_B);
 
+let vilDead = null;
+const vilDeadKey = () => 'mcz_dv_' + (currentWorld ? String(currentWorld.rid || currentWorld.id) : 'x');
+function vilDeadSet() { if (!vilDead) { try { vilDead = new Set(JSON.parse(localStorage.getItem(vilDeadKey()) || '[]')); } catch (e) { vilDead = new Set(); } } return vilDead; }
 function makeVillager(x, y, z, homeX, homeZ, role = 'villager') {
-  return { x, y, z, homeX, homeZ, role, vx: 0, vy: 0, vz: 0,
+  return { hp: role.startsWith('trader') ? 20 : 10, flash: 0, kb: 0, x, y, z, homeX, homeZ, role, vx: 0, vy: 0, vz: 0,
     yaw: Math.random() * Math.PI * 2, wt: Math.random() * 3,
     wyaw: Math.random() * Math.PI * 2, moving: false, onGround: false };
 }
@@ -9835,20 +9870,25 @@ function updateVillagers(dt) {
     for (const [lx,lz] of spots) {
       let groundY=1;
       for(let y=CHUNK_HEIGHT-2;y>=1;y--){const block=ch.data[(y*CHUNK_SIZE+lz)*CHUNK_SIZE+lx];if(block!==0){groundY=y+1;break;}}
-      villagers.push(makeVillager(ch.cx*CHUNK_SIZE+lx+0.5,groundY,ch.cz*CHUNK_SIZE+lz+0.5,
-        ch.cx*CHUNK_SIZE+8,ch.cz*CHUNK_SIZE+8,'villager'));
+      const vk = key + ':' + lx + ',' + lz;
+      if (vilDeadSet().has(vk)) continue;
+      const nv = makeVillager(ch.cx*CHUNK_SIZE+lx+0.5,groundY,ch.cz*CHUNK_SIZE+lz+0.5,
+        ch.cx*CHUNK_SIZE+8,ch.cz*CHUNK_SIZE+8,'villager'); nv.vk = vk; villagers.push(nv);
     }
     // One blue-robed traveling trader stands in the central market of each village.
     if(villageTraderChunkKeys.has(key)){
       const tx=10,tz=14;let traderY=1;
       for(let y=CHUNK_HEIGHT-2;y>=1;y--){if(ch.data[(y*CHUNK_SIZE+tz)*CHUNK_SIZE+tx]!==0){traderY=y+1;break;}}
       const tradeIndex=Math.abs((ch.cx*31+ch.cz*17))%3;
-      villagers.push(makeVillager(ch.cx*CHUNK_SIZE+tx+0.5,traderY,ch.cz*CHUNK_SIZE+tz+0.5,
-        ch.cx*CHUNK_SIZE+8,ch.cz*CHUNK_SIZE+8,'trader'+tradeIndex));
+      const tk = key + ':trader';
+      if (!vilDeadSet().has(tk)) { const nt = makeVillager(ch.cx*CHUNK_SIZE+tx+0.5,traderY,ch.cz*CHUNK_SIZE+tz+0.5,
+        ch.cx*CHUNK_SIZE+8,ch.cz*CHUNK_SIZE+8,'trader'+tradeIndex); nt.vk = tk; villagers.push(nt); }
     }
   }
   for (const v of villagers) {
     if (Math.hypot(player.x - v.x, player.z - v.z) > 90) continue;
+    if (v.flash > 0) v.flash -= dt;
+    if (v.kb > 0) { v.kb -= dt; v.vy -= 24 * dt; collideBody(v, dt, 0.28, 1.75); continue; }
     v.wt -= dt;
     if (v.wt <= 0) {
       v.wt = 2 + Math.random() * 4;
@@ -9903,6 +9943,21 @@ const MOB_DROPS = {
   pig: [[105, 1, 2, 1]], cow: [[107, 1, 2, 1], [63, 1, 1, 0.6]], sheep: [[111, 1, 2, 1], [[55, 56, 57, 58], 1, 2, 1]], chicken: [[109, 1, 1, 1], [20, 1, 2, 0.5]],
   wolf: [], skeleton: [[20, 1, 2, 0.8], [26, 1, 1, 0.08]], creeper: [[87, 1, 2, 0.7], [166, 1, 2, 0.85]], spider: [[20, 1, 1, 0.5]]
 };
+function attackVillager(v) {
+  const hid = heldId();
+  v.hp -= ((ITEM_DEFS[hid] && ITEM_DEFS[hid].damage) || 2);
+  v.flash = 0.25;
+  const dx = v.x - player.x, dz = v.z - player.z, d = Math.hypot(dx, dz) || 1;
+  v.vx = dx / d * 6; v.vz = dz / d * 6; v.vy = 4.5; v.kb = 0.35;
+  if (v.hp > 0) return;
+  const i = villagers.indexOf(v); if (i >= 0) villagers.splice(i, 1);
+  if (v.vk) { const ds = vilDeadSet(); ds.add(v.vk); try { localStorage.setItem(vilDeadKey(), JSON.stringify([...ds])); } catch (e) {} }
+  try { achGrant('villkill'); } catch (e) {}
+  if (!isSurvival()) return;
+  const drop = (id, lo, hi, ch) => { if (Math.random() < ch) spawnDrop(v.x, v.y + 0.6, v.z, id, lo + Math.floor(Math.random() * (hi - lo + 1))); };
+  if (v.role.startsWith('trader')) { drop(27, 1, 3, 0.8); drop(28, 1, 1, 0.3); drop(282, 1, 3, 0.7); }
+  else { drop(282, 1, 2, 0.6); drop(283, 1, 2, 0.4); drop(284, 1, 2, 0.4); drop(26, 1, 1, 0.12); }
+}
 function attackMob(m) {
   if (m.kind === 'passive') m.panic = 6;
   else if (m.kind === 'neutral') { for (const o of mobs) if (o.type === m.type && Math.hypot(o.x - m.x, o.z - m.z) < 12) o.angry = 20; }
@@ -10457,6 +10512,7 @@ const ACH = [
   ['harvest', 'Harvest Time', 'Harvest a fully grown crop', 'Farming'],
   ['bread', 'Baker', 'Craft bread', 'Farming'],
   ['hoe', 'Tilling Time', 'Craft a hoe', 'Farming'],
+  ['villkill', 'Cold Hearted', 'Defeat a villager', 'Exploring'],
   ['walk1000', 'Explorer', 'Travel 1,000 blocks on foot', 'Exploring'],
   ['walk10000', 'Globetrotter', 'Travel 10,000 blocks on foot', 'Exploring'],
   ['time30', 'Settling In', 'Play for 30 minutes', 'Exploring'],
@@ -11738,7 +11794,7 @@ function loop(now) {
     gl.bindVertexArray(v.role.startsWith('trader') ? traderModel.vao : villagerModel.vao);
     gl.uniform3f(uOffsetLoc, v.x, v.y, v.z);
     gl.uniform1f(uYawLoc, v.yaw);
-    gl.uniform1f(uFlashLoc, 0);
+    gl.uniform1f(uFlashLoc, v.flash > 0 ? 0.5 : 0);
     gl.drawArrays(gl.TRIANGLES, 0, villagerModel.count);
   }
 
