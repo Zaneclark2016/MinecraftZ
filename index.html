@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v5.85.0</title>
+<title>MinecraftZ v6.0.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -620,7 +620,7 @@ const TILE = {
   CMD: 232, CMD_ON: 233,                         // v5.60: command block (row 29)
   CRAFT_TOP: 207, CRAFT_SIDE: 159                // v5.45: crafting table
 };
-Object.assign(TILE, {   // v5.85.0: farming (rows 38-41)
+Object.assign(TILE, {   // v6.0.0: farming (rows 38-41)
   FARM_DRY: 304, FARM_WET: 305, CROP_NONE: 306,
   WHEAT0: 307, WHEAT1: 308, WHEAT2: 309, WHEAT3: 310,
   CARROT0: 311, CARROT1: 312, CARROT2: 313, CARROT3: 314,
@@ -1176,7 +1176,7 @@ atlasCanvas.height = ROWS * T;
   art(TILE.S_PICK, PICK_ROWS, { p: STONE_MAT.mid, k: WK });
   art(TILE.S_AXE, AXE_ROWS, { a: STONE_MAT.mid, e: STONE_MAT.hi, k: WK });
 
-  // v5.85.0: farming sprites
+  // v6.0.0: farming sprites
   const hh = (x, y, k) => { let n = (x * 374761393 + y * 668265263 + k * 2147483647) | 0; n = (n ^ (n >> 13)) * 1274126177; return ((n ^ (n >> 16)) & 255) / 255; };
   paint(TILE.CROP_NONE, () => [0, 0, 0, 0]);
   paint(TILE.FARM_DRY, (x, y) => { const n = Math.round(hh(x, y, 1) * 14); const f = (y % 4 === 1) ? -16 : 0; return [118 + n + f, 80 + n + f, 48 + n + f]; });
@@ -1476,7 +1476,7 @@ BLOCK_MAP[255] = { id: 255, name: 'Crafting Table', top: TILE.CRAFT_TOP, side: T
 const CRAFT_TABLE = 255, FURNACE = 254;
 BLOCK_MAP[254] = { id: 254, name: 'Furnace', top: TILE.COBBLE, side: TILE.F_OFF, bot: TILE.COBBLE, icon: TILE.F_OFF, solid: true, transparent: false };
 
-// v5.85.0: farming blocks. 236 dry farmland, 237 wet farmland; crops are 4 growth stages each (wheat 238-241, carrot 242-245, potato 246-249)
+// v6.0.0: farming blocks. 236 dry farmland, 237 wet farmland; crops are 4 growth stages each (wheat 238-241, carrot 242-245, potato 246-249)
 BLOCK_MAP[236] = { id: 236, name: 'Farmland', top: TILE.FARM_DRY, side: TILE.DIRT, bot: TILE.DIRT, icon: TILE.FARM_DRY, solid: true, transparent: true, hidden: true };
 BLOCK_MAP[237] = { id: 237, name: 'Wet Farmland', top: TILE.FARM_WET, side: TILE.DIRT, bot: TILE.DIRT, icon: TILE.FARM_WET, solid: true, transparent: true, hidden: true };
 const CROP_KINDS = [{ k: 'wheat', base: 238, t: 'WHEAT', name: 'Wheat Crop' }, { k: 'carrot', base: 242, t: 'CARROT', name: 'Carrot Crop' }, { k: 'potato', base: 246, t: 'POTATO', name: 'Potato Crop' }];
@@ -2277,7 +2277,7 @@ const ITEM_DEFS = {
   166: { id: 166, name: 'Gunpowder', icon: TILE.GUNPOWDER_ICON },
   256: { id: 256, name: 'Flint', icon: TILE.FLINT },
   257: { id: 257, name: 'Elytra', icon: TILE.ELYTRA, armor: 'chest', points: 0 },   // v5.41: an item only (never a block), so it can sit above the 0-255 block ids
-  // v5.85.0: farming (item-only ids)
+  // v6.0.0: farming (item-only ids)
   280: { id: 280, name: 'Seeds', icon: TILE.SEEDS },
   281: { id: 281, name: 'Wheat', icon: TILE.WHEAT_I },
   282: { id: 282, name: 'Bread', icon: TILE.BREAD, food: 6 },
@@ -4723,7 +4723,7 @@ for (const [m, sw, pk, ax, hm, ch] of [
 }
 shaped(165, 1, ['GSG', 'SGS', 'GSG'], { G: 166, S: 13 });   // TNT: 5 gunpowder + 4 sand
 shapeless(115, 1, [26, 256]);
-shaped(286, 1, ['MM', '.S', '.S'], { M: 5, S: 20 }); shaped(287, 1, ['MM', '.S', '.S'], { M: 48, S: 20 }); shaped(288, 1, ['MM', '.S', '.S'], { M: 26, S: 20 }); shaped(289, 1, ['MM', '.S', '.S'], { M: 28, S: 20 });   // v5.85.0: hoes
+shaped(286, 1, ['MM', '.S', '.S'], { M: 5, S: 20 }); shaped(287, 1, ['MM', '.S', '.S'], { M: 48, S: 20 }); shaped(288, 1, ['MM', '.S', '.S'], { M: 26, S: 20 }); shaped(289, 1, ['MM', '.S', '.S'], { M: 28, S: 20 });   // v6.0.0: hoes
 shaped(282, 1, ['WWW'], { W: 281 });   // bread: 3 wheat in a row
 shaped(254, 1, ['CCC', 'C.C', 'CCC'], { C: 48 });   // Furnace: 8 cobblestone in a ring (needs a Crafting Table)
 shaped(255, 1, ['PP', 'PP'], { P: 5 });   // Crafting Table: 4 planks (fits the 2x2 hand grid)
@@ -9100,7 +9100,7 @@ function mineSpeed(id) {
 }
 
 
-// ===== v5.85.0: Farming =====
+// ===== v6.0.0: Farming =====
 function farmWatered(x, y, z) {
   for (let dx = -4; dx <= 4; dx++) for (let dz = -4; dz <= 4; dz++) for (let dy = 0; dy <= 1; dy++) if (isWater(getBlock(x + dx, y + dy, z + dz))) return true;
   return false;
@@ -9170,7 +9170,7 @@ function breakBlock(bx, by, bz) {
   setBlock(bx, by, bz, 0);
   if (isCrop(id)) { farmHarvest(id, bx, by, bz); return; }
   if (isFarmland(id)) { if (isCrop(getBlock(bx, by + 1, bz))) breakBlock(bx, by + 1, bz); if (isSurvival()) spawnDrop(bx + 0.5, by + 0.35, bz + 0.5, 2, 1); return; }
-  if (isSurvival() && id === 1 && Math.random() < 0.14) { const r = Math.random(); spawnDrop(bx + 0.5, by + 0.35, bz + 0.5, r < 0.7 ? 280 : r < 0.85 ? 283 : 284, 1); }   // v5.85.0: seeds from grass
+  if (isSurvival() && id === 1 && Math.random() < 0.14) { const r = Math.random(); spawnDrop(bx + 0.5, by + 0.35, bz + 0.5, r < 0.7 ? 280 : r < 0.85 ? 283 : 284, 1); }   // v6.0.0: seeds from grass
   if (isSurvival() && ORE_DROP[id]) {
     const h = heldId();
     const ok = canMineBlock(id);

@@ -6,7 +6,7 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
-### v5.85.0
+### v6.0.0 - Farming update
 - **Farming.** Craft a hoe (wooden, stone, iron or diamond: two ingots/planks/cobblestone over two sticks) and right-click grass or dirt to till farmland. Farmland turns dark and wet when water is within 4 blocks, and crops grow about twice as fast on it.
 - Plant **seeds**, **carrots** and **potatoes** on farmland. Each crop has 4 growth stages and ripens on its own over a few minutes (the world host/owner runs growth, so it works in multiplayer and cloud worlds).
 - Harvest ripe wheat for wheat + seeds, and ripe carrots/potatoes for 1-3 each. Seeds, carrots and potatoes sometimes drop from breaking grass in Survival.
