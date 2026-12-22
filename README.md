@@ -6,6 +6,9 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v6.1.2
+- `/tp <username>` teleports you to another player in the world. It is for supervisors and higher only (everyone else can still use `/tp <x> <y> <z>`). It is in the /help list.
+
 ### v6.1.1
 - Fix: crops grew far too slowly (about an hour). They now ripen in roughly 3 minutes on wet farmland and 5-6 minutes on dry farmland. Crops only grow while you are within about 16 blocks (and 6 blocks up or down) of them.
 

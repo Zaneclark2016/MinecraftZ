@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v6.1.1</title>
+<title>MinecraftZ v6.1.2</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -5853,6 +5853,7 @@ const CMD_DOCS = [
   { u: '/random <name> <min> <max>', d: 'Picks a whole number from min to max and stores it in a variable, ready for /if var and $name.', e: ['/random roll 1 6', '/if var roll = 6 /give diamond', '/say You rolled $roll'] },
   { u: '/call <x> <y> <z>', d: 'Runs the script in another command block, even if it has no power, then carries on with your lines. ~ is relative to the block being called. Calls can nest 8 deep and 100 jumps per run, so loops stop themselves.', e: ['/call 10 64 10', '/call ~ ~2 ~'] },
   { u: '/give <item> [count]', d: 'Puts items in your inventory. Use a name (or part of one) or an id number. Count is 1 to 576.', e: ['/give diamond 5', '/give iron sword', '/give 28 3'] },
+  { u: '/tp <player>', d: 'Supervisor and higher only. Teleports you to that player.', e: ['/tp Steve'] },
   { u: '/tp <x> <y> <z>', d: 'Teleports you. A ~ means "relative to the command block" (or to you when typed in chat).', e: ['/tp 0 40 0', '/tp ~ ~10 ~'] },
   { u: '/setblock <x> <y> <z> <block>', d: 'Places a block (or air to remove one). Use a block name or id.', e: ['/setblock ~ ~1 ~ glass', '/setblock 10 20 10 air'] },
   { u: '/summon <mob> [count]', d: 'Spawns up to 10 mobs next to the command block (or you). Mobs: ' + CMD_MOBS.join(', ') + '. Host only in multiplayer.', e: ['/summon pig 3', '/summon creeper'] },
@@ -6150,6 +6151,16 @@ function cmdExec(line, ctx) {
     const left = addItem(id, n);
     renderHotbar(); try { if (screen === 'inv') renderInv(); } catch (e) {}
     return 'Gave ' + (n - left) + ' ' + itemInfo(id).name + (left ? ' (inventory full)' : '') + '.';
+  }
+  if (cmd === 'tp' && parts.length === 1 && !ctx.block && !/^[~\-+.\d]/.test(parts[0])) {   // v6.1.2: /tp <username> (supervisor and up)
+    if (adRank() < 2) return 'Only supervisors and above can teleport to a player.';
+    const want = parts[0].toLowerCase().replace(/^@/, '');
+    const here = [...cloudVisiblePlayers()].filter((q) => q && Number.isFinite(q.x) && String(q.name || '').toLowerCase() !== myName().toLowerCase());
+    const q = here.find((e) => String(e.name).toLowerCase() === want) || here.find((e) => String(e.name).toLowerCase().startsWith(want));
+    if (!q) return 'No player called "' + parts[0] + '" is here.';
+    if (q.dim !== undefined && (q.dim === 1) !== !!netherMode) return q.name + ' is in a different dimension.';
+    player.x = q.x; player.y = q.y; player.z = q.z; player.vx = 0; player.vy = 0; player.vz = 0;
+    return 'Teleported to ' + q.name + '.';
   }
   if (cmd === 'tp') {
     const x = cmdCoord(parts[0], ox), y = cmdCoord(parts[1], oy), z = cmdCoord(parts[2], oz);
