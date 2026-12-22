@@ -6,6 +6,9 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v6.1.1
+- Fix: crops grew far too slowly (about an hour). They now ripen in roughly 3 minutes on wet farmland and 5-6 minutes on dry farmland. Crops only grow while you are within about 16 blocks (and 6 blocks up or down) of them.
+
 ### v6.1.0
 - **Villagers can be killed.** Villagers have 10 hearts' worth of health (traders 20), flash red and get knocked back. In Survival they drop food (bread, carrots, potatoes) and sometimes iron; traders drop gold and sometimes a diamond. Killed villagers stay dead in that world on your device (village life is still local to each player). New achievement: Cold Hearted.
 - **Chests in village houses.** Every village house now has a chest in its back corner with loot: food, seeds, sticks, torches, and sometimes iron, gold, a hoe or a rare diamond. The loot is the same for everyone and is rolled the first time the chest is opened or broken.
