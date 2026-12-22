@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v6.1.4</title>
+<title>MinecraftZ v6.1.5</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -2531,6 +2531,7 @@ uniform float uBright;
 uniform vec3 uSky;
 uniform float uFlash;
 uniform float uWhite;
+uniform float uPoison;
 uniform float uAlpha;
 out vec4 fragColor;
 void main() {
@@ -2545,6 +2546,7 @@ void main() {
   vec3 warm = mix(vec3(1.0), vec3(1.15, 0.92, 0.68), clamp(bl - day, 0.0, 1.0));
   vec3 col = t.rgb * vLight * lm * warm;
   col = mix(col, vec3(1.0, 0.15, 0.15), uFlash);
+  col = mix(col, vec3(0.25, 0.9, 0.2), uPoison);
   col = mix(col, vec3(1.0), uWhite);
   col = mix(col, uSky, vFog);
   fragColor = vec4(col, uAlpha);
@@ -2575,6 +2577,7 @@ const uBrightLoc = gl.getUniformLocation(prog, 'uBright');
 const uSkyLoc = gl.getUniformLocation(prog, 'uSky');
 const uFlashLoc = gl.getUniformLocation(prog, 'uFlash');
 const uWhiteLoc = gl.getUniformLocation(prog, 'uWhite');
+const uPoisonLoc = gl.getUniformLocation(prog, 'uPoison');
 const uAlphaLoc = gl.getUniformLocation(prog, 'uAlpha');
 gl.uniform1f(uAlphaLoc, 1.0);
 gl.uniform1i(gl.getUniformLocation(prog, 'uTex'), 0);
@@ -7683,7 +7686,7 @@ function eatStep(dt) {
   if (handState.eat >= 1) {
     handState.eat = 0;
     const it = ITEM_DEFS[id];
-    if (it && it.food && isSurvival() && hp < maxHp) { hp = Math.min(maxHp, hp + it.food); renderHearts(); consumeHeld(); }
+    if (it && it.food && isSurvival() && (hp < maxHp || poisonT > 0)) { hp = Math.min(maxHp, hp + it.food); renderHearts(); consumeHeld(); if (poisonT > 0) curePoison(true); }
     return 0;
   }
   return handState.eat;
@@ -8918,7 +8921,7 @@ function handleUseOrPlace(viaKey, targetOverride) {
 
   if (farmUse(item, target)) return;
   if (item.food) {
-    if (isSurvival() && hp < maxHp) startEating(item);
+    if (isSurvival() && (hp < maxHp || poisonT > 0)) startEating(item);
     return;
   }
   if (item.id === 85) {
@@ -10316,10 +10319,31 @@ const BRAWL_MOBS = {
   boss:   { hp: 320, speed: 1.6, dmg: 14, sc: 2.0, pts: 150 }
 };
 function brawlShoot(m) {
+  if (m.poisonous === undefined) m.poisonous = Math.random() < 0.005;   // v6.1.5: 1 skeleton in 200 shoots poison arrows
   const ox = m.x, oy = m.y + 1.5, oz = m.z;
   const dx = player.x - ox, dz = player.z - oz, dist = Math.hypot(dx, dz) || 1, sp = 16, t = dist / sp, g = 8;
   const ty = player.y + 1.0;
-  arrows.push({ x: ox, y: oy, z: oz, vx: dx / dist * sp, vz: dz / dist * sp, vy: (ty - oy + 0.5 * g * t * t) / t, age: 0, yaw: Math.atan2(dx, dz), pitch: 0, dmg: Math.round(5 * (1 + 0.04 * (Math.max(1, brawl.wave) - 1))) });
+  arrows.push({ x: ox, y: oy, z: oz, vx: dx / dist * sp, vz: dz / dist * sp, vy: (ty - oy + 0.5 * g * t * t) / t, age: 0, poison: !!m.poisonous, yaw: Math.atan2(dx, dz), pitch: 0, dmg: Math.round(5 * (1 + 0.04 * (Math.max(1, brawl.wave) - 1))) });
+}
+// ===== v6.1.5: poison arrows (1 skeleton in 200). Poison lasts 7 seconds and is cured by eating anything =====
+let poisonT = 0, poisonTick1 = 0, poisonEl = null;
+function poisonPlayer() {
+  if (poisonT <= 0) { try { mpToast('You are poisoned! Eat something to cure it.'); } catch (e) {} }
+  poisonT = 7; poisonTick1 = 1;
+}
+function curePoison(eaten) { poisonT = 0; if (poisonEl) poisonEl.style.display = 'none'; if (eaten) { try { mpToast('Poison cured.'); } catch (e) {} } }
+function poisonUpdate(dt) {
+  if (poisonT <= 0) return;
+  if (deadTimer > 0 || !isSurvival()) { curePoison(false); return; }
+  poisonT -= dt; poisonTick1 -= dt;
+  if (poisonTick1 <= 0) { poisonTick1 += 1; if (hp > 1) damagePlayer(1, true, 'were poisoned by a skeleton'); }   // poison hurts but never kills
+  if (!poisonEl) {
+    poisonEl = document.createElement('div');
+    poisonEl.style.cssText = 'position:fixed;left:50%;top:56px;transform:translateX(-50%);z-index:30;padding:5px 14px;border-radius:14px;background:rgba(40,120,30,0.85);color:#d6ffc8;font:600 14px system-ui,sans-serif;pointer-events:none;display:none';
+    document.body.appendChild(poisonEl);
+  }
+  if (poisonT <= 0) { curePoison(false); return; }
+  poisonEl.style.display = ''; poisonEl.textContent = 'Poisoned ' + Math.ceil(poisonT) + 's - eat to cure it';
 }
 function updateArrows(dt) {
   for (let i = arrows.length - 1; i >= 0; i--) {
@@ -10339,6 +10363,7 @@ function updateArrows(dt) {
     let dead = a.age > 10;
     if (!dead && deadTimer <= 0 && Math.abs(a.x - player.x) < 0.45 && Math.abs(a.z - player.z) < 0.45 && a.y > player.y - 0.1 && a.y < player.y + 1.85) {
       damagePlayer(a.dmg, false, a.cause || 'were shot by a skeleton'); dead = true;
+      if (a.poison && deadTimer <= 0 && isSurvival()) poisonPlayer();
     }
     if (dead) arrows.splice(i, 1);
   }
@@ -11668,6 +11693,7 @@ function loop(now) {
     pkTrack();
     achTick(dt);
     farmTick(dt);
+    poisonUpdate(dt);
     updateMinecarts(dt);
     modTick(dt);
     updateVillagers(dt);
@@ -11819,7 +11845,9 @@ function loop(now) {
     gl.uniform3f(uOffsetLoc, m.x, m.y, m.z);
     gl.uniform1f(uYawLoc, m.yaw);
     gl.uniform1f(uFlashLoc, m.flash > 0 ? 0.5 : 0);
+    if (m.poisonous) gl.uniform1f(uPoisonLoc, 0.5);
     gl.drawArrays(gl.TRIANGLES, 0, mm.count);
+    if (m.poisonous) gl.uniform1f(uPoisonLoc, 0);
   }
   gl.uniform1f(uFlashLoc, 0);
   if (tnts.length) {
@@ -11841,7 +11869,9 @@ function loop(now) {
       gl.uniform3f(uOffsetLoc, a.x, a.y, a.z);
       if (a.stuck) { gl.uniform1f(uYawLoc, a.yaw || 0); gl.uniform1f(uPivotYLoc, 0); gl.uniform1f(uSwingLoc, -(a.pitch || 0)); }
       else { a.yaw = Math.atan2(a.vx, a.vz); gl.uniform1f(uYawLoc, a.yaw); gl.uniform1f(uPivotYLoc, 0); gl.uniform1f(uSwingLoc, -(a.pitch || 0)); }   // nose follows the arc
+      if (a.poison) gl.uniform1f(uPoisonLoc, 0.8);
       gl.drawArrays(gl.TRIANGLES, 0, arrowModel.count);
+      if (a.poison) gl.uniform1f(uPoisonLoc, 0);
       gl.uniform1f(uSwingLoc, 0);
     }
   }

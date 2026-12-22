@@ -6,6 +6,9 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v6.1.5
+- **Poison arrows.** 1 skeleton in 200 (0.5%) is a poison skeleton: it and its arrows have a green tint. A hit poisons you for 7 seconds, costing 1 health a second (poison never takes your last heart). Eating any food cures it right away, even at full health.
+
 ### v6.1.4
 - Skeleton arrows now lose their speed after flying 20 blocks and drop straight down to the ground, so they can't hit anything farther away than that.
 
