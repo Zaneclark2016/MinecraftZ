@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v6.1.2</title>
+<title>MinecraftZ v6.1.3</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -9527,13 +9527,13 @@ function skyDraw(proj, view) {
   const moonD = [-sunD[0], -sunD[1], -sunD[2]];
   quad(sunD, 15, 0); quad(moonD, 11, 30);
   gl.bindBuffer(gl.ARRAY_BUFFER, skyBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, skyData);
-  if (sunD[1] > -0.25) {
-    const horiz = Math.min(1, (sunD[1] + 0.25) * 4);
+  if (sunD[1] >= 0) {   // v6.1.3: only whichever one is above the horizon is drawn, so the sun and moon are never in the sky together
+    const horiz = Math.min(1, sunD[1] * 6);
     gl.uniform1i(skyLoc.uKind, 0); gl.uniform1f(skyLoc.uAlpha, wet * horiz);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
   }
-  if (moonD[1] > -0.25) {
-    const horiz = Math.min(1, (moonD[1] + 0.25) * 4);
+  if (moonD[1] > 0) {
+    const horiz = Math.min(1, moonD[1] * 6);
     gl.uniform1i(skyLoc.uKind, 1); gl.uniform1f(skyLoc.uAlpha, wet * horiz * Math.min(1, 0.25 + night));
     gl.uniform1f(skyLoc.uPhase, (Math.floor(typeof dayCount === 'number' ? dayCount : 0) % 8 + 8) % 8);
     gl.drawArrays(gl.TRIANGLES, 6, 6);

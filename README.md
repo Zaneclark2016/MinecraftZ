@@ -6,6 +6,9 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v6.1.3
+- The sun and moon are never in the sky at the same time: only the one above the horizon is drawn, and each fades in as it rises and out as it sets.
+
 ### v6.1.2
 - `/tp <username>` teleports you to another player in the world. It is for supervisors and higher only (everyone else can still use `/tp <x> <y> <z>`). It is in the /help list.
 
