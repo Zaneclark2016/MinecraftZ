@@ -6,6 +6,9 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v6.1.4
+- Skeleton arrows now lose their speed after flying 20 blocks and drop straight down to the ground, so they can't hit anything farther away than that.
+
 ### v6.1.3
 - The sun and moon are never in the sky at the same time: only the one above the horizon is drawn, and each fades in as it rises and out as it sets.
 
