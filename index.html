@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v6.2.0</title>
+<title>MinecraftZ v6.2.1</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -7697,18 +7697,24 @@ function startEating(item) {
   if (handState.eat > 0) return;
   handState.eat = 0.0001; handState.eatId = item.id; handState.crunch = 0;
 }
-function playCrunch() {
+// v6.2.1: soft filtered noise with faded edges (the old single sharp burst sounded like a gunshot)
+function playRustle(len, cutoff, vol, grains) {
   if (settings.sound === false) return;
   try {
     if (!sfxCtx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; sfxCtx = new AC(); }
     if (sfxCtx.state === 'suspended') sfxCtx.resume();
-    const now = sfxCtx.currentTime, n = Math.floor(sfxCtx.sampleRate * 0.07), buf = sfxCtx.createBuffer(1, n, sfxCtx.sampleRate), d = buf.getChannelData(0);
-    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.5);
+    const rate = sfxCtx.sampleRate, n = Math.floor(rate * len), buf = sfxCtx.createBuffer(1, n, rate), d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) {
+      const g = (i / n * grains) % 1;                        // position inside the current little grain
+      d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * g) ** 2 * Math.sin(Math.PI * i / n);
+    }
     const src = sfxCtx.createBufferSource(), f = sfxCtx.createBiquadFilter(), g = sfxCtx.createGain();
-    src.buffer = buf; f.type = 'bandpass'; f.frequency.value = 900 + Math.random() * 900; f.Q.value = 0.8; g.gain.value = 0.35;
-    src.connect(f); f.connect(g); g.connect(sfxCtx.destination); src.start(now);
+    src.buffer = buf; f.type = 'lowpass'; f.frequency.value = cutoff * (0.85 + Math.random() * 0.3); f.Q.value = 0.5; g.gain.value = vol;
+    src.connect(f); f.connect(g); g.connect(sfxCtx.destination); src.start(sfxCtx.currentTime);
   } catch (e) {}
 }
+function playCrunch() { playRustle(0.13, 1500, 0.16, 4); }   // a few tiny munches
+function playTill() { playRustle(0.24, 650, 0.22, 7); }      // a low, soft scrape through dirt
 // Advances the eating timer; returns 0..1 progress (0 when not eating). Heals and uses the item up when the meal is finished.
 function eatStep(dt) {
   if (handState.eat <= 0) return 0;
@@ -9198,7 +9204,7 @@ function farmUse(item, target) {
     if ((target.id === 1 || target.id === 2) && getBlock(target.bx, target.by + 1, target.bz) === 0) {
       setBlock(target.bx, target.by, target.bz, farmWatered(target.bx, target.by, target.bz) ? 237 : 236);
       if (!handState.swing) handState.swing = 0.0001;
-      try { playCrunch(); } catch (e) {}
+      try { playTill(); } catch (e) {}
       wearHeld(1);
     }
     return true;
