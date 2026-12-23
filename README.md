@@ -6,6 +6,11 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v6.2.0
+- **Tools wear out.** Every sword, pickaxe, axe, hoe and Flint and Steel has a bar that goes from green (good) through yellow to red (nearly broken), and breaks when it runs out. Uses before breaking: wood 60, stone 132, gold 33, copper 190, iron 250, obsidian 900, diamond 1561, netherite 2031, Flint and Steel 64.
+- Mining and hitting cost 1 use; the wrong kind of tool for the job (a sword on blocks, a pickaxe or axe as a weapon) costs 2. Wear stays with the tool in chests, drops and saves. Creative, Arena and Waves don't wear tools.
+- Flint and Steel is no longer used up by lighting a Nether portal; it loses one use instead.
+
 ### v6.1.7
 - Crops take three times as long to grow: about 8 minutes on wet farmland and 15 minutes on dry farmland.
 

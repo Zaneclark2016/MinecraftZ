@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v6.1.7</title>
+<title>MinecraftZ v6.2.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -161,6 +161,11 @@
   .rbgrid .islot { width: 26px; height: 26px; }
   .rbgrid .islot img { width: 20px; height: 20px; }
   #rbList { max-height: 56vh; overflow: auto; margin-top: 8px; }
+  .dur { position: absolute; left: 6px; right: 6px; bottom: 3px; height: 4px; background: #111; border-radius: 2px; overflow: hidden; pointer-events: none; }
+  .dur i { display: block; height: 100%; }
+  .slot .dur { bottom: 1px; height: 3px; }
+  .slot:has(.dur) .slot-icon { width: 26px; height: 26px; margin-bottom: 0; }
+  .slot:has(.dur) { padding-bottom: 3px; box-sizing: border-box; }
   .islot {
     width: 44px; height: 44px; background: #444; border: 2px solid #666; border-radius: 4px;
     position: relative; cursor: pointer; display: flex; align-items: center; justify-content: center;
@@ -1507,10 +1512,10 @@ function thinHit(id, rx, ry, rz) {
 }
 const chests = new Map();   // "x,y,z" -> 27 slots {id,count}
 const emptyChest = () => Array.from({ length: 27 }, () => ({ id: 0, count: 0 }));
-const chestStr = (a) => a.map((s) => s.id ? s.id + ':' + s.count : '').join(',');
+const chestStr = (a) => a.map((s) => s.id ? s.id + ':' + s.count + (s.w > 0 ? ':' + s.w : '') : '').join(',');
 function chestParse(str) {
   const a = emptyChest();
-  String(str || '').split(',').slice(0, 27).forEach((t, i) => { const m = /^(\d+):(\d+)$/.exec(t); if (m && BLOCK_MAP[+m[1]] || m && ITEM_DEFS[+m[1]]) { a[i].id = +m[1]; a[i].count = Math.min(64, +m[2]); } });
+  String(str || '').split(',').slice(0, 27).forEach((t, i) => { const m = /^(\d+):(\d+)(?::(\d+))?$/.exec(t); if (m && BLOCK_MAP[+m[1]] || m && ITEM_DEFS[+m[1]]) { a[i].id = +m[1]; a[i].count = Math.min(64, +m[2]); if (m[3]) a[i].w = Math.min(1e4, +m[3]); } });
   return a;
 }
 const chestKeyOk = (k) => typeof k === 'string' && /^-?\d+,\d+,-?\d+$/.test(k);
@@ -2426,14 +2431,42 @@ let pFl = { w: false, l: false, head: null }, airLeft = 10, airT = 1, lavaT = 0,
 function getBar() { return isSurvival() ? inv.slice(0, 9) : creativeBar; }
 function heldSlot() { return isSurvival() ? inv[selectedSlot] : creativeBar[selectedSlot]; }
 function heldId() { return heldSlot().id; }
+// ===== v6.2.0: tool durability. A tool slot carries w = how many uses it has worn =====
+const DUR_BY_MATERIAL = { Wooden: 60, Stone: 132, Gold: 33, Copper: 190, Iron: 250, Obsidian: 900, Diamond: 1561, Netherite: 2031 };
+function toolMax(id) {
+  const it = ITEM_DEFS[id];
+  if (!it) return 0;
+  if (it.tool === 'igniter') return 64;
+  if (it.tool !== 'sword' && it.tool !== 'pick' && it.tool !== 'axe' && it.tool !== 'hoe') return 0;
+  return DUR_BY_MATERIAL[String(it.name).split(' ')[0]] || 250;
+}
+// wear the held tool by n uses; it breaks when worn out (Survival only, not in Arena or Waves)
+function wearHeld(n) {
+  if (!isSurvival() || arenaWorld || brawlWorld) return;
+  const s = heldSlot(), max = toolMax(s.id);
+  if (!max) return;
+  s.w = (s.w || 0) + n;
+  if (s.w >= max) {
+    mpToast('Your ' + itemInfo(s.id).name + ' broke!');
+    try { playCrunch(); } catch (e) {}
+    s.id = 0; s.count = 0; s.w = 0;
+  }
+  renderHotbar();
+}
+function durBar(s) {
+  const max = isSurvival() && s ? toolMax(s.id) : 0;
+  if (!max) return '';
+  const left = Math.max(0, Math.min(1, 1 - (s.w || 0) / max));
+  return `<div class="dur"><i style="width:${Math.max(4, Math.round(left * 100))}%;background:hsl(${Math.round(left * 120)},85%,48%)"></i></div>`;
+}
 function countItem(id) { let n = 0; for (const s of inv) if (s.id === id) n += s.count; return n; }
 const known = new Set();   // every item type you have ever carried (survival); a recipe unlocks once all its materials are known
-function addItem(id, count = 1) {
+function addItem(id, count = 1, w = 0) {
   if (id && count > 0) achItem(id);
   if (id && count > 0) known.add(id);
   const max = stackMax(id);
   for (const s of inv) if (count > 0 && s.id === id && s.count < max) { const a = Math.min(max - s.count, count); s.count += a; count -= a; }
-  for (const s of inv) if (count > 0 && s.id === 0) { const a = Math.min(max, count); s.id = id; s.count = a; count -= a; }
+  for (const s of inv) if (count > 0 && s.id === 0) { const a = Math.min(max, count); s.id = id; s.count = a; s.w = w; count -= a; }
   return count;
 }
 function removeItem(id, count) {
@@ -2473,6 +2506,7 @@ function renderHotbar() {
     if (it) {
       html += `<div class="slot-icon" style="background-image:url(${tileIconURL(it.icon)});${s.id === 3 ? 'background-color:rgba(178,235,242,0.45);' : ''}"></div>`;
       html += `<span style="font-size:9px;text-align:center;line-height:1.1">${it.name}</span>`;
+      html += durBar(s);
       if (isSurvival() && s.count > 1) html += `<span style="position:absolute;right:4px;top:3px;font-weight:bold;font-size:12px;text-shadow:1px 1px 0 #000">${s.count}</span>`;
     }
     div.innerHTML = html;
@@ -4432,8 +4466,8 @@ function closeScreen() {
   guiCart = null; guiChest = null; craftTable = false;
   if (screen === 'inv') returnCraftGrid();
   if (screen === 'inv' && cursor.id) {
-    const left = addItem(cursor.id, cursor.count);
-    if (left > 0) spawnDrop(player.x, player.y + 1.2, player.z, cursor.id, left);
+    const left = addItem(cursor.id, cursor.count, cursor.w || 0);
+    if (left > 0) spawnDrop(player.x, player.y + 1.2, player.z, cursor.id, left, false, cursor.w);
     cursor = { id: 0, count: 0 };
   }
   const wasInv = screen === 'inv' || screen === 'book' || screen === 'sign' || screen === 'shop' || screen === 'chat' || screen === 'ttt';
@@ -4774,8 +4808,8 @@ function takeCraftOutput() {
 function returnCraftGrid() {
   for (const s of craftGrid) {
     if (s.id && s.count > 0) {
-      const left = addItem(s.id, s.count);
-      if (left > 0) spawnDrop(player.x, player.y + 1.2, player.z, s.id, left);
+      const left = addItem(s.id, s.count, s.w || 0);
+      if (left > 0) spawnDrop(player.x, player.y + 1.2, player.z, s.id, left, false, s.w);
     }
     s.id = 0; s.count = 0;
   }
@@ -4784,13 +4818,13 @@ function slotRight(arr, i) {
   const s = arr[i];
   if (cursor.id) {
     if (!s.id || (s.id === cursor.id && stackMax(s.id) > 1 && s.count < stackMax(s.id))) {
-      if (!s.id) { s.id = cursor.id; s.count = 0; }
+      if (!s.id) { s.id = cursor.id; s.count = 0; s.w = cursor.w || 0; }
       s.count++; cursor.count--;
       if (cursor.count <= 0) cursor = { id: 0, count: 0 };
     }
   } else if (s.id) {
     const take = Math.ceil(s.count / 2);
-    cursor = { id: s.id, count: take };
+    cursor = { id: s.id, count: take, w: s.w || 0 };
     s.count -= take;
     if (s.count <= 0) { s.id = 0; s.count = 0; }
   }
@@ -4821,8 +4855,8 @@ function slotClick(arr, i) {
     s.count += a; cursor.count -= a;
     if (!cursor.count) cursor.id = 0;
   } else {
-    const t = { id: s.id, count: s.count };
-    s.id = cursor.id; s.count = cursor.count;
+    const t = { id: s.id, count: s.count, w: s.w || 0 };
+    s.id = cursor.id; s.count = cursor.count; s.w = cursor.w || 0;
     cursor = t;
   }
 }
@@ -4842,7 +4876,7 @@ function slotEl(s, selected) {
   d.className = 'islot' + (selected ? ' sel' : '');
   if (s && s.id) {
     d.innerHTML = `<img src="${tileIconURL(itemInfo(s.id).icon)}" alt="">` +
-      (s.count > 1 && isSurvival() ? `<span class="cnt">${s.count}</span>` : '');
+      (s.count > 1 && isSurvival() ? `<span class="cnt">${s.count}</span>` : '') + durBar(s);
     d.title = itemInfo(s.id).name;
   }
   return d;
@@ -5079,7 +5113,7 @@ function renderInv() {
         d.title = (itemInfo(id) || {}).name || '';
         d.addEventListener('click', () => {
           const ca = guiChest && chests.get(guiChest);
-          if (ca) { const e = ca.find((q) => !q.id); if (e) { e.id = id; e.count = stackMax(id); chestChanged(); } redraw(); return; }
+          if (ca) { const e = ca.find((q) => !q.id); if (e) { e.id = id; e.count = stackMax(id); e.w = 0; chestChanged(); } redraw(); return; }
           creativeBar[selectedSlot] = { id, count: 1 }; redraw();
         });
         pal.appendChild(d);
@@ -5168,13 +5202,13 @@ function migrateOldWorlds() {
 // Your own progress in a cloud world (inventory, health, armor, bed...) is kept with your account so it follows you to other devices and sites
 let psPushAt = 0;
 function pstateSnap() {
-  return { at: Date.now(), inv: inv.map(s => [s.id, s.count]), hp: deadTimer > 0 ? maxHp : hp, maxHp, deaths, armor: { head: armor.head, chest: armor.chest, legs: armor.legs, feet: armor.feet },
+  return { at: Date.now(), inv: inv.map(s => [s.id, s.count, s.w || 0]), hp: deadTimer > 0 ? maxHp : hp, maxHp, deaths, armor: { head: armor.head, chest: armor.chest, legs: armor.legs, feet: armor.feet },
     bar: creativeBar.map(s => s.id), sel: selectedSlot, bed: bedSpawn ? [bedSpawn.x, bedSpawn.y, bedSpawn.z] : null };
 }
 function applyPState(st) {
   maxHp = Math.max(2, Math.min(20, st.maxHp || 20)); deaths = st.deaths || 0; hp = Math.max(1, Math.min(maxHp, st.hp || maxHp));
   for (let i = 0; i < 36; i++) inv[i] = { id: 0, count: 0 };
-  (st.inv || []).forEach((q, i) => { if (i < 36 && Array.isArray(q) && q[0] && ITEMS_OK(q[0])) inv[i] = { id: q[0], count: Math.max(1, Math.min(64, q[1] | 0)) }; });
+  (st.inv || []).forEach((q, i) => { if (i < 36 && Array.isArray(q) && q[0] && ITEMS_OK(q[0])) inv[i] = { id: q[0], count: Math.max(1, Math.min(64, q[1] | 0)), w: Math.max(0, q[2] | 0) }; });
   for (const k of ARMOR_KEYS) armor[k] = ITEMS_OK(st.armor && st.armor[k]) ? st.armor[k] : 0;
   (st.bar || []).forEach((id, i) => { if (i < 9 && ITEMS_OK(id)) creativeBar[i] = { id, count: 1 }; });
   selectedSlot = Math.min(8, st.sel || 0);
@@ -5232,10 +5266,10 @@ function saveWorld() {
       player: deadTimer > 0 ? (bedSpawn && !netherMode ? { x: bedSpawn.x + 0.5, y: bedSpawn.y + BED_TOP + 0.01, z: bedSpawn.z + 0.5, yaw: player.yaw, pitch: player.pitch } : { x: 8.5, y: terrainHeight(8, 8) + 3, z: 8.5, yaw: player.yaw, pitch: player.pitch })
                             : { x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch },
       hp: deadTimer > 0 ? maxHp : hp, maxHp, deaths, worldTime, dayCount,
-      inv: inv.map(s => [s.id, s.count]),
+      inv: inv.map(s => [s.id, s.count, s.w || 0]),
       known: [...known],
       armor: { head: armor.head, chest: armor.chest, legs: armor.legs, feet: armor.feet },
-      deathDrops: drops.filter(q => q.keep).slice(0, 80).map(q => [+q.x.toFixed(2), +q.y.toFixed(2), +q.z.toFixed(2), q.id, q.count]),
+      deathDrops: drops.filter(q => q.keep).slice(0, 80).map(q => [+q.x.toFixed(2), +q.y.toFixed(2), +q.z.toFixed(2), q.id, q.count, q.w || 0]),
       creativeBar: creativeBar.map(s => s.id),
       carts: minecarts.map(c => [c.x, c.y, c.z, c.type === 'furnace' ? 1 : 0, c.burn, c.run ? 1 : 0, c.sl.map(q => [q.id, q.count]), c.front ? minecarts.indexOf(c.front) : -1, c.cook]),
       signs: isCloud() ? [] : [...signs].map(([k, s]) => [k, s.text, s.face]),
@@ -5293,12 +5327,12 @@ function loadSaveInto(entry) {
     worldTime = d.worldTime || 0.08;
     dayCount = d.dayCount || 1;
     bedSpawn = Array.isArray(d.bed) && d.bed.length === 3 && d.bed.every(Number.isInteger) ? { x: d.bed[0], y: d.bed[1], z: d.bed[2] } : null;
-    (d.inv || []).forEach((p, i) => { if (i < 36 && p[0] && ITEMS_OK(p[0])) inv[i] = { id: p[0], count: p[1] }; });
+    (d.inv || []).forEach((p, i) => { if (i < 36 && p[0] && ITEMS_OK(p[0])) inv[i] = { id: p[0], count: p[1], w: Math.max(0, p[2] | 0) }; });
     (d.known || []).forEach((id) => { if (ITEMS_OK(id)) known.add(id); });
     for (const k of ARMOR_KEYS) armor[k] = ITEMS_OK(d.armor && d.armor[k]) ? d.armor[k] : 0;
     (d.creativeBar || []).forEach((id, i) => { if (i < 9 && ITEMS_OK(id)) creativeBar[i] = { id, count: 1 }; });
     drops.length = 0;
-    (d.deathDrops || []).forEach(q => { if (Array.isArray(q) && q.length === 5 && q.slice(0, 3).every(Number.isFinite) && ITEMS_OK(q[3]) && q[4] > 0) drops.push({ x: q[0], y: q[1], z: q[2], id: q[3], count: Math.min(64, q[4] | 0), vx: 0, vy: 0, vz: 0, age: 0, keep: true }); });
+    (d.deathDrops || []).forEach(q => { if (Array.isArray(q) && (q.length === 5 || q.length === 6) && q.slice(0, 3).every(Number.isFinite) && ITEMS_OK(q[3]) && q[4] > 0) drops.push({ x: q[0], y: q[1], z: q[2], id: q[3], count: Math.min(64, q[4] | 0), w: q[5] | 0, vx: 0, vy: 0, vz: 0, age: 0, keep: true }); });
     signs.clear(); chests.clear();
     (d.chests || []).forEach(c => { if (Array.isArray(c) && chestKeyOk(c[0])) chests.set(c[0], chestParse(c[1])); });
     (d.signs || []).forEach(s => { if (Array.isArray(s) && typeof s[0] === 'string' && getSignKeyOk(s[0])) signs.set(s[0], { text: cleanSign(s[1]), face: s[2] === 1 ? 1 : 0 }); });
@@ -6618,7 +6652,7 @@ let pvpSwingAt = 0;
 function pvpSwing(q) {
   // show the red flash straight away instead of waiting for the host to answer
   const now = performance.now();
-  if (now - pvpSwingAt >= 350) { pvpSwingAt = now; const dx = q.x - player.x, dz = q.z - player.z, dd = Math.hypot(dx, dz) || 1; pvpFlash(q.id, dx / dd, dz / dd); }
+  if (now - pvpSwingAt >= 350) { pvpSwingAt = now; wearHeld((ITEM_DEFS[heldId()] || {}).tool === 'sword' ? 1 : (ITEM_DEFS[heldId()] || {}).tool ? 2 : 0); const dx = q.x - player.x, dz = q.z - player.z, dd = Math.hypot(dx, dz) || 1; pvpFlash(q.id, dx / dd, dz / dd); }
   if (MP.role === 'host') pvpHost(MP.myId, q.id);
   else if (MP.hostConn) { try { MP.hostConn.send({ t: 'pvp', id: q.id }); } catch (e) {} }
 }
@@ -8898,11 +8932,11 @@ function handleUseOrPlace(viaKey, targetOverride) {
 
   // Flint and Steel activates a complete obsidian portal frame.
   if (item && item.tool === 'igniter') {
-    if (target && target.type === 'block' && target.id === 165) { igniteTnt(target.bx, target.by, target.bz); return; }
+    if (target && target.type === 'block' && target.id === 165) { igniteTnt(target.bx, target.by, target.bz); wearHeld(1); return; }
     if (target && target.type === 'block' && target.id === 53) {
       if (lightNetherPortalFromFrame(target.bx, target.by, target.bz)) {
         mpToast('Nether portal lit!');
-        if (isSurvival()) consumeHeld();
+        wearHeld(1);
       } else {
         mpToast('Build an obsidian frame at least 4 wide and 5 tall, with nothing inside');
       }
@@ -9165,6 +9199,7 @@ function farmUse(item, target) {
       setBlock(target.bx, target.by, target.bz, farmWatered(target.bx, target.by, target.bz) ? 237 : 236);
       if (!handState.swing) handState.swing = 0.0001;
       try { playCrunch(); } catch (e) {}
+      wearHeld(1);
     }
     return true;
   }
@@ -9208,7 +9243,7 @@ function breakBlock(bx, by, bz) {
   achBreak();
   if (isDoor(id)) { const oy = id >= 129 ? by - 1 : by + 1; if (isDoor(getBlock(bx, oy, bz))) setBlock(bx, oy, bz, 0); }
   if (isBed(id)) { const o = bedOther(bx, by, bz, id); if (isBed(getBlock(o[0], o[1], o[2]))) setBlock(o[0], o[1], o[2], 0); }
-  if (isChestLike(id)) { chestEnsure(bx + ',' + by + ',' + bz); const ct = chests.get(bx + ',' + by + ',' + bz); if (ct) for (const sl of ct) if (sl.id) spawnDrop(bx + 0.5, by + 0.35, bz + 0.5, sl.id, sl.count); }
+  if (isChestLike(id)) { chestEnsure(bx + ',' + by + ',' + bz); const ct = chests.get(bx + ',' + by + ',' + bz); if (ct) for (const sl of ct) if (sl.id) spawnDrop(bx + 0.5, by + 0.35, bz + 0.5, sl.id, sl.count, false, sl.w); }
   setBlock(bx, by, bz, 0);
   if (isCrop(id)) { farmHarvest(id, bx, by, bz); return; }
   if (isFarmland(id)) { if (isCrop(getBlock(bx, by + 1, bz))) breakBlock(bx, by + 1, bz); if (isSurvival()) spawnDrop(bx + 0.5, by + 0.35, bz + 0.5, 2, 1); return; }
@@ -9293,7 +9328,11 @@ function updateMining(dt) {
   mineProgress += dt * (t.type === 'cart' ? 1 : mineSpeed(t.id));
   mineCrack = t.type === 'cart' ? null : { x: t.bx, y: t.by, z: t.bz, stage: Math.min(CRACK_N - 1, Math.floor(Math.min(0.999, mineProgress / need) * CRACK_N)) };
   if (mineProgress >= need) {
-    if (t.type === 'cart') removeCart(t.cart); else breakBlock(t.bx, t.by, t.bz);
+    if (t.type === 'cart') removeCart(t.cart); else {
+      const tool = (ITEM_DEFS[heldId()] || {}).tool, hard = (HARDNESS[t.id] || 1) > 0.1;
+      breakBlock(t.bx, t.by, t.bz);
+      if (hard && getBlock(t.bx, t.by, t.bz) !== t.id) { if (tool === 'pick' || tool === 'axe') wearHeld(1); else if (tool === 'sword') wearHeld(2); }
+    }
     resetMining();
   }
 }
@@ -9315,16 +9354,16 @@ function getDropMesh(id) {
   return (dropMeshes[id] = { vao, count: v.length / 7 });
 }
 
-function spawnDrop(x, y, z, id, count, keep) {
+function spawnDrop(x, y, z, id, count, keep, w) {
   if (drops.length > 160) { const k = drops.findIndex(q => !q.keep); drops.splice(k >= 0 ? k : 0, 1); }
-  drops.push({ x, y, z, id, count, vx: (Math.random() - 0.5) * 2.5, vy: 3.5, vz: (Math.random() - 0.5) * 2.5, age: 0, keep: !!keep });
+  drops.push({ x, y, z, id, count, vx: (Math.random() - 0.5) * 2.5, vy: 3.5, vz: (Math.random() - 0.5) * 2.5, age: 0, keep: !!keep, w: w || 0 });
 }
 // When you die in Survival, everything you carry (and wear, and hold on the cursor) drops where you fell. These drops are saved with the world and last 10 minutes.
 function dropDeathItems() {
-  const put = (id, count) => { if (id && count > 0) spawnDrop(player.x, player.y + 0.6, player.z, id, count, true); };
-  for (const sl of inv) { put(sl.id, sl.count); sl.id = 0; sl.count = 0; }
+  const put = (id, count, w) => { if (id && count > 0) spawnDrop(player.x, player.y + 0.6, player.z, id, count, true, w); };
+  for (const sl of inv) { put(sl.id, sl.count, sl.w); sl.id = 0; sl.count = 0; }
   for (const k of ARMOR_KEYS) { put(armor[k], 1); armor[k] = 0; }
-  put(cursor.id, cursor.count); cursor = { id: 0, count: 0 };
+  put(cursor.id, cursor.count, cursor.w); cursor = { id: 0, count: 0 };
   try { renderHotbar(); } catch (e) {}
 }
 
@@ -9334,7 +9373,7 @@ function dropHeld(all) {
   const s = inv[selectedSlot];
   if (!s || !s.id || s.count <= 0) return;
   const n = all ? s.count : 1, ld = getLookDir();
-  spawnDrop(player.x + ld.x * 0.4, player.y + 1.4, player.z + ld.z * 0.4, s.id, n);
+  spawnDrop(player.x + ld.x * 0.4, player.y + 1.4, player.z + ld.z * 0.4, s.id, n, false, s.w);
   const d = drops[drops.length - 1];
   d.vx = ld.x * 5; d.vz = ld.z * 5; d.vy = 2 + ld.y * 4; d.hold = 1.6;
   s.count -= n;
@@ -9367,7 +9406,7 @@ function updateDrops(dt) {
       const dx = player.x - d.x, dy = (player.y + 0.9) - d.y, dz = player.z - d.z;
       const dist = Math.hypot(dx, dy, dz);
       if (dist < 0.8) {
-        const left = addItem(d.id, d.count);
+        const left = addItem(d.id, d.count, d.w || 0);
         if (left < d.count) playPlop();
         if (left <= 0) drops.splice(i, 1); else d.count = left;
         renderHotbar();
@@ -9959,9 +9998,11 @@ const MOB_DROPS = {
   pig: [[105, 1, 2, 1]], cow: [[107, 1, 2, 1], [63, 1, 1, 0.6]], sheep: [[111, 1, 2, 1], [[55, 56, 57, 58], 1, 2, 1]], chicken: [[109, 1, 1, 1], [20, 1, 2, 0.5]],
   wolf: [], skeleton: [[20, 1, 2, 0.8], [26, 1, 1, 0.08]], creeper: [[87, 1, 2, 0.7], [166, 1, 2, 0.85]], spider: [[20, 1, 1, 0.5]]
 };
+const weaponWear = () => { const t = (ITEM_DEFS[heldId()] || {}).tool; return t === 'sword' ? 1 : t === 'pick' || t === 'axe' || t === 'hoe' ? 2 : 0; };
 function attackVillager(v) {
   const hid = heldId();
   v.hp -= ((ITEM_DEFS[hid] && ITEM_DEFS[hid].damage) || 2);
+  wearHeld(weaponWear());
   v.flash = 0.25;
   const dx = v.x - player.x, dz = v.z - player.z, d = Math.hypot(dx, dz) || 1;
   v.vx = dx / d * 6; v.vz = dz / d * 6; v.vy = 4.5; v.kb = 0.35;
@@ -9981,6 +10022,7 @@ function attackMob(m) {
   const hid = heldId();
   const dmg = ((ITEM_DEFS[hid] && ITEM_DEFS[hid].damage) || 2) + (brawlWorld ? brawl.perk.dmg : 0);
   m.hp -= dmg;
+  wearHeld(weaponWear());
   m.flash = 0.25;
   const dx = m.x - player.x, dz = m.z - player.z, d = Math.hypot(dx, dz) || 1;
   m.vx = dx / d * 6; m.vz = dz / d * 6; m.vy = 4.5; m.kb = 0.35;
@@ -10073,7 +10115,7 @@ function explodeTnt(q) {
     }
     if (isDoor(bid)) { const oy = bid >= 129 ? by - 1 : by + 1; if (isDoor(getBlock(bx, oy, bz))) setBlock(bx, oy, bz, 0); }
     if (isBed(bid)) { const o = bedOther(bx, by, bz, bid); if (isBed(getBlock(o[0], o[1], o[2]))) setBlock(o[0], o[1], o[2], 0); }
-    if (isChestLike(bid) && !q.remote && isSurvival()) { const ct = chests.get(bx + ',' + by + ',' + bz); if (ct) for (const sl of ct) if (sl.id) spawnDrop(bx + 0.5, by + 0.35, bz + 0.5, sl.id, sl.count); }
+    if (isChestLike(bid) && !q.remote && isSurvival()) { const ct = chests.get(bx + ',' + by + ',' + bz); if (ct) for (const sl of ct) if (sl.id) spawnDrop(bx + 0.5, by + 0.35, bz + 0.5, sl.id, sl.count, false, sl.w); }
     setBlock(bx, by, bz, 0);
   }
   mpApplying = pm;
