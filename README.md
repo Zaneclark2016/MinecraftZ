@@ -6,6 +6,9 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v6.1.7
+- Crops take three times as long to grow: about 8 minutes on wet farmland and 15 minutes on dry farmland.
+
 ### v6.1.6
 - **H opens the recipe book**, both while playing and from the inventory, and closes it again. R does the same. In Hide & Seek, Parkour and Build Battle, H still starts and stops the round while playing.
 
