@@ -6,6 +6,9 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v6.2.2
+- Helmets are now open at the front, so your character's face (and other players' faces) shows while wearing one.
+
 ### v6.2.1
 - Eating and tilling with a hoe no longer sound like gunshots: eating is now a quiet munch and the hoe a low, soft dirt scrape.
 

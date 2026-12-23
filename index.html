@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v6.2.1</title>
+<title>MinecraftZ v6.2.2</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -7603,7 +7603,12 @@ function armorModel(head, chest, legs, feet) {
   let m = armorModelCache.get(key);
   if (m) return m;
   const v = [], mk = [0], ht = armorTileOf(head), ct = armorTileOf(chest), lt = armorTileOf(legs), ft = armorTileOf(feet);
-  if (ht >= 0) pushBox(v, -0.29, 1.31, -0.29, 0.29, 1.89, 0.29, ht, ht, ht, 0);
+  if (ht >= 0) {   // v6.2.2: open-faced helmet (crown, back and sides), so your face shows
+    pushBox(v, -0.29, 1.73, -0.29, 0.29, 1.89, 0.29, ht, ht, ht, 0);          // crown, ending above the eyebrows
+    pushBox(v, -0.29, 1.38, -0.29, 0.29, 1.73, -0.22, ht, ht, ht, 0);         // back
+    pushBox(v, -0.29, 1.43, -0.22, -0.253, 1.73, 0.07, ht, ht, ht, 0);        // sides
+    pushBox(v, 0.253, 1.43, -0.22, 0.29, 1.73, 0.07, ht, ht, ht, 0);
+  }
   if (ct >= 0) pushBox(v, -0.29, 0.62, -0.16, 0.29, 1.38, 0.16, ct, ct, ct, 0);
   if (chest === 257) pushQuad2(v, [[-0.55, 1.35, -0.17], [0.55, 1.35, -0.17], [0.55, 0.4, -0.17], [-0.55, 0.4, -0.17]], TILE.ELYTRA, 0);   // elytra: two wings on the back
   mk.push(v.length / 7);
