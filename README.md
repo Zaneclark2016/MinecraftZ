@@ -6,6 +6,9 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v6.1.6
+- **H opens the recipe book**, both while playing and from the inventory, and closes it again. R does the same. In Hide & Seek, Parkour and Build Battle, H still starts and stops the round while playing.
+
 ### v6.1.5
 - **Poison arrows.** 1 skeleton in 200 (0.5%) is a poison skeleton: it and its arrows have a green tint. A hit poisons you for 7 seconds, costing 1 health a second (poison never takes your last heart). Eating any food cures it right away, even at full health.
 
