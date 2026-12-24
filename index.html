@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v6.2.2</title>
+<title>MinecraftZ v6.3.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -442,7 +442,7 @@ if ("serviceWorker" in navigator) {
     <h2>Character</h2>
     <div class="hint" id="charName" style="margin-bottom:8px"></div>
     <div style="display:flex;gap:18px;flex-wrap:wrap;justify-content:center;align-items:flex-start">
-      <div style="text-align:center"><canvas id="charPrev" width="304" height="280"></canvas><div class="hint" style="margin-top:4px">Front and back</div></div>
+      <div style="text-align:center"><canvas id="charPrev" width="304" height="280"></canvas><div class="hint" style="margin-top:4px">Front and back</div><canvas id="charFace" width="128" height="128" style="width:128px;height:128px;margin:8px auto 0;image-rendering:pixelated"></canvas><div class="hint">Face close-up</div></div>
       <div style="flex:1;min-width:min(86vw,330px)" id="charOpts"></div>
     </div>
     <div class="hint" style="margin-top:10px" id="charNote"></div>
@@ -7373,13 +7373,85 @@ const pVertCount = pVerts.length / 7;
 // Every distinct look gets 5 atlas tiles (skin, shirt, pants, face, hair) and its own cached model. 12 looks fit at once (yours + other players); the least recently used is replaced.
 const LOOK_T0 = 240, LOOK_SLOTS = 12, LOOK_PER = 5;
 const lookSlots = []; for (let i = 0; i < LOOK_SLOTS; i++) lookSlots.push({ key: null, used: 0, model: null, tiles: null });
-const lookKeyRe = /^[0-9a-f]{6}\.[0-9a-f]{6}\.[slkb]\.[0-9a-f]{6}\.[0-9a-f]{6}\.[0-9a-f]{6}\.[0-9a-f]{6}$/;
+const lookKeyRe = /^[0-9a-f]{6}\.[0-9a-f]{6}\.[slkb]\.[0-9a-f]{6}\.[0-9a-f]{6}\.[0-9a-f]{6}\.[0-9a-f]{6}(\.[0-9]{4})?$/;
+// face choices; a key only gets the 4-digit ending when one of them isn't the first (default) entry
+const FACE_OPTS = {
+  expr: [['neutral', 'Neutral'], ['happy', 'Happy'], ['grin', 'Big grin'], ['sad', 'Sad'], ['angry', 'Angry'], ['surprised', 'Surprised'], ['wink', 'Wink'], ['silly', 'Silly'], ['sleepy', 'Sleepy']],
+  eyeShape: [['normal', 'Normal'], ['big', 'Big'], ['narrow', 'Narrow'], ['lashes', 'Lashes']],
+  beard: [['none', 'None'], ['stubble', 'Stubble'], ['mustache', 'Mustache'], ['full', 'Full beard']],
+  extra: [['none', 'None'], ['freckles', 'Freckles'], ['blush', 'Blush'], ['glasses', 'Glasses'], ['shades', 'Sunglasses']],
+};
+const FACE_KEYS = Object.keys(FACE_OPTS);
 const LOOK_STYLE_CH = { short: 's', long: 'l', spiky: 'k', bald: 'b' }, LOOK_CH_STYLE = { s: 'short', l: 'long', k: 'spiky', b: 'bald' };
-function lookPack(L) { const h = (c) => String(c).slice(1).toLowerCase(); return [h(L.skin), h(L.hair), LOOK_STYLE_CH[L.style] || 's', h(L.eyes), h(L.shirt), h(L.pants), h(L.shoes)].join('.'); }
-function lookUnpack(k) { const a = k.split('.'), c = (x) => '#' + x; return { skin: c(a[0]), hair: c(a[1]), style: LOOK_CH_STYLE[a[2]], eyes: c(a[3]), shirt: c(a[4]), pants: c(a[5]), shoes: c(a[6]) }; }
+function lookPack(L) { const h = (c) => String(c).slice(1).toLowerCase(); return [h(L.skin), h(L.hair), LOOK_STYLE_CH[L.style] || 's', h(L.eyes), h(L.shirt), h(L.pants), h(L.shoes)].join('.') + faceCode(L); }
+function faceCode(L) { const d = FACE_KEYS.map((k) => Math.max(0, FACE_OPTS[k].findIndex((o) => o[0] === L[k]))).join(''); return d === '0000' ? '' : '.' + d; }
+function lookUnpack(k) { const a = k.split('.'), c = (x) => '#' + x; return { skin: c(a[0]), hair: c(a[1]), style: LOOK_CH_STYLE[a[2]], eyes: c(a[3]), shirt: c(a[4]), pants: c(a[5]), shoes: c(a[6]), ...Object.fromEntries(FACE_KEYS.map((k, i) => [k, (FACE_OPTS[k][Number((a[7] || '0000')[i])] || FACE_OPTS[k][0])[0]])) }; }
 const lookClean = (k) => (typeof k === 'string' && lookKeyRe.test(k) ? k : null);   // from the network
 const ownLookKey = () => (settings.look ? lookPack(lookGet()) : null);
 const lookRGB = (hex) => { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+// the features of a 16 x 16 face; null where plain skin (or the hairline) shows
+function lookFace(L) {
+  const sk = lookRGB(L.skin), hr = lookRGB(L.hair), ey = lookRGB(L.eyes);
+  const g = new Array(256).fill(null);
+  const set = (x, y, c) => { g[y * 16 + x] = c; };
+  const row = (x0, x1, y, c) => { for (let x = x0; x <= x1; x++) set(x, y, c); };
+  const both = (x, y, c) => { set(x, y, c); set(15 - x, y, c); };   // same on the left and right
+  const ex = L.expr || 'neutral', es = L.eyeShape || 'normal', bd = L.beard || 'none', xt = L.extra || 'none';
+  const shade = (a, b, c) => [sk[0] * a, sk[1] * b, sk[2] * c];
+  const lip = shade(0.62, 0.52, 0.5), white = [255, 255, 255], dark = [34, 26, 26], pink = [214, 90, 104];
+  const brow = L.style === 'bald' ? shade(0.7, 0.7, 0.7) : hr;
+
+  if (xt === 'freckles') for (const p of [[3, 9], [5, 9], [4, 10], [2, 10]]) both(p[0], p[1], shade(0.74, 0.62, 0.55));
+  if (xt === 'blush') for (const y of [9, 10]) for (const x of [2, 3, 4]) both(x, y, [sk[0] * 0.5 + 118, sk[1] * 0.5 + 45, sk[2] * 0.5 + 55]);
+  if (bd === 'stubble') for (let y = 10; y <= 15; y++) for (let x = 2; x <= 13; x++) if ((x + y) % 2 === 0) set(x, y, shade(0.72, 0.7, 0.7));
+  if (bd === 'full') {
+    for (let y = 12; y <= 15; y++) row(3, 12, y, hr);
+    for (let y = 9; y <= 13; y++) { both(2, y, hr); if (y >= 10) both(3, y, hr); }
+    both(4, 11, hr);
+  }
+
+  // mouth
+  const smile = () => { both(5, 10, lip); row(6, 9, 11, lip); };
+  if (ex === 'happy' || ex === 'wink') smile();
+  else if (ex === 'grin') { row(5, 10, 10, lip); row(6, 9, 11, white); both(5, 11, lip); row(6, 9, 12, lip); }
+  else if (ex === 'sad' || ex === 'angry') { row(6, 9, 11, lip); both(5, 12, lip); }
+  else if (ex === 'surprised') { row(7, 8, 10, lip); both(6, 11, lip); row(7, 8, 11, dark); row(7, 8, 12, lip); }
+  else if (ex === 'silly') { both(5, 10, lip); row(6, 9, 11, lip); row(8, 9, 12, pink); row(8, 9, 13, pink); }
+  else if (ex === 'sleepy') row(7, 8, 11, lip);
+  else row(6, 9, 11, lip);
+  if (bd === 'mustache' || bd === 'full') { row(5, 10, 9, hr); both(4, 10, hr); }
+
+  // eyes (x 3-5 on the left, mirrored on the right)
+  const rows = es === 'big' ? [6, 7, 8] : es === 'narrow' || ex === 'sleepy' ? [7] : [6, 7];
+  for (const y of rows) { both(3, y, white); both(4, y, ey); both(5, y, ey); }
+  if (es === 'big') both(4, 6, white);
+  if (ex === 'sleepy') for (let x = 3; x <= 5; x++) both(x, 6, shade(0.78, 0.74, 0.74));
+  if (es === 'lashes') { both(2, 5, dark); both(3, 5, dark); }
+  if (ex === 'wink') {
+    for (const y of [6, 7, 8]) for (let x = 10; x <= 12; x++) set(x, y, null);
+    row(10, 12, 7, dark);
+  }
+
+  // eyebrows
+  const up = es === 'big' || es === 'lashes' || xt === 'glasses' || xt === 'shades' || ex === 'surprised' ? 4 : 5;
+  if (ex === 'sad') { both(3, up, brow); both(4, up, brow); both(5, up - 1, brow); both(6, up - 1, brow); }
+  else if (ex === 'angry') { both(3, up - 1, brow); both(4, up - 1, brow); both(5, up, brow); both(6, up, brow); if (up === 5) both(6, 6, brow); }
+  else for (let x = 3; x <= 6; x++) both(x, up, brow);
+
+  // glasses
+  const bottom = es === 'big' ? 9 : 8, frame = [40, 40, 52];
+  if (xt === 'glasses') {
+    for (let x = 2; x <= 6; x++) { both(x, 5, frame); both(x, bottom, frame); }
+    for (let y = 6; y < bottom; y++) { both(2, y, frame); both(6, y, frame); }
+    both(7, 6, frame); both(1, 6, frame); both(0, 6, frame);
+  }
+  if (xt === 'shades') {
+    for (let y = 5; y < bottom; y++) for (let x = 2; x <= 6; x++) both(x, y, [22, 22, 30]);
+    set(3, 6, [110, 110, 135]); set(10, 6, [110, 110, 135]);
+    both(7, 6, frame); both(1, 6, frame); both(0, 6, frame);
+  }
+  return g;
+}
 function lookPaint(slot, L) {
   const ctx = atlasCanvas.getContext('2d');
   let seed = 4242 + slot * 17;
@@ -7400,14 +7472,11 @@ function lookPaint(slot, L) {
   tile(0, () => add(sk, jit(6)));
   tile(1, () => add(sh, jit(6)));
   tile(2, (x, y) => (y >= 13 ? add(so, jit(5)) : add(pa, jit(6))));
+  const face = lookFace(L);
   tile(3, (x, y) => {
-    const n = jit(5);
-    if (!bald && y <= 1) return add(hr, n);
-    if (y === 5 && ((x >= 3 && x <= 6) || (x >= 9 && x <= 12))) return add(bald ? [sk[0] * 0.7, sk[1] * 0.7, sk[2] * 0.7] : hr, n);   // brows
-    if (y >= 6 && y <= 7 && ((x >= 4 && x <= 5) || (x >= 10 && x <= 11))) return ey;
-    if (y >= 6 && y <= 7 && ((x >= 3 && x <= 5) || (x >= 10 && x <= 12))) return [255, 255, 255];
-    if (y === 11 && x >= 6 && x <= 9) return [sk[0] * 0.62, sk[1] * 0.52, sk[2] * 0.5];
-    return add(sk, n);
+    const n = jit(5), c = face[y * 16 + x];
+    if (c) return add(c, n * 0.4);
+    return add(!bald && y <= 1 ? hr : sk, n);
   });
   tile(4, () => add(hr, jit(5)));
   const y0 = Math.floor((LOOK_T0 + slot * LOOK_PER) / COLS) * T, y1 = Math.floor((LOOK_T0 + slot * LOOK_PER + LOOK_PER - 1) / COLS) * T + T;
@@ -10554,7 +10623,7 @@ function realmsRefreshCounts() {
 $('mmRealms').onclick = () => openScreen('realms');
 
 // ---------- Character page (v5.69) ----------
-const LOOK_DEFAULT = { skin: '#e0ac84', hair: '#583a24', style: 'short', eyes: '#3c46aa', shirt: '#4096d7', pants: '#3a3e96', shoes: '#4a4a4a' };
+const LOOK_DEFAULT = { skin: '#e0ac84', hair: '#583a24', style: 'short', eyes: '#3c46aa', shirt: '#4096d7', pants: '#3a3e96', shoes: '#4a4a4a', expr: 'neutral', eyeShape: 'normal', beard: 'none', extra: 'none' };
 const LOOK_PAL = {
   skin: ['#f8d9c1', '#f1c27d', '#e0ac84', '#c68642', '#8d5524', '#5c3a21'],
   hair: ['#1c1410', '#583a24', '#8b5a2b', '#d6a24a', '#ecd68a', '#b5412b', '#9a9a9a', '#f2f2f2', '#3b6ad6'],
@@ -10564,12 +10633,12 @@ const LOOK_PAL = {
   shoes: ['#4a4a4a', '#2b1d12', '#ffffff', '#c0392b', '#1a1a1a', '#2b6cb0'],
 };
 const LOOK_STYLES = [['short', 'Short'], ['long', 'Long'], ['spiky', 'Spiky'], ['bald', 'Bald']];
-const LOOK_LABEL = { skin: 'Skin', hair: 'Hair color', eyes: 'Eyes', shirt: 'Shirt', pants: 'Pants', shoes: 'Shoes' };
+const LOOK_LABEL = { skin: 'Skin', hair: 'Hair color', eyes: 'Eyes', shirt: 'Shirt', pants: 'Pants', shoes: 'Shoes', expr: 'Expression', eyeShape: 'Eye shape', beard: 'Facial hair', extra: 'Extras' };
 const lookOk = (c) => typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c);
 function lookGet() {
   const o = Object.assign({}, LOOK_DEFAULT), l = settings.look;
   if (l && typeof l === 'object') {
-    for (const k of Object.keys(LOOK_DEFAULT)) if (k === 'style' ? LOOK_STYLES.some((x) => x[0] === l.style) : lookOk(l[k])) o[k] = l[k];
+    for (const k of Object.keys(LOOK_DEFAULT)) if (k === 'style' ? LOOK_STYLES.some((x) => x[0] === l.style) : FACE_OPTS[k] ? FACE_OPTS[k].some((x) => x[0] === l[k]) : lookOk(l[k])) o[k] = l[k];
   }
   return o;
 }
@@ -10733,10 +10802,8 @@ function lookDraw(ctx, L, ox, oy, back) {
   R(4, 0, 8, 8, skin); R(4, 7, 8, 1, skinD);
   const hair = L.hair, hairD = lookShade(L.hair, 0.8), st = L.style;
   if (!back) {
-    R(5, 4, 2, 1, '#ffffff'); R(9, 4, 2, 1, '#ffffff'); R(6, 4, 1, 1, L.eyes); R(9, 4, 1, 1, L.eyes);   // eyes
-    R(5, 3, 2, 1, lookShade(L.hair, st === 'bald' ? 0.7 : 1)); R(9, 3, 2, 1, lookShade(L.hair, st === 'bald' ? 0.7 : 1));   // brows
-    R(7, 6, 2, 1, lookShade(skin, 0.62));   // mouth
     if (st !== 'bald') { R(4, 0, 8, 2, hair); R(4, 2, 2, 1, hair); R(10, 2, 2, 1, hair); R(7, 2, 2, 1, hairD); }
+    lookFace(L).forEach((c, i) => { if (c) R(4 + (i % 16) / 2, Math.floor(i / 16) / 2, 0.5, 0.5, 'rgb(' + c.map(Math.round).join(',') + ')'); });
     if (st === 'long') { R(4, 2, 1, 8, hair); R(11, 2, 1, 8, hair); R(3, 8, 1, 3, hairD); R(12, 8, 1, 3, hairD); }
   } else {
     if (st === 'bald') R(4, 0, 8, 1, skinD);
@@ -10744,6 +10811,14 @@ function lookDraw(ctx, L, ox, oy, back) {
     if (st === 'long') R(5, 8, 6, 3, hairD);
   }
   if (st === 'spiky') { for (const x of [4, 6, 8, 10]) { R(x, -1, 2, 1, hair); } R(5, -2, 1, 1, hair); R(9, -2, 1, 1, hair); R(7, -2, 2, 1, hairD); }
+}
+function charFaceRender(L) {   // close-up of the face
+  const ctx = $('charFace').getContext('2d');
+  const R = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x * 8, y * 8, w * 8, h * 8); };
+  R(0, 0, 16, 16, L.skin);
+  if (L.style !== 'bald') { R(0, 0, 16, 3, L.hair); R(0, 3, 3, 2, L.hair); R(13, 3, 3, 2, L.hair); }
+  lookFace(L).forEach((c, i) => { if (c) R(i % 16, Math.floor(i / 16), 1, 1, 'rgb(' + c.map(Math.round).join(',') + ')'); });
+  if (L.style === 'long') { R(0, 3, 2, 13, L.hair); R(14, 3, 2, 13, L.hair); }
 }
 function charRender() {
   const L = lookGet();
@@ -10756,8 +10831,11 @@ function charRender() {
   ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.fillRect(1, 34, 14, 1); ctx.fillRect(22, 34, 14, 1);
   lookDraw(ctx, L, 0, 3, false); lookDraw(ctx, L, 22, 3, true);
   ctx.restore();
+  charFaceRender(L);
   const box = $('charOpts');
   let h = '<div class="opt"><span>Hair style</span>' + LOOK_STYLES.map((x) => '<button class="btn sty' + (L.style === x[0] ? ' on' : '') + '" data-look="style" data-v="' + x[0] + '" type="button">' + x[1] + '</button>').join('') + '</div>';
+  const choices = (k) => '<div class="opt"><span>' + LOOK_LABEL[k] + '</span>' + FACE_OPTS[k].map((x) => '<button class="btn sty' + (L[k] === x[0] ? ' on' : '') + '" data-look="' + k + '" data-v="' + x[0] + '" type="button">' + x[1] + '</button>').join('') + '</div>';
+  h += FACE_KEYS.map(choices).join('');
   for (const k of ['skin', 'hair', 'eyes', 'shirt', 'pants', 'shoes']) {
     const pal = LOOK_PAL[k];
     h += '<div class="opt"><span>' + LOOK_LABEL[k] + '</span>' + pal.map((c) => '<button class="sw' + (L[k].toLowerCase() === c ? ' on' : '') + '" style="background:' + c + '" data-look="' + k + '" data-v="' + c + '" title="' + c + '" type="button"></button>').join('') + '<input type="color" value="' + L[k] + '" data-look="' + k + '" title="Pick any color"></div>';
@@ -10769,7 +10847,10 @@ $('charOpts').addEventListener('change', (e) => { const i = e.target.closest('in
 $('charRand').onclick = () => {
   const pick = (a) => a[Math.floor(Math.random() * a.length)], l = {};
   for (const k of Object.keys(LOOK_PAL)) l[k] = pick(LOOK_PAL[k]);
-  l.style = pick(LOOK_STYLES)[0]; settings.look = l; lookChanged();
+  l.style = pick(LOOK_STYLES)[0];
+  for (const k of FACE_KEYS) l[k] = pick(FACE_OPTS[k])[0];
+  if (Math.random() < 0.6) l.beard = 'none';
+  settings.look = l; lookChanged();
 };
 $('charReset').onclick = () => { settings.look = Object.assign({}, LOOK_DEFAULT); lookChanged(); };
 $('charBack').onclick = () => closeScreen();

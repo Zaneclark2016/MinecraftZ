@@ -6,6 +6,10 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v6.3.0
+- Character tab: new face options. Pick an expression (Neutral, Happy, Big grin, Sad, Angry, Surprised, Wink, Silly, Sleepy), eye shape, facial hair and extras (freckles, blush, glasses, sunglasses), with a face close-up preview.
+- Your face shows in the game, and other players see it too.
+
 ### v6.2.2
 - Helmets are now open at the front, so your character's face (and other players' faces) shows while wearing one.
 
