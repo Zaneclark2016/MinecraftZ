@@ -6,6 +6,9 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v7.1.1
+- Iron golems now always take 3 hearts per hit, even through armor.
+
 ### v7.1.0
 - **Bow and arrows.** Hold right-click (or E) to draw and let go to shoot. On a phone, press and hold, drag to aim, lift to shoot. A full draw hits hardest.
 - Craft a **Bow** from 3 sticks and 3 wool, and 4 **Arrows** from a flint over a stick. Both are in the Creative inventory, and skeletons now drop arrows.

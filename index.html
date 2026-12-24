@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v7.1.0</title>
+<title>MinecraftZ v7.1.1</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -10583,7 +10583,7 @@ function updateMobs(dt) {
     }
     if (m.type !== 'archer' && m.type !== 'bomber' && chase && pd < 1.1 * (m.sc || 1) && Math.abs(player.y - m.y) < 1.5 && m.hitCd <= 0) {
       m.hitCd = m.type === 'runner' ? 0.8 : 1.0;
-      damagePlayer(m.dmg || (hard ? 6 : 4), false, mobCause(m));
+      damagePlayer(m.dmg || (hard ? 6 : 4), m.type === 'golem', mobCause(m));   // golems always take 3 hearts, armor or not
       if (m.type === 'golem') player.vy = 7.5;   // golems toss you in the air
     }
   }
