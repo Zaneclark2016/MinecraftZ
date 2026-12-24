@@ -6,6 +6,11 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v7.1.0
+- **Bow and arrows.** Hold right-click (or E) to draw and let go to shoot. On a phone, press and hold, drag to aim, lift to shoot. A full draw hits hardest.
+- Craft a **Bow** from 3 sticks and 3 wool, and 4 **Arrows** from a flint over a stick. Both are in the Creative inventory, and skeletons now drop arrows.
+- You can pick your arrows back up. The bow wears out in Survival.
+
 ### v7.0.0
 - **The End.** Craft an **Eye of Ender** (4 obsidian, 4 gold ingots, 1 diamond on a Crafting Table, or take it from the Creative inventory) and use it to travel to a floating End Stone island. Use it again to go back where you were.
 - A three-stage fight (Survival, not Peaceful): 50 mobs (10 zombies, 10 skeletons, 10 creepers, 20 spiders), then 10 iron golems, then the Ender Dragon.
