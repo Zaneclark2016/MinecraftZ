@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v6.4.1</title>
+<title>MinecraftZ v6.4.2</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -2565,7 +2565,6 @@ function renderHotbar() {
   });
   renderHearts();
 }
-renderHotbar();
 
 // WebGL2 Shaders
 const vsSrc = `#version 300 es
@@ -2929,6 +2928,7 @@ const BB_SIZE = 16, BB_STEP = 24, BB_FLOOR = 16, BB_TOP = 45, BB_MAXP = 8;
 let bbWorld = false;
 const BB = { phase: 'lobby', theme: '', endAt: 0, ids: [], names: [], view: -1, res: [], shown: 'lobby', slot: -2, mine: 0, votes: {}, bypass: false, lastSync: 0, buildSecs: 180, voteSecs: 12, deny: 0 };
 let pkMap = 0, pkVar = 0, pkRandom = false, pkCourse = null;
+renderHotbar();   // first draw: has to come after the game-mode flags above, which the hearts and hunger bar read
 const hsInside = (wx, wz) => wx >= -HS_HALF && wx < HS_HALF && wz >= -HS_HALF && wz < HS_HALF;
 function hsGround(wx, wz) {
   if (hsMap === 1) {
