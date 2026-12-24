@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v6.4.0</title>
+<title>MinecraftZ v6.4.1</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -160,6 +160,15 @@
   @media (max-width: 560px) {
     body.touch #hud { top: 56px; }
     body.touch #tBuildMode { top: 152px; }
+  }
+  /* game-mode panels: keep them clear of the phone buttons, info box and joystick */
+  @media (max-width: 560px) {
+    body.touch #brawlHud, body.touch #bbBar, body.touch #pkBar, body.touch #hsBar { top: 206px; width: max-content; max-width: 88vw; }
+    body.touch #bbBtn, body.touch #pkBtn, body.touch #hsBtn { top: 308px; bottom: auto; }
+  }
+  @media (min-width: 561px) and (max-height: 500px) {
+    body.touch #brawlHud, body.touch #bbBar, body.touch #pkBar, body.touch #hsBar { top: 96px; width: max-content; max-width: 280px; }
+    body.touch #bbBtn, body.touch #pkBtn, body.touch #hsBtn { top: 200px; bottom: auto; }
   }
   @media (max-width: 720px) and (max-height: 500px) {
     body.touch #downBtn { right: 134px; bottom: calc(124px + env(safe-area-inset-bottom)); }
@@ -543,7 +552,7 @@ if ("serviceWorker" in navigator) {
     <div id="armorSlots" style="display:flex;gap:6px;align-items:center;font-size:13px;color:#bbb"></div>
     <div id="invGrid" class="invgrid"></div>
     <div id="invExtra"></div>
-    <div style="text-align:center;margin-top:10px"><button class="btn" id="invBook">Recipe Book (H)</button><button class="btn" id="invClose">Close (C)</button></div>
+    <div style="text-align:center;margin-top:10px"><button class="btn" id="invBook">Recipe Book (R)</button><button class="btn" id="invClose">Close (C)</button></div>
   </div>
 </div>
 <div id="recipeBook">
@@ -551,7 +560,7 @@ if ("serviceWorker" in navigator) {
     <h2>Recipe Book</h2>
     <div id="rbCount" style="font-size:13px;color:#bbb;text-align:center"></div>
     <div id="rbList"></div>
-    <div style="text-align:center;margin-top:10px"><button class="btn" id="rbClose">Close (H)</button></div>
+    <div style="text-align:center;margin-top:10px"><button class="btn" id="rbClose">Close (R)</button></div>
   </div>
 </div>
 <img id="cursorItem" alt="">
@@ -8539,7 +8548,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Escape' && screen === 'sign') { finishSign(true); return; }
   if (screen === 'inv' && (e.code === 'KeyC' || e.code === 'KeyI')) { closeScreen(); return; }
   if (screen === 'shop' && e.code === 'KeyB') { closeScreen(); return; }
-  const bookKey = (e.code === 'KeyH' || e.code === 'KeyR') && !e.ctrlKey && !e.metaKey;   // v6.1.6: H (or R) opens and closes the recipe book, also from the inventory
+  const bookKey = e.code === 'KeyR' && !e.ctrlKey && !e.metaKey;   // R opens and closes the recipe book, also from the inventory
   if (screen === 'book' && bookKey) { closeScreen(); return; }
   if (screen === 'inv' && bookKey && !e.repeat) { openScreen('book'); return; }
   keys[e.code] = true;
@@ -8562,7 +8571,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyN') toggleNoclip();
   if (e.code === 'KeyE') handleUseOrPlace(true);
   if (e.code === 'KeyT') { e.preventDefault(); openChat(); return; }
-  if (e.code === 'KeyH' && !e.ctrlKey && !e.metaKey) { if (hsActive() || pkActive() || bbActive()) { hsToggle(); pkToggle(); bbToggle(); } else openScreen('book'); return; }   // in the game modes H starts/stops the round
+  if (e.code === 'KeyH' && !e.ctrlKey && !e.metaKey) { if (hsActive() || pkActive() || bbActive()) { hsToggle(); pkToggle(); bbToggle(); } return; }   // in the game modes H starts/stops the round
   if (e.code === 'KeyQ') {
     if (isSurvival()) { e.preventDefault(); if (!e.repeat) dropHeld(e.ctrlKey); }   // Q drops one, Ctrl+Q drops the whole stack
     else handleBreak();

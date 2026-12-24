@@ -6,6 +6,10 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v6.4.1
+- The recipe book is on R again. H only starts and stops rounds in Hide & Seek, Parkour and Build Battle.
+- Phones: the round panels and Start buttons in Build Battle and Parkour, and the Waves and Arena score panel, no longer cover the top buttons, info box, joystick or Jump.
+
 ### v6.4.0
 - Survival has a hunger bar (10 drumsticks). It drains slowly, faster while walking and mining.
 - Food now fills hunger. Hearts only grow back when you have at least 7 drumsticks.
