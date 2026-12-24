@@ -6,6 +6,11 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v6.3.1
+- Phones: the joystick and Jump button no longer cover the hearts and hotbar, and the hotbar fits narrow screens.
+- Eating now finishes in third-person and front view (it never did before).
+- Phones: tapping while holding food eats it, even in DELETE mode.
+
 ### v6.3.0
 - Character tab: new face options. Pick an expression (Neutral, Happy, Big grin, Sad, Angry, Surprised, Wink, Silly, Sleepy), eye shape, facial hair and extras (freckles, blush, glasses, sunglasses), with a face close-up preview.
 - Your face shows in the game, and other players see it too.

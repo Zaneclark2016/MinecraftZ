@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v6.3.0</title>
+<title>MinecraftZ v6.3.1</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -141,12 +141,27 @@
   body.touch.ingame #tBuildMode { display: flex; }
   body.touch #ctrlLine { display: none; }
   body.touch #hud { font-size: 11px; padding: 6px 9px; }
-  body.touch #hotbar { bottom: 8px; gap: 3px; padding: 3px; z-index: 5; }
-  body.touch .slot { width: 40px; height: 40px; }
+  body.touch #hotbar { bottom: calc(8px + env(safe-area-inset-bottom)); gap: 3px; padding: 3px; z-index: 5; }
+  body.touch .slot { width: min(40px, calc((100vw - 48px) / 9)); height: 40px; }
   body.touch .slot span:not(.slot-num) { display: none !important; }
   body.touch .slot .slot-icon { width: 26px; height: 26px; margin: 0; }
   body.touch .slot-num { display: none; }
-  body.touch #hearts { bottom: 58px; width: 300px; transform: translateX(-50%) scale(0.8); }
+  body.touch #hearts { bottom: calc(60px + env(safe-area-inset-bottom)); width: 300px; transform: translateX(-50%) scale(0.8); }
+  body.touch #airBar { bottom: calc(84px + env(safe-area-inset-bottom)); width: 240px; }
+  /* v6.3.1: on narrow screens the joystick and buttons sit above the hearts and hotbar instead of on top of them */
+  @media (max-width: 720px) {
+    body.touch #joyZone { bottom: calc(76px + env(safe-area-inset-bottom)); }
+    body.touch #jumpBtn { bottom: calc(110px + env(safe-area-inset-bottom)); }
+    body.touch #downBtn { bottom: calc(216px + env(safe-area-inset-bottom)); }
+    body.touch #tExit { bottom: calc(136px + env(safe-area-inset-bottom)); }
+  }
+  @media (max-width: 560px) {
+    body.touch #hud { top: 56px; }
+    body.touch #tBuildMode { top: 152px; }
+  }
+  @media (max-width: 720px) and (max-height: 500px) {
+    body.touch #downBtn { right: 134px; bottom: calc(124px + env(safe-area-inset-bottom)); }
+  }
   body.touch canvas { touch-action: none; }
   html, body { touch-action: none; overscroll-behavior: none; }
   #mineBar { position: fixed; top: 54%; left: 50%; transform: translateX(-50%); width: 80px; height: 6px; background: rgba(0,0,0,0.6); display: none; pointer-events: none; }
@@ -8652,7 +8667,10 @@ function touchBuildTap(x, y) {
   const target = raycastTarget(ray);
   // Tapping a minecart always boards it, regardless of PLACE/DELETE mode.
   if (target && target.type === 'cart') { mountCart(target.cart); return; }
+  // v6.3.1: a tap with food eats it in either mode when there is something to heal
+  const hid = heldId() || 0, held = ITEM_DEFS[hid];
   if (mobileBuildMode === 'place') handleUseOrPlace(false, target);
+  else if (held && held.food && isSurvival() && (hp < maxHp || poisonT > 0)) startEating({ id: hid });
   else if (isSurvival()) {
     mobileMiningRay = ray; mouseHeld = true;
     setTimeout(() => { mouseHeld = false; mobileMiningRay = null; }, 180);
@@ -12089,6 +12107,7 @@ function loop(now) {
   mpUpdateTags(proj, view);
   drawWeather(proj, view, dt);
   if (camMode === 'first' && !specT && deadTimer <= 0 && !ridingCart && !sleeping) drawHand(dt, view);
+  else eatStep(dt);   // v6.3.1: a meal also finishes when your hand isn't on screen (other camera views, riding)
 
   requestAnimationFrame(loop);
 }
