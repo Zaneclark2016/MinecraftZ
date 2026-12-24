@@ -6,6 +6,12 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v7.0.0
+- **The End.** Craft an **Eye of Ender** (4 obsidian, 4 gold ingots, 1 diamond on a Crafting Table, or take it from the Creative inventory) and use it to travel to a floating End Stone island. Use it again to go back where you were.
+- A three-stage fight (Survival, not Peaceful): 50 mobs (10 zombies, 10 skeletons, 10 creepers, 20 spiders), then 10 iron golems, then the Ender Dragon.
+- Hit the dragon when it swoops at you or lands in the middle. Beating it gives 16 diamonds, 4 netherite ingots and the "The End" achievement.
+- Dying in the End sends you home with your items; your stage is saved.
+
 ### v6.4.2
 - Fixed a crash on page load (since v6.4.0) when your last mode was Survival.
 
