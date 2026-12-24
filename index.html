@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v6.3.1</title>
+<title>MinecraftZ v6.4.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -121,7 +121,9 @@
   #hearts .h.full { color: #e33; }
   #hearts .h.lost { color: #1c1c1c; opacity: 0.35; }
   #hearts .h.half { text-shadow: none; filter: drop-shadow(0 0 1px #000); background: linear-gradient(90deg, #e33 50%, #3a1a1a 50%); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  #armorRow { margin-left: auto; display: flex; gap: 2px; }
+  #hungerRow { margin-left: auto; display: flex; }
+  #hungerRow img { width: 18px; height: 18px; image-rendering: pixelated; }
+  #armorRow { position: absolute; left: 0; bottom: 22px; display: flex; gap: 2px; }
   #armorRow img { width: 20px; height: 20px; image-rendering: pixelated; }
   #touchUI { display: none; }
   body.touch.ingame #touchUI { display: block; }
@@ -146,8 +148,8 @@
   body.touch .slot span:not(.slot-num) { display: none !important; }
   body.touch .slot .slot-icon { width: 26px; height: 26px; margin: 0; }
   body.touch .slot-num { display: none; }
-  body.touch #hearts { bottom: calc(60px + env(safe-area-inset-bottom)); width: 300px; transform: translateX(-50%) scale(0.8); }
-  body.touch #airBar { bottom: calc(84px + env(safe-area-inset-bottom)); width: 240px; }
+  body.touch #hearts { bottom: calc(60px + env(safe-area-inset-bottom)); width: 390px; transform: translateX(-50%) scale(0.8); }
+  body.touch #airBar { bottom: calc(84px + env(safe-area-inset-bottom)); width: 312px; }
   /* v6.3.1: on narrow screens the joystick and buttons sit above the hearts and hotbar instead of on top of them */
   @media (max-width: 720px) {
     body.touch #joyZone { bottom: calc(76px + env(safe-area-inset-bottom)); }
@@ -2441,6 +2443,11 @@ const armor = { head: 0, chest: 0, legs: 0, feet: 0 };
 const creativeBar = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(id => ({ id, count: 1 }));
 let selectedSlot = 0;
 let hp = 20, maxHp = 20, deaths = 0;
+// ===== v6.4.0: hunger. 20 points = 10 drumsticks. Only in normal Survival worlds, not the minigames =====
+let hunger = 20, hungerUsed = 0, starveT = 0, hungerPX = 0, hungerPZ = 0;
+const hungerOn = () => isSurvival() && !brawlWorld && !bbWorld && !hsMap && !pkMap;
+const canEat = () => poisonT > 0 || (hungerOn() ? hunger < 20 : hp < maxHp);
+const hungerLoad = (v) => (Number.isFinite(v) ? Math.max(0, Math.min(20, Math.round(v))) : 20);
 let pFl = { w: false, l: false, head: null }, airLeft = 10, airT = 1, lavaT = 0, burnT = 1, burning = 0;
 
 function getBar() { return isSurvival() ? inv.slice(0, 9) : creativeBar; }
@@ -2498,6 +2505,20 @@ function armorPoints() {
 
 const hotbarEl = document.getElementById('hotbar');
 const heartsEl = document.getElementById('hearts');
+const drumCache = [];
+function drumURL(level) {   // 9 x 9 drumstick: 0 empty, 1 half, 2 full
+  if (drumCache[level]) return drumCache[level];
+  const art = ['...kkk...', '..kmmmk..', '.kmllmmk.', '.kmlmmmk.', '.kmmmmmk.', '..kmmmk..', '..bkkk...', 'bbb......', 'bb.......'];
+  const c = document.createElement('canvas'); c.width = c.height = 9;
+  const x = c.getContext('2d');
+  art.forEach((r, j) => [...r].forEach((ch, i) => {
+    if (ch === '.') return;
+    const on = level === 2 || (level === 1 && i >= 4);
+    x.fillStyle = ch === 'k' ? '#1a0e08' : !on ? '#3a2a22' : ch === 'm' ? '#b5652a' : ch === 'l' ? '#e39a52' : '#f1e8d8';
+    x.fillRect(i, j, 1, 1);
+  }));
+  return (drumCache[level] = c.toDataURL());
+}
 function renderHearts() {
   heartsEl.style.display = isSurvival() ? 'flex' : 'none';
   if (!isSurvival()) return;
@@ -2506,6 +2527,11 @@ function renderHearts() {
     if (i * 2 >= maxHp) { html += '<span class="h lost">&#9829;</span>'; continue; }
     const v = hp - i * 2;
     html += `<span class="h ${v >= 2 ? 'full' : v === 1 ? 'half' : ''}">&#9829;</span>`;
+  }
+  if (hungerOn()) {
+    html += '<span id="hungerRow">';
+    for (let i = 9; i >= 0; i--) html += `<img src="${drumURL(hunger - i * 2 >= 2 ? 2 : hunger - i * 2 === 1 ? 1 : 0)}" alt="">`;   // empties from the left
+    html += '</span>';
   }
   html += '<span id="armorRow">';
   for (const k of ARMOR_KEYS) if (armor[k]) html += `<img src="${tileIconURL(itemInfo(armor[k]).icon)}" alt="">`;
@@ -4347,7 +4373,7 @@ function newWorld() {
   player.x = 8.5; player.z = 8.5;
   player.y = terrainHeight(8, 8) + 3;
   player.vx = player.vy = player.vz = 0;
-  pendingReset = false; maxHp = 20; deaths = 0; hp = 20; deadTimer = 0;
+  pendingReset = false; maxHp = 20; deaths = 0; hp = 20; hunger = 20; hungerUsed = 0; deadTimer = 0;
   if (isSurvival()) {
     for (let i = 0; i < 36; i++) inv[i] = emptySlot();
     armor.head = 0; armor.chest = 0; armor.legs = 0; armor.feet = 0;
@@ -5217,11 +5243,11 @@ function migrateOldWorlds() {
 // Your own progress in a cloud world (inventory, health, armor, bed...) is kept with your account so it follows you to other devices and sites
 let psPushAt = 0;
 function pstateSnap() {
-  return { at: Date.now(), inv: inv.map(s => [s.id, s.count, s.w || 0]), hp: deadTimer > 0 ? maxHp : hp, maxHp, deaths, armor: { head: armor.head, chest: armor.chest, legs: armor.legs, feet: armor.feet },
+  return { at: Date.now(), inv: inv.map(s => [s.id, s.count, s.w || 0]), hp: deadTimer > 0 ? maxHp : hp, hunger: deadTimer > 0 ? 20 : hunger, maxHp, deaths, armor: { head: armor.head, chest: armor.chest, legs: armor.legs, feet: armor.feet },
     bar: creativeBar.map(s => s.id), sel: selectedSlot, bed: bedSpawn ? [bedSpawn.x, bedSpawn.y, bedSpawn.z] : null };
 }
 function applyPState(st) {
-  maxHp = Math.max(2, Math.min(20, st.maxHp || 20)); deaths = st.deaths || 0; hp = Math.max(1, Math.min(maxHp, st.hp || maxHp));
+  maxHp = Math.max(2, Math.min(20, st.maxHp || 20)); deaths = st.deaths || 0; hp = Math.max(1, Math.min(maxHp, st.hp || maxHp)); hunger = hungerLoad(st.hunger);
   for (let i = 0; i < 36; i++) inv[i] = { id: 0, count: 0 };
   (st.inv || []).forEach((q, i) => { if (i < 36 && Array.isArray(q) && q[0] && ITEMS_OK(q[0])) inv[i] = { id: q[0], count: Math.max(1, Math.min(64, q[1] | 0)), w: Math.max(0, q[2] | 0) }; });
   for (const k of ARMOR_KEYS) armor[k] = ITEMS_OK(st.armor && st.armor[k]) ? st.armor[k] : 0;
@@ -5280,7 +5306,7 @@ function saveWorld() {
       bed: bedSpawn ? [bedSpawn.x, bedSpawn.y, bedSpawn.z] : null,
       player: deadTimer > 0 ? (bedSpawn && !netherMode ? { x: bedSpawn.x + 0.5, y: bedSpawn.y + BED_TOP + 0.01, z: bedSpawn.z + 0.5, yaw: player.yaw, pitch: player.pitch } : { x: 8.5, y: terrainHeight(8, 8) + 3, z: 8.5, yaw: player.yaw, pitch: player.pitch })
                             : { x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch },
-      hp: deadTimer > 0 ? maxHp : hp, maxHp, deaths, worldTime, dayCount,
+      hp: deadTimer > 0 ? maxHp : hp, hunger: deadTimer > 0 ? 20 : hunger, maxHp, deaths, worldTime, dayCount,
       inv: inv.map(s => [s.id, s.count, s.w || 0]),
       known: [...known],
       armor: { head: armor.head, chest: armor.chest, legs: armor.legs, feet: armor.feet },
@@ -5339,6 +5365,7 @@ function loadSaveInto(entry) {
     maxHp = Math.max(2, Math.min(20, d.maxHp || 20));
     deaths = d.deaths || 0;
     hp = Math.max(1, Math.min(maxHp, d.hp || maxHp));
+    hunger = hungerLoad(d.hunger);
     worldTime = d.worldTime || 0.08;
     dayCount = d.dayCount || 1;
     bedSpawn = Array.isArray(d.bed) && d.bed.length === 3 && d.bed.every(Number.isInteger) ? { x: d.bed[0], y: d.bed[1], z: d.bed[2] } : null;
@@ -5401,7 +5428,7 @@ function startWorld(entry, pre) {
   player.noclip = false; player.yaw = 0; player.pitch = -0.2;
   pendingReset = false; deadTimer = 0;
   $('death').style.display = 'none';
-  maxHp = 20; deaths = 0; hp = 20; worldTime = 0.08; dayCount = 1;
+  maxHp = 20; deaths = 0; hp = 20; hunger = 20; hungerUsed = 0; worldTime = 0.08; dayCount = 1;
   bedSpawn = null; sleeping = null; cloudSleep.clear();
   for (let i = 0; i < 36; i++) inv[i] = emptySlot();
   armor.head = 0; armor.chest = 0; armor.legs = 0; armor.feet = 0; selectedSlot = 0;
@@ -6322,7 +6349,7 @@ function cmdExec(line, ctx) {
     setTimeout(() => { cmdPending--; if (currentWorld !== world || !inGame) return; const m = cmdExec(rest, c2); if (m) mpToast(m); }, sec * 1000);
     return '';
   }
-  if (cmd === 'heal') { hp = maxHp; try { renderHearts(); } catch (e) {} return 'Healed.'; }
+  if (cmd === 'heal') { hp = maxHp; hunger = 20; try { renderHearts(); } catch (e) {} return 'Healed.'; }
   return 'Unknown command "/' + cmd + '". Try /help';
 }
 function chunkLoadedAt(x, z) { return getBlock(x, 1, z) !== undefined && Number.isFinite(getBlock(x, 1, z)); }
@@ -7815,7 +7842,10 @@ function eatStep(dt) {
   if (handState.eat >= 1) {
     handState.eat = 0;
     const it = ITEM_DEFS[id];
-    if (it && it.food && isSurvival() && (hp < maxHp || poisonT > 0)) { hp = Math.min(maxHp, hp + it.food); renderHearts(); consumeHeld(); if (poisonT > 0) curePoison(true); }
+    if (it && it.food && isSurvival() && canEat()) {
+      if (hungerOn()) hunger = Math.min(20, hunger + it.food); else hp = Math.min(maxHp, hp + it.food);
+      renderHearts(); consumeHeld(); if (poisonT > 0) curePoison(true);
+    }
     return 0;
   }
   return handState.eat;
@@ -8670,7 +8700,7 @@ function touchBuildTap(x, y) {
   // v6.3.1: a tap with food eats it in either mode when there is something to heal
   const hid = heldId() || 0, held = ITEM_DEFS[hid];
   if (mobileBuildMode === 'place') handleUseOrPlace(false, target);
-  else if (held && held.food && isSurvival() && (hp < maxHp || poisonT > 0)) startEating({ id: hid });
+  else if (held && held.food && isSurvival() && canEat()) startEating({ id: hid });
   else if (isSurvival()) {
     mobileMiningRay = ray; mouseHeld = true;
     setTimeout(() => { mouseHeld = false; mobileMiningRay = null; }, 180);
@@ -9055,7 +9085,7 @@ function handleUseOrPlace(viaKey, targetOverride) {
 
   if (farmUse(item, target)) return;
   if (item.food) {
-    if (isSurvival() && (hp < maxHp || poisonT > 0)) startEating(item);
+    if (isSurvival() && canEat()) startEating(item);
     return;
   }
   if (item.id === 85) {
@@ -9832,7 +9862,7 @@ function respawn() {
     else { bedSpawn = null; setTimeout(() => mpToast('Your bed was missing, so you woke up at the world spawn'), 300); }
   }
   player.vx = player.vy = player.vz = 0;
-  hp = maxHp; lastHurt = 99; burning = 0; airLeft = 10;
+  hp = maxHp; hunger = 20; hungerUsed = 0; lastHurt = 99; burning = 0; airLeft = 10;
   mobs.length = 0;
   document.getElementById('death').style.display = 'none';
   renderHearts();
@@ -9861,10 +9891,25 @@ function updateSurvival(dt) {
   cactusCd -= dt;
   if (cactusCd <= 0 && !player.noclip && touchingCactus()) { damagePlayer(1, true, 'were pricked to death by a cactus'); cactusCd = 0.5; }
   lastHurt += dt;
-  if (hp < maxHp && lastHurt > 6) {
+  if (hp < maxHp && lastHurt > 6 && (!hungerOn() || hunger >= 14)) {
     regenTimer += dt;
-    if (regenTimer >= 3) { regenTimer = 0; hp++; renderHearts(); }
+    if (regenTimer >= 3) { regenTimer = 0; hp++; if (hungerOn()) hungerUsed += 0.4; renderHearts(); }
   }
+  updateHunger(dt);
+}
+function updateHunger(dt) {
+  const moved = Math.hypot(player.x - hungerPX, player.z - hungerPZ);
+  hungerPX = player.x; hungerPZ = player.z;
+  if (!hungerOn() || !locked || sleeping) return;
+  const walking = moved > dt && moved < 2 && !ridingCart;   // a jump in position (teleport) doesn't count
+  hungerUsed += dt / (walking ? 45 : 120) + (mouseHeld && screen === null ? dt / 90 : 0);
+  if (hungerUsed >= 1) {
+    hungerUsed -= 1;
+    if (hunger > 0) { hunger--; renderHearts(); if (hunger === 6) mpToast("You're getting hungry. Eat something!"); }
+  }
+  if (hunger > 0) { starveT = 0; return; }
+  starveT += dt;
+  if (starveT >= 4) { starveT = 0; if (hp > 1) damagePlayer(1, true, 'starved'); }   // starving hurts but never kills
 }
 
 // ---------- Zombies ----------

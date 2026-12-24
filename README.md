@@ -6,6 +6,12 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v6.4.0
+- Survival has a hunger bar (10 drumsticks). It drains slowly, faster while walking and mining.
+- Food now fills hunger. Hearts only grow back when you have at least 7 drumsticks.
+- With no hunger left you lose health, but never below half a heart.
+- Not used in Creative, Arena, Waves, Hide & Seek, Parkour or Build Battle.
+
 ### v6.3.1
 - Phones: the joystick and Jump button no longer cover the hearts and hotbar, and the hotbar fits narrow screens.
 - Eating now finishes in third-person and front view (it never did before).
