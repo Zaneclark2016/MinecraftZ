@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v7.1.1</title>
+<title>MinecraftZ v7.2.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -3339,13 +3339,25 @@ function generateChunkData(cx, cz) {
         for(let x=sx;x<sx+4;x++){putRel(x,ground+1,sz,5);putRel(x,ground+1,sz+2,5);putRel(x,ground+3,sz,cloth);putRel(x,ground+3,sz+1,cloth);putRel(x,ground+3,sz+2,cloth);}
         putRel(sx,ground+2,sz,4);putRel(sx+3,ground+2,sz,4);
       }
-      // Central well, a small fenced crop plot, and a stable.
+      // Central well and a stable.
       for(const [x,z] of [[13,13],[17,13],[13,17],[17,17]]){putRel(x,ground+1,z,4);putRel(x,ground+2,z,4);}
-      for(let x=3;x<=9;x++)for(let z=17;z<=23;z++){putRel(x,ground,z,2);if((x+z)%2===0)putRel(x,ground+1,z,1);}
-      for(let x=2;x<=10;x++){putRel(x,ground+1,16,4);putRel(x,ground+1,24,4);}
-      for(let z=16;z<=24;z++){putRel(2,ground+1,z,4);putRel(10,ground+1,z,4);}
       for(let x=22;x<=29;x++){putRel(x,ground+1,26,4);putRel(x,ground+1,29,4);}
       for(let z=26;z<=29;z++){putRel(22,ground+1,z,4);putRel(29,ground+1,z,4);}
+      // v7.2.0: four farms, each with a water channel, log edging and crops at different stages
+      for(const [x0,x1,z0,z1,water,crop,edgeX,edgeZ] of [
+        [3,9,18,22,20,238,[2,10],[23]], [25,29,18,22,20,242,[24,30],[23]],
+        [9,12,3,7,5,246,[],[2,8]], [19,22,3,7,5,238,[18,23],[2,8]]
+      ]){
+        for(const x of edgeX) for(let z=z0;z<=z1;z++) putRel(x,ground,z,4);
+        for(const z of edgeZ) for(let x=x0;x<=x1;x++) putRel(x,ground,z,4);
+        for(let x=x0;x<=x1;x++) for(let z=z0;z<=z1;z++){
+          putRel(x,ground-1,z,2);
+          if(z===water){putRel(x,ground,z,90);continue;}
+          const r=hash2((baseX+x)*2.7+11,(baseZ+z)*4.1-5);
+          putRel(x,ground,z,237);
+          putRel(x,ground+1,z,crop+(r<0.45?3:r<0.7?2:r<0.88?1:0));
+        }
+      }
       // Lamp posts at the main crossroads and plaza corners.
       for(const [x,z] of [[15,5],[15,25],[5,15],[25,15],[11,11],[19,11],[11,19],[19,19]]){
         putRel(x,ground+1,z,4);putRel(x,ground+2,z,4);putRel(x,ground+3,z,11);

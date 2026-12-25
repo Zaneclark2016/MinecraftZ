@@ -6,6 +6,9 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v7.2.0
+- Villages now have four farms with water channels and wheat, carrots and potatoes. Ripe crops can be harvested, and you can replant them.
+
 ### v7.1.1
 - Iron golems now always take 3 hearts per hit, even through armor.
 
