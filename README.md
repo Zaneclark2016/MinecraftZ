@@ -6,6 +6,11 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v7.8.2
+- **Mouse and keyboard on iPad (and anywhere the mouse can't be captured).** Safari on iPad can't capture the mouse, so with touch controls off the game used to stop with "Mouse capture is blocked". Now it switches to free mouse look instead: the pointer is hidden and moving the mouse turns the camera, so it plays like normal mouse look. Hold the pointer at a screen edge to keep turning that way. Left-click breaks, right-click places, the scroll wheel and number keys pick hotbar slots, and the keyboard works as usual.
+- Press **Esc** or **`** (the key left of 1, for iPad keyboards without Esc) to pause. The pointer comes back in the pause menu, the inventory, chat and every other screen, and closing the inventory or chat goes straight back to free mouse look.
+- The same free mouse look is used when the game runs inside a preview frame that blocks mouse capture. Normal mouse capture on computers and touch controls are unchanged.
+
 ### v7.8.1
 - **Enchanting in Creative.** Right-click an Enchanting Table in Creative (or Build Battle) to open it. It enchants the item in your selected hotbar slot: pick a tool, weapon, bow, fishing rod or piece of armor from the item list below the table, and all three offers are free, with no level needed and no XP used. A **New offers** button rolls three different offers, also free. Bookshelves still make the offers stronger.
 - Enchanted items in the Creative hotbar keep their purple shimmer and blue name, work the same as in Survival, and stay enchanted when you save, load or play in a cloud world.

@@ -2,12 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v7.8.1</title>
+<title>MinecraftZ v7.8.2</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  html.flook, html.flook * { cursor: none !important; }
+  html.flook body * { pointer-events: none !important; }   /* free mouse look: nothing on screen takes a hidden click */
   body { overflow: hidden; background: #87CEEB; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
   canvas { display: block; width: 100vw; height: 100vh; }
   #hud {
@@ -5490,6 +5492,8 @@ syncSettingsUI();
 // ---------- Screen management ----------
 let screen = null;      // null | 'create' | 'settings' | 'inv'
 let locked = false;
+let freeLook = false, plWorked = false, plRefused = false, wantLock = false, plTimer = 0, flWarned = false;   // free mouse look (v7.8.2), see lookBy
+let flX = 0, flY = 0, flPos = false;
 const overlay = $('overlay');
 const invScreen = $('invScreen');
 const invGrid = $('invGrid');
@@ -5503,6 +5507,8 @@ function refreshUI() {
   document.body.classList.toggle('ingame', inGame);
   document.body.classList.toggle('hideseek', inGame && (settings.mode === 'hideandseek' || settings.mode === 'parkour'));   // Hide & Seek has no hotbar
   overlay.style.display = (inGame && !locked && screen === null) ? 'flex' : 'none';
+  if (!locked || !inGame) freeLook = false;
+  document.documentElement.classList.toggle('flook', freeLook && locked && inGame && screen === null);
   $('mainMenu').style.display = (!inGame && screen === null) ? 'flex' : 'none';
   $('createPanel').style.display = (!inGame && screen === 'create') ? 'flex' : 'none';
   $('settings').style.display = screen === 'settings' ? 'flex' : 'none';
@@ -6674,7 +6680,7 @@ function quitToMenu() {
   deadTimer = 0;
   $('death').style.display = 'none';
   if (document.pointerLockElement) document.exitPointerLock();
-  locked = false;
+  locked = false; freeLook = false; wantLock = false;
   renderWorldList();
   presenceBeat();
   syncSettingsUI();
@@ -9733,7 +9739,8 @@ function drawSigns() {
 const keys = {};
 overlay.addEventListener('click', (e) => { if (e.target === overlay) lockGame(); });
 document.addEventListener('pointerlockchange', () => {
-  locked = (document.pointerLockElement === canvas);
+  if (document.pointerLockElement === canvas) { plWorked = true; freeLook = false; locked = true; }
+  else if (!freeLook) locked = false;   // free mouse look has no browser lock to lose
   refreshUI();
 });
 
@@ -9741,12 +9748,48 @@ let mouseHeld = false;
 let touchMode = false;
 const touchMove = { x: 0, y: 0 };
 
+function lookBy(dx, dy) {
+  const k = 0.0024 * settings.sens / 100;
+  player.yaw -= dx * k;
+  player.pitch = Math.max(-1.52, Math.min(1.52, player.pitch - dy * k));
+}
 document.addEventListener('mousemove', (e) => {
   if (!locked) return;
-  const k = 0.0024 * settings.sens / 100;
-  player.yaw -= e.movementX * k;
-  player.pitch = Math.max(-1.52, Math.min(1.52, player.pitch - e.movementY * k));
+  if (freeLook) { if (!window.PointerEvent) flMove(e); return; }
+  lookBy(e.movementX, e.movementY);
 });
+// ---------- Free mouse look (v7.8.2) ----------
+// Some browsers can't capture the mouse (Safari on iPad, a game inside a preview frame). With touch controls off,
+// the game then plays without capture: the cursor is hidden and moving it turns the camera, and holding it at a
+// screen edge keeps turning that way, since the hidden cursor can't be moved back to the middle.
+function flMove(e) {
+  if (!freeLook || !locked) return;
+  const x = e.clientX, y = e.clientY;
+  let dx = e.movementX, dy = e.movementY;
+  if (!(typeof dx === 'number' && typeof dy === 'number' && (dx || dy))) { dx = flPos ? x - flX : 0; dy = flPos ? y - flY : 0; }
+  flX = x; flY = y; flPos = true;
+  if (screen === null) lookBy(dx, dy);
+}
+window.addEventListener('pointermove', (e) => { if (freeLook && e.pointerType !== 'touch') flMove(e); });
+document.addEventListener('mouseleave', () => { flPos = false; });
+window.addEventListener('mouseout', (e) => { if (!e.relatedTarget) flPos = false; });
+window.addEventListener('blur', () => { flPos = false; });
+function freeLookEdge(dt) {
+  if (!freeLook || !locked || screen !== null || !flPos) return;
+  const w = window.innerWidth, h = window.innerHeight;
+  const mx = Math.max(24, w * 0.05), my = Math.max(24, h * 0.05);
+  const s = 2.2 * settings.sens / 100;   // radians per second while the cursor sits at an edge
+  const ex = flX <= mx ? -1 : flX >= w - 1 - mx ? 1 : 0;
+  const ey = flY <= my ? -1 : flY >= h - 1 - my ? 1 : 0;
+  if (ex) player.yaw -= ex * s * dt;
+  if (ey) player.pitch = Math.max(-1.52, Math.min(1.52, player.pitch - ey * s * 0.6 * dt));
+}
+function freeLookOn() {
+  if (!inGame || touchMode || screen !== null) return;
+  freeLook = true; locked = true; flPos = false;
+  if (!flWarned) { flWarned = true; mpToast("This browser can't capture the mouse, so the game is using free mouse look. Move the mouse to look around, and hold the pointer at a screen edge to keep turning. Press Esc or ` (left of 1) to pause."); }
+  refreshUI();
+}
 
 window.addEventListener('wheel', (e) => {
   if (!locked) return;
@@ -9756,6 +9799,7 @@ window.addEventListener('wheel', (e) => {
 });
 
 window.addEventListener('keydown', (e) => {
+  if (freeLook && locked && screen === null && (e.code === 'Escape' || e.code === 'Backquote')) { e.preventDefault(); if (!e.repeat) unlockGame(); return; }   // no browser lock to exit, so the game pauses itself
   if (e.code === 'Escape' && (screen === 'inv' || screen === 'settings' || screen === 'wset' || screen === 'realms' || screen === 'admin' || screen === 'character' || screen === 'ach' || screen === 'create' || screen === 'friends' || screen === 'joincode' || screen === 'account' || screen === 'shop' || screen === 'chat' || screen === 'ttt' || screen === 'mods' || screen === 'book')) { closeScreen(); return; }
   if (e.code === 'Escape' && screen === 'sign') { finishSign(true); return; }
   if (screen === 'inv' && (e.code === 'KeyC' || e.code === 'KeyI')) { closeScreen(); return; }
@@ -9797,13 +9841,15 @@ document.addEventListener('pointerlockchange', () => {
   if (!locked) { for (const k in keys) keys[k] = false; mouseHeld = false; bowCancel(); }
 });
 
-canvas.addEventListener('mousedown', (e) => {
+function gameMouseDown(e) {
   if (!locked || screen !== null) return;
   if (e.button === 0) {
     if (isSurvival()) mouseHeld = true; else handleBreak();
   }
   if (e.button === 2) handleUseOrPlace();
-});
+}
+canvas.addEventListener('mousedown', (e) => { if (!freeLook) gameMouseDown(e); });
+window.addEventListener('mousedown', (e) => { if (freeLook) gameMouseDown(e); });   // free look: the hidden cursor may be over the HUD, so clicks count anywhere
 window.addEventListener('mouseup', (e) => { if (e.button === 0) mouseHeld = false; if (e.button === 2) bowRelease(); });
 window.addEventListener('contextmenu', (e) => e.preventDefault());
 
@@ -9814,19 +9860,36 @@ const touchCapable = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0
 function updateTouchMode() {
   touchMode = settings.touch === 'on' || (settings.touch !== 'off' && touchCapable);
   document.body.classList.toggle('touch', touchMode);
+  if (touchMode) freeLook = false;
 }
 let lockWarnAt = 0;
-function lockBlocked() {   // the browser refused mouse capture (for example the game is inside a preview frame)
-  if (Date.now() - lockWarnAt < 8000) return; lockWarnAt = Date.now();
-  mpToast('Mouse capture is blocked here. Open the game in its own browser tab (not inside a preview) to look around with the mouse.');
+function lockBlocked() {   // the browser refused mouse capture (Safari on iPad, or the game inside a preview frame)
+  clearTimeout(plTimer);
+  if (!wantLock || touchMode || freeLook || document.pointerLockElement === canvas) return;
+  if (!plWorked) { plRefused = true; freeLookOn(); return; }   // capture never worked in this browser: play with free mouse look
+  if (Date.now() - lockWarnAt < 8000) return; lockWarnAt = Date.now();   // capture worked before, so this refusal is a one-off
+  mpToast("The browser didn't capture the mouse that time. Click the game to try again.");
 }
 function lockGame() {
   if (cloudLoading) return;
-  if (touchMode) { locked = true; refreshUI(); return; }
-  try { const pr = canvas.requestPointerLock(); if (pr && pr.catch) pr.catch(lockBlocked); } catch (e) { lockBlocked(); }
+  if (touchMode) { freeLook = false; locked = true; refreshUI(); return; }
+  wantLock = true;
+  if (plRefused && !plWorked) freeLookOn();   // known to fail here: start free look at once, still ask in case capture works now
+  if (typeof canvas.requestPointerLock !== 'function') { lockBlocked(); return; }
+  try { const pr = canvas.requestPointerLock(); if (pr && pr.catch) pr.catch(lockBlocked); } catch (e) { lockBlocked(); return; }
+  clearTimeout(plTimer);
+  if (!plWorked) plTimer = setTimeout(() => { if (wantLock && !locked && screen === null && document.pointerLockElement !== canvas) lockBlocked(); }, 1000);   // some browsers neither capture nor report an error
 }
 document.addEventListener('pointerlockerror', lockBlocked);
-function unlockGame() { if (touchMode) { locked = false; for (const k in keys) keys[k] = false; mouseHeld = false; mobileMiningPoint = null; touchMove.x = touchMove.y = 0; refreshUI(); } else document.exitPointerLock(); }
+function unlockGame() {
+  wantLock = false; clearTimeout(plTimer);
+  if (touchMode || freeLook) {
+    const fl = freeLook;
+    locked = false; freeLook = false; for (const k in keys) keys[k] = false; mouseHeld = false; mobileMiningPoint = null; touchMove.x = touchMove.y = 0;
+    if (fl) { bowCancel(); saveWorld(); }
+    refreshUI();
+  } else document.exitPointerLock();
+}
 function cycleView() {
   settings.view = settings.view === 'first' ? 'third' : settings.view === 'third' ? 'front' : 'first';
   $('sView').value = settings.view; saveSettings();
@@ -13361,6 +13424,7 @@ function loop(now) {
     requestAnimationFrame(loop);
     return;
   }
+  freeLookEdge(dt);
   if (touchMode) {
     $('tExit').style.display = ridingCart ? 'flex' : 'none';
     $('tFly').style.display = (isSurvival() || settings.mode === 'hideandseek' || settings.mode === 'parkour') ? 'none' : 'flex';
