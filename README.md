@@ -6,6 +6,11 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v7.8.1
+- **Enchanting in Creative.** Right-click an Enchanting Table in Creative (or Build Battle) to open it. It enchants the item in your selected hotbar slot: pick a tool, weapon, bow, fishing rod or piece of armor from the item list below the table, and all three offers are free, with no level needed and no XP used. A **New offers** button rolls three different offers, also free. Bookshelves still make the offers stronger.
+- Enchanted items in the Creative hotbar keep their purple shimmer and blue name, work the same as in Survival, and stay enchanted when you save, load or play in a cloud world.
+- Hide & Seek and Parkour still can't use tables (you can't use blocks there), and the Enchanting Table still doesn't work in Waves or the Arena. Survival enchanting is unchanged.
+
 ### v7.8.0
 - **Inventory categories in every mode.** Items are now grouped into Building, Natural, Functional, Redstone, Transport, Tools, Combat (weapons and armor), Food, Materials and Spawn Eggs. Items from mods get their own Mods group.
 - **Creative, Hide & Seek, Parkour and Build Battle:** the item list has a row of category tabs. "All" shows every item under a heading for each group, and a tab shows just that group. The search box now searches every item whatever tab you are on; picking a tab clears the search.

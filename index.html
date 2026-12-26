@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v7.8.0</title>
+<title>MinecraftZ v7.8.1</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -2998,60 +2998,75 @@ function returnEnchSlot() {
   }
   enchInv[0] = { id: 0, count: 0 };
 }
+// v7.8.1: in Creative (and Build Battle) the table enchants the item in the selected hotbar slot, and every offer is free
+const enchFree = () => !isSurvival();
+const enchSlot = () => (enchFree() ? creativeBar[selectedSlot] : enchInv[0]);
 function renderEnchUI(redraw) {
   const [tx, ty, tz] = guiEnch.split(',').map(Number);
-  const shelves = enchShelves(tx, ty, tz), lv = xpLevel(xpTotal).lvl, s = enchInv[0];
+  const free = enchFree(), shelves = enchShelves(tx, ty, tz), lv = xpLevel(xpTotal).lvl, s = enchSlot();
   const hd = document.createElement('h2');
   hd.style.cssText = 'font-size:16px;margin-top:10px';
   hd.textContent = 'Enchanting Table';
   invExtra.appendChild(hd);
   const area = document.createElement('div'); area.className = 'craftarea enchArea';
   const d = slotEl(s, false);
-  if (!s.id) d.title = 'Put a tool, weapon, bow, fishing rod or piece of armor here';
-  d.addEventListener('click', () => { slotClick(enchInv, 0); redraw(); });
-  d.addEventListener('contextmenu', (e) => { e.preventDefault(); slotRight(enchInv, 0); redraw(); });
+  if (free) { if (!s.id) d.title = 'Your selected hotbar slot is empty'; }
+  else {
+    if (!s.id) d.title = 'Put a tool, weapon, bow, fishing rod or piece of armor here';
+    d.addEventListener('click', () => { slotClick(enchInv, 0); redraw(); });
+    d.addEventListener('contextmenu', (e) => { e.preventDefault(); slotRight(enchInv, 0); redraw(); });
+  }
   area.appendChild(d);
   const col = document.createElement('div'); col.className = 'enchCol';
   const note = document.createElement('div'); note.className = 'enchNote';
-  note.textContent = 'Your level: ' + lv + '  |  Bookshelves: ' + shelves + '/15' + (shelves < 15 ? ' (place them 2 blocks from the table for stronger offers)' : '');
+  note.textContent = (free ? 'Creative: every offer is free' : 'Your level: ' + lv) + '  |  Bookshelves: ' + shelves + '/15' + (shelves < 15 ? ' (place them 2 blocks from the table for stronger offers)' : '');
   col.appendChild(note);
   let msg = '';
-  if (!s.id) msg = 'Put an item in the square to see what it can get.';
-  else if (!enchSet(s.id)) msg = itemInfo(s.id).name + " can't be enchanted.";
+  if (!s.id) msg = free ? 'Select a hotbar slot with a tool, weapon, bow, fishing rod or piece of armor, or pick one from the items below.' : 'Put an item in the square to see what it can get.';
+  else if (!enchSet(s.id)) msg = itemInfo(s.id).name + " can't be enchanted." + (free ? ' Pick a tool, weapon, bow, fishing rod or piece of armor.' : '');
   else if (s.count > 1) msg = 'Put in just one.';
-  else if (isEnchanted(s)) msg = 'This ' + itemInfo(s.id).name + ' is already enchanted.';
+  else if (isEnchanted(s)) msg = 'This ' + itemInfo(s.id).name + ' is already enchanted.' + (free ? ' Pick a fresh one from the items below to enchant it again.' : '');
   if (msg) {
     const m = document.createElement('div'); m.className = 'enchNote'; m.textContent = msg; col.appendChild(m);
   } else {
     enchOffers(s.id, shelves, enchSeed).forEach((o) => {
       const row = document.createElement('div');
-      const can = lv >= o.req && lv >= o.cost;
+      const can = free || (lv >= o.req && lv >= o.cost);
       row.className = 'recipe enchRow' + (can ? '' : ' no');
       const [k0, l0] = o.list[0];
       const more = o.list.length - 1;
       row.innerHTML = `<span class="enchReq">${o.req}</span><span class="need">${ENCH[k0].name}${ENCH[k0].max > 1 ? ' ' + ROMAN[l0] : ''}${more ? ' . . . and ' + (more === 1 ? 'one more' : more + ' more') + '?' : ''}</span>`;
       const b = document.createElement('button'); b.className = 'btn'; b.type = 'button';
-      b.textContent = can ? 'Enchant (-' + o.cost + ' level' + (o.cost > 1 ? 's' : '') + ')' : 'Needs level ' + o.req;
+      b.textContent = free ? 'Enchant (free)' : can ? 'Enchant (-' + o.cost + ' level' + (o.cost > 1 ? 's' : '') + ')' : 'Needs level ' + o.req;
       b.disabled = !can;
       b.addEventListener('click', (e) => { e.stopPropagation(); enchDo(o); redraw(); });
       row.appendChild(b);
       col.appendChild(row);
     });
+    if (free) {   // Creative can roll new offers for free
+      const nb = document.createElement('button'); nb.className = 'btn'; nb.type = 'button'; nb.textContent = 'New offers';
+      nb.style.marginTop = '4px';
+      nb.addEventListener('click', (e) => { e.stopPropagation(); enchSeed = Math.floor(Math.random() * 2147483647); worldDirty = true; redraw(); });
+      col.appendChild(nb);
+    }
   }
   area.appendChild(col);
   invExtra.appendChild(area);
 }
 function enchDo(o) {
-  const s = enchInv[0];
-  if (!guiEnch || !s.id || s.count !== 1 || !enchSet(s.id) || isEnchanted(s)) return;
+  const free = enchFree(), s = enchSlot();
+  if (!guiEnch || !s || !s.id || s.count !== 1 || !enchSet(s.id) || isEnchanted(s)) return;
   const [tx, ty, tz] = guiEnch.split(',').map(Number);
   if (!enchAt(tx, ty, tz)) { mpToast('The Enchanting Table is gone'); closeScreen(); return; }
-  if (xpLevel(xpTotal).lvl < Math.max(o.req, o.cost)) return;
-  spendLevels(o.cost);
+  if (!free) {
+    if (xpLevel(xpTotal).lvl < Math.max(o.req, o.cost)) return;
+    spendLevels(o.cost);
+  }
   s.w = enchPack(s.id, o.list, s.w);
   enchSeed = Math.floor(Math.random() * 2147483647);
   worldDirty = true;
-  try { achGrant('enchant'); } catch (e) {}
+  if (free) renderHotbar();
+  else { try { achGrant('enchant'); } catch (e) {} }
   xpDing(true);
   mpToast(itemInfo(s.id).name + ': ' + enchText(s));
 }
@@ -3208,6 +3223,8 @@ const hungerLoad = (v) => (Number.isFinite(v) ? Math.max(0, Math.min(20, Math.ro
 let pFl = { w: false, l: false, head: null }, airLeft = 10, airT = 1, lavaT = 0, burnT = 1, burning = 0;
 
 function getBar() { return isSurvival() ? inv.slice(0, 9) : creativeBar; }
+// v7.8.1: a saved Creative hotbar slot keeps only its enchantments (no wear in Creative)
+function barW(id, w) { w = Math.max(0, Math.min(2 ** 30, Number(w) || 0)) | 0; return enchSet(id) && w > WEAR_MASK ? enchPack(id, enchList(id, w), 0) : 0; }
 function heldSlot() { return isSurvival() ? inv[selectedSlot] : creativeBar[selectedSlot]; }
 function heldId() { return heldSlot().id; }
 // ===== v6.2.0: tool durability. A tool slot carries w = how many uses it has worn =====
@@ -6232,7 +6249,7 @@ function renderInvCats(redraw) {
 }
 let creativeQuery = '';
 function renderInv() {
-  $('invTitle').textContent = isSurvival() ? (guiEnch ? 'Enchanting Table' : craftTable ? 'Crafting Table' : 'Inventory & Crafting') : 'Creative Inventory';
+  $('invTitle').textContent = guiEnch ? 'Enchanting Table' : isSurvival() ? (craftTable ? 'Crafting Table' : 'Inventory & Crafting') : 'Creative Inventory';
   armorSlotsEl.innerHTML = '';
   invGrid.innerHTML = '';
   invExtra.innerHTML = '';
@@ -6272,6 +6289,7 @@ function renderInv() {
       d.addEventListener('click', () => { selectedSlot = i; redraw(); });
       invGrid.appendChild(d);
     });
+    if (guiEnch) renderEnchUI(redraw);   // v7.8.1: Creative enchanting
     const h = document.createElement('div');
     h.style.cssText = 'font-size:13px;color:#bbb;margin-top:8px';
     h.textContent = 'Click an item to put it in the selected hotbar slot:';
@@ -6402,7 +6420,7 @@ function migrateOldWorlds() {
 let psPushAt = 0;
 function pstateSnap() {
   return { at: Date.now(), inv: inv.map(s => [s.id, s.count, s.w || 0]), hp: deadTimer > 0 ? maxHp : hp, hunger: deadTimer > 0 ? 20 : hunger, maxHp, deaths, armor: { head: armor.head, chest: armor.chest, legs: armor.legs, feet: armor.feet },
-    bar: creativeBar.map(s => s.id), sel: selectedSlot, bed: bedSpawn ? [bedSpawn.x, bedSpawn.y, bedSpawn.z] : null,
+    bar: creativeBar.map(s => s.id), bw: creativeBar.map(s => s.w || 0), sel: selectedSlot, bed: bedSpawn ? [bedSpawn.x, bedSpawn.y, bedSpawn.z] : null,
     xp: xpTotal, es: enchSeed, aw: { head: armorW.head, chest: armorW.chest, legs: armorW.legs, feet: armorW.feet } };
 }
 function applyPState(st) {
@@ -6412,7 +6430,7 @@ function applyPState(st) {
   for (const k of ARMOR_KEYS) armor[k] = ITEMS_OK(st.armor && st.armor[k]) ? st.armor[k] : 0;
   for (const k of ARMOR_KEYS) armorW[k] = armor[k] && st.aw ? Math.max(0, st.aw[k] | 0) : 0;
   xpTotal = xpLoad(st.xp); if (Number.isInteger(st.es)) enchSeed = st.es;
-  (st.bar || []).forEach((id, i) => { if (i < 9 && ITEMS_OK(id)) creativeBar[i] = { id, count: 1 }; });
+  (st.bar || []).forEach((id, i) => { if (i < 9 && ITEMS_OK(id)) creativeBar[i] = { id, count: 1, w: barW(id, st.bw && st.bw[i]) }; });
   selectedSlot = Math.min(8, st.sel || 0);
   bedSpawn = Array.isArray(st.bed) && st.bed.length === 3 && st.bed.every(Number.isInteger) ? { x: st.bed[0], y: st.bed[1], z: st.bed[2] } : null;
 }
@@ -6473,7 +6491,7 @@ function saveWorld() {
       armor: { head: armor.head, chest: armor.chest, legs: armor.legs, feet: armor.feet },
       armorW: { head: armorW.head, chest: armorW.chest, legs: armorW.legs, feet: armorW.feet }, xp: xpTotal, enchSeed,
       deathDrops: drops.filter(q => q.keep).slice(0, 80).map(q => [+q.x.toFixed(2), +q.y.toFixed(2), +q.z.toFixed(2), q.id, q.count, q.w || 0]),
-      creativeBar: creativeBar.map(s => s.id),
+      creativeBar: creativeBar.map(s => s.id), creativeBarW: creativeBar.map(s => s.w || 0),
       carts: minecarts.map(c => [c.x, c.y, c.z, c.type === 'furnace' ? 1 : c.type === 'boat' ? 2 : 0, c.burn, c.run ? 1 : 0, c.sl.map(q => [q.id, q.count]), c.front ? minecarts.indexOf(c.front) : -1, c.cook, +(c.yaw || 0).toFixed(3)]),
       signs: isCloud() ? [] : [...signs].map(([k, s]) => [k, s.text, s.face]),
       chests: isCloud() ? [] : [...chests].map(([k, a]) => [k, chestStr(a)]),
@@ -6537,7 +6555,7 @@ function loadSaveInto(entry) {
     for (const k of ARMOR_KEYS) armor[k] = ITEMS_OK(d.armor && d.armor[k]) ? d.armor[k] : 0;
     for (const k of ARMOR_KEYS) armorW[k] = armor[k] && d.armorW ? Math.max(0, d.armorW[k] | 0) : 0;
     xpTotal = xpLoad(d.xp); if (Number.isInteger(d.enchSeed)) enchSeed = d.enchSeed;
-    (d.creativeBar || []).forEach((id, i) => { if (i < 9 && ITEMS_OK(id)) creativeBar[i] = { id, count: 1 }; });
+    (d.creativeBar || []).forEach((id, i) => { if (i < 9 && ITEMS_OK(id)) creativeBar[i] = { id, count: 1, w: barW(id, d.creativeBarW && d.creativeBarW[i]) }; });
     drops.length = 0;
     (d.deathDrops || []).forEach(q => { if (Array.isArray(q) && (q.length === 5 || q.length === 6) && q.slice(0, 3).every(Number.isFinite) && ITEMS_OK(q[3]) && q[4] > 0) drops.push({ x: q[0], y: q[1], z: q[2], id: q[3], count: Math.min(64, q[4] | 0), w: q[5] | 0, vx: 0, vy: 0, vz: 0, age: 0, keep: true }); });
     signs.clear(); chests.clear();
@@ -10262,7 +10280,7 @@ function handleUseOrPlace(viaKey, targetOverride) {
     if (isDoor(tid)) { toggleDoor(target.bx, target.by, target.bz); return; }
     if (isTrap(tid)) { setBlock(target.bx, target.by, target.bz, 138 + ((tid - 138) ^ 1)); return; }
     if (tid === FURNACE && isSurvival()) { openChest(target.bx, target.by, target.bz); return; }
-    if (tid === CRAFT_TABLE && enchAt(target.bx, target.by, target.bz)) { if (isSurvival() && !brawlWorld && !arenaWorld) openEnchant(target.bx, target.by, target.bz); else mpToast('Enchanting Tables work in Survival'); return; }   // v7.7.0
+    if (tid === CRAFT_TABLE && enchAt(target.bx, target.by, target.bz)) { if (!brawlWorld && !arenaWorld) openEnchant(target.bx, target.by, target.bz); else mpToast("Enchanting Tables don't work in this game mode"); return; }   // v7.7.0, Creative too since v7.8.1
     if (tid === CRAFT_TABLE && isSurvival()) { guiChest = null; guiCart = null; pendingTable = true; openScreen('inv'); return; }
     if (isChest(tid)) { openChest(target.bx, target.by, target.bz); return; }
     if (isBed(tid)) { useBed(target.bx, target.by, target.bz, tid); return; }
