@@ -6,6 +6,13 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v7.3.1
+- Bow: your arrows no longer stop dead and drop after 20 blocks. Only skeleton arrows have that limit now.
+- Spawn eggs no longer say "Too many mobs around" after you visit a few villages. Only mobs near the spot count.
+- Mobs from spawn eggs now stay: they don't disappear when you walk away, they are saved with the world (in the Overworld and the Nether), and they stay after you die or visit the End.
+- Iron golems from spawn eggs are friendly. They only fight back if you hit them, and they can be spawned on Peaceful.
+- If a browser has WebGL2 turned off, the game now explains how to fix it instead of showing a pause screen that does nothing.
+
 ### v7.3.0
 - **Spawn eggs** for pigs, cows, sheep, chickens, wolves, villagers, zombies, skeletons, creepers, spiders and iron golems. Take them from the Creative inventory (search "egg"), aim at the ground and right-click (or E, or tap in PLACE mode).
 - Monsters from eggs don't burn up in daylight. They can't be spawned on Peaceful.

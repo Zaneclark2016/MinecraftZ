@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v7.3.0</title>
+<title>MinecraftZ v7.3.1</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -607,7 +607,10 @@ if ("serviceWorker" in navigator) {
 <script>
 const canvas = document.getElementById('c');
 const gl = canvas.getContext('webgl2', { antialias: false });
-if (!gl) alert('WebGL2 is required to run MinecraftZ.');
+if (!gl) {   // v7.3.1: without WebGL2 the game can't draw anything, so say so plainly and stop here
+  document.body.innerHTML = '<div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#1e2a33;color:#fff;font:16px system-ui,sans-serif;text-align:center;padding:24px"><div style="max-width:520px;line-height:1.6"><h1 style="color:#ffd166;font-size:30px;margin-bottom:12px">MinecraftZ can\'t start</h1><p>This browser has WebGL2 turned off or doesn\'t support it, and the game needs it to draw the world.</p><p style="margin-top:10px;color:#ccc">In Chrome, open Settings, then System, and turn on <b>Use graphics acceleration when available</b>, then restart Chrome. Updating the browser or trying another computer can also help.</p></div></div>';
+  throw new Error('MinecraftZ: WebGL2 is not available');
+}
 
 // Texture Atlas (16x16 pixel tiles, painted procedurally)
 const ARMOR_KEYS = ['head', 'chest', 'legs', 'feet'];
@@ -4351,6 +4354,7 @@ function buildPortalAt(x, y, z) {
 function changeDimension(toNether) {
   if (portalCooldown > 0 || netherMode === toNether || endHere) return;
   if (toNether) achGrant('nether');
+  const eggBack = eggStash; eggStash = eggPackHere();   // v7.3.1: egg mobs wait in their own dimension
   if (toNether) {
     overworldEdits = cloneEditMap(edits);
     portalReturn = { x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch };
@@ -4383,6 +4387,7 @@ function changeDimension(toNether) {
     overworldEdits = cloneEditMap(edits);
     mpToast('Returned to the Overworld!');
   }
+  eggUnpack(eggBack);
   player.vx = player.vy = player.vz = 0;
   portalCooldown = 2.5;
   worldDirty = true;
@@ -5391,7 +5396,8 @@ function saveWorld() {
       carts: minecarts.map(c => [c.x, c.y, c.z, c.type === 'furnace' ? 1 : 0, c.burn, c.run ? 1 : 0, c.sl.map(q => [q.id, q.count]), c.front ? minecarts.indexOf(c.front) : -1, c.cook]),
       signs: isCloud() ? [] : [...signs].map(([k, s]) => [k, s.text, s.face]),
       chests: isCloud() ? [] : [...chests].map(([k, a]) => [k, chestStr(a)]),
-      selectedSlot, at: Date.now()
+      selectedSlot, at: Date.now(),
+      eggMobs: netherMode ? { o: eggStash, n: eggPackHere() } : { o: eggPackHere(), n: eggStash }
     };
     localStorage.setItem(worldKey(), JSON.stringify(data));
     psRemember();
@@ -5462,6 +5468,7 @@ function loadSaveInto(entry) {
     });
     (d.carts || []).forEach((c, i) => { if (c[7] >= 0 && minecarts[c[7]] && minecarts[c[7]] !== minecarts[i]) minecarts[i].front = minecarts[c[7]]; });
     selectedSlot = Math.min(8, d.selectedSlot || 0);
+    eggLoaded = d.eggMobs && typeof d.eggMobs === 'object' ? d.eggMobs : null;
     if (ps && ps.at > (d.at || 0) && (psHas(ps) || !(d.inv || []).some(q => q && q[0] > 0))) applyPState(ps);   // you played this world somewhere else more recently
     return true;
   } catch (err) {
@@ -5469,8 +5476,10 @@ function loadSaveInto(entry) {
   }
 }
 
+let eggLoaded = null, eggStash = [];   // v7.3.1: egg mobs from the save, and those of the dimension you are not in
 function startWorld(entry, pre) {
   if (inGame) return;
+  eggLoaded = null; eggStash = [];
   if (entry.cloud && !pre) { startCloudWorld(entry); return; }
   currentWorld = entry; player.gliding = false;
   guestSession = false;
@@ -5525,6 +5534,12 @@ function startWorld(entry, pre) {
   }
   clearChunks();
   pregenAround(player.x, player.z);
+  if (eggLoaded && !brawlWorld && !bbWorld && !hsMap && !pkMap) {   // v7.3.1: bring back the mobs you spawned with eggs
+    const here = netherMode ? eggLoaded.n : eggLoaded.o, there = netherMode ? eggLoaded.o : eggLoaded.n;
+    eggStash = Array.isArray(there) ? there.slice(0, 300) : [];
+    eggUnpack(here);
+  }
+  eggLoaded = null;
   if (entry.cloud && !hadSave) player.y = surfaceY(Math.floor(player.x), Math.floor(player.z)) + 0.2;
   document.getElementById('mode').textContent = 'Walking';
   modRescan();
@@ -9962,7 +9977,7 @@ function respawn() {
   }
   player.vx = player.vy = player.vz = 0;
   hp = maxHp; hunger = 20; hungerUsed = 0; lastHurt = 99; burning = 0; airLeft = 10;
-  mobs.length = 0;
+  for (let i = mobs.length - 1; i >= 0; i--) if (!mobs[i].egg) mobs.splice(i, 1);   // v7.3.1: mobs from spawn eggs stay
   document.getElementById('death').style.display = 'none';
   renderHearts();
   saveWorld();
@@ -10466,7 +10481,7 @@ function spawnAnimals(dt) {
   if (animalTimer > 0) return;
   animalTimer = 2;
   let n = 0;
-  for (const m of mobs) if (m.kind === 'passive' || m.kind === 'neutral') n++;
+  for (const m of mobs) if ((m.kind === 'passive' || m.kind === 'neutral') && !m.egg) n++;
   if (n >= 10 || daylight() < 0.25) return;
   const ang = Math.random() * Math.PI * 2, dist = 12 + Math.random() * 20;
   const sx = Math.floor(player.x + Math.cos(ang) * dist), sz = Math.floor(player.z + Math.sin(ang) * dist);
@@ -10485,7 +10500,7 @@ function updateSpawning(dt) {
   if (spawnTimer > 0) return;
   spawnTimer = settings.difficulty === 'hard' ? 1.5 : 3;
   const cap = settings.difficulty === 'hard' ? 14 : 8;
-  let nh = 0; for (const m of mobs) if (!m.kind || m.kind === 'hostile') nh++;
+  let nh = 0; for (const m of mobs) if ((!m.kind || m.kind === 'hostile') && !m.egg) nh++;
   if (nh >= cap || (!netherMode && daylight() > 0.35)) return;
   const ang = Math.random() * Math.PI * 2, dist = netherMode ? 11 + Math.random() * 15 : 16 + Math.random() * 14;
   const sx = Math.floor(player.x + Math.cos(ang) * dist), sz = Math.floor(player.z + Math.sin(ang) * dist);
@@ -10524,7 +10539,7 @@ function updateMobs(dt) {
     const m = mobs[i];
     const pd = Math.hypot(player.x - m.x, player.z - m.z);
     if (m.type === 'dragon') { dragonUpdate(m, dt); continue; }
-    if (pd > 60 || m.y < -5) { mobs.splice(i, 1); continue; }
+    if ((pd > 60 && !m.egg) || m.y < -5) { mobs.splice(i, 1); continue; }
     if (!chunks.has(chunkKey(Math.floor(m.x / CHUNK_SIZE), Math.floor(m.z / CHUNK_SIZE)))) continue;
 
     m.flash = Math.max(0, m.flash - dt);
@@ -10700,20 +10715,46 @@ function useSpawnEgg(target) {
   const [type, name] = SPAWN_EGGS[heldId() - EGG_ID];
   if (performance.now() - eggAt < 200) return;
   if (brawlWorld || bbWorld || arenaWorld) { mpToast("Spawn eggs don't work in this game mode"); return; }
-  const hostile = !MOB_KINDS[type] && type !== 'villager';
+  const hostile = !MOB_KINDS[type] && type !== 'villager' && type !== 'golem';   // v7.3.1: egg golems are friendly
   if (hostile && settings.difficulty === 'peaceful') { mpToast('Monsters can\'t spawn on Peaceful'); return; }
   if (type === 'villager' && netherMode) { mpToast("Villagers can't live in the Nether"); return; }
-  if (mobs.length + villagers.length >= 80) { mpToast('Too many mobs around. Remove some first.'); return; }
   let x, y, z;
   if (target && target.type === 'block') { x = target.px + 0.5; y = target.py; z = target.pz + 0.5; }
   else if (target && (target.type === 'mob' || target.type === 'villager')) { const o = target.mob || target.villager; x = o.x; y = o.y; z = o.z; }
   else { mpToast('Aim at the ground to use a spawn egg'); return; }
   if (isSolidAt(x, y + 0.1, z)) { mpToast("There isn't room there"); return; }
+  // v7.3.1: only mobs near this spot count, so villagers from far-off villages no longer block eggs
+  const near = (o) => Math.abs(o.x - x) < 48 && Math.abs(o.z - z) < 48;
+  let around = 0; for (const o of mobs) if (near(o)) around++; for (const o of villagers) if (near(o)) around++;
+  if (around >= 80 || mobs.length >= 300) { mpToast('Too many mobs around. Remove some first.'); return; }
   eggAt = performance.now();
-  if (type === 'villager') villagers.push(makeVillager(x, y, z, x, z, 'villager'));
-  else { const m = makeMobOfType(type, x, y, z); m.egg = true; mobs.push(m); }   // egg mobs don't burn up in daylight
+  eggSpawn(type, x, y, z);
   try { playRustle(0.1, 900, 0.14, 2); } catch (e) {}
   if (isSurvival()) consumeHeld();
+}
+// v7.3.1: egg mobs stay in the world. They don't despawn when you walk away, and they are saved with the world (per dimension).
+function eggSpawn(type, x, y, z, hp) {
+  if (type === 'villager') { const v = makeVillager(x, y, z, x, z, 'villager'); v.egg = true; v.eggType = 'villager'; if (hp > 0) v.hp = Math.min(v.hp, hp); villagers.push(v); return v; }
+  const m = makeMobOfType(type, x, y, z); m.egg = true; m.eggType = type;   // egg mobs don't burn up in daylight
+  if (type === 'golem') m.kind = 'neutral';   // a golem from an egg only fights back when you hit it
+  if (hp > 0) m.hp = Math.min(m.hp, hp);
+  mobs.push(m); return m;
+}
+function eggPackHere() {
+  const out = [];
+  for (const m of mobs) if (m.egg && m.eggType && m.hp > 0 && Number.isFinite(m.x)) out.push([m.eggType, +m.x.toFixed(2), +m.y.toFixed(2), +m.z.toFixed(2), Math.round(m.hp)]);
+  for (const v of villagers) if (v.egg && v.hp > 0 && Number.isFinite(v.x)) out.push(['villager', +v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2), Math.round(v.hp)]);
+  return out.slice(0, 300);
+}
+function eggUnpack(list) {
+  if (!Array.isArray(list)) return;
+  for (const q of list.slice(0, 300)) {
+    if (!Array.isArray(q) || !SPAWN_EGGS.some(e => e[0] === q[0]) || !q.slice(1, 4).every(Number.isFinite)) continue;
+    if (settings.difficulty === 'peaceful' && !MOB_KINDS[q[0]] && q[0] !== 'villager' && q[0] !== 'golem') continue;
+    if (q[0] === 'villager' && netherMode) continue;
+    if (!settings.mobs && q[0] !== 'villager') continue;
+    eggSpawn(q[0], q[1], q[2], q[3], +q[4] || 0);
+  }
 }
 function brawlShoot(m) {
   if (m.poisonous === undefined) m.poisonous = Math.random() < 0.005;   // v6.1.5: 1 skeleton in 200 shoots poison arrows
@@ -10755,7 +10796,7 @@ function updateArrows(dt) {
     const px = a.x, py = a.y, pz = a.z;
     a.vy -= 8 * dt; a.x += a.vx * dt; a.y += a.vy * dt; a.z += a.vz * dt; a.age += dt;
     if (a.sx === undefined) { a.sx = px; a.sz = pz; }
-    if (!a.spent && Math.hypot(a.x - a.sx, a.z - a.sz) > 20) { a.spent = true; a.vx = a.vz = 0; if (a.vy > 0) a.vy = 0; }   // v6.1.4: out of range after 20 blocks, the arrow drops straight down
+    if (!a.mine && !a.spent && Math.hypot(a.x - a.sx, a.z - a.sz) > 20) { a.spent = true; a.vx = a.vz = 0; if (a.vy > 0) a.vy = 0; }   // v6.1.4: out of range after 20 blocks, the arrow drops straight down
     a.pitch = a.spent && !a.vx && !a.vz ? Math.atan2(a.vy, 0.5) : Math.atan2(a.vy, Math.hypot(a.vx, a.vz));
     if (a.mine) { a.x = px; a.y = py; a.z = pz; a.vy += 8 * dt; moveMyArrow(a, i, dt); continue; }
     if (isSolidAt(a.x, a.y, a.z)) {
@@ -10840,7 +10881,8 @@ function endGo(x, y, z) {
   if (ridingCart) dismountCart();
   pregenAround(x, z);
   player.x = x; player.y = y; player.z = z; player.vx = player.vy = player.vz = 0; player.gliding = false;
-  mobs.length = 0; arrows.length = 0; resetMining();
+  for (let i = mobs.length - 1; i >= 0; i--) if (!mobs[i].egg) mobs.splice(i, 1);   // v7.3.1: mobs from spawn eggs stay where they were
+  arrows.length = 0; resetMining();
 }
 function useEnderEye() {
   if (performance.now() < END.cool) return;
