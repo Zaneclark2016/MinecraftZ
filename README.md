@@ -6,6 +6,14 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v7.3.2
+- Hide & Seek: seekers can no longer tag hiders through walls. The host checks this too.
+- Hide & Seek: on a fixed map, everyone now starts a round at the map's spawn, not just the host.
+- Saves are smaller: the dimension you are in is no longer saved twice, so big builds fit before "SAVE FAILED".
+- PvP: hitting a player who stands in front of a villager now hits the player, not the villager.
+- Phones: a tap with a spawn egg uses it in DELETE mode too, not only in PLACE mode.
+- Spawn eggs don't work in Hide & Seek or Parkour anymore.
+
 ### v7.3.1
 - Bow: your arrows no longer stop dead and drop after 20 blocks. Only skeleton arrows have that limit now.
 - Spawn eggs no longer say "Too many mobs around" after you visit a few villages. Only mobs near the spot count.
@@ -14,7 +22,7 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 - If a browser has WebGL2 turned off, the game now explains how to fix it instead of showing a pause screen that does nothing.
 
 ### v7.3.0
-- **Spawn eggs** for pigs, cows, sheep, chickens, wolves, villagers, zombies, skeletons, creepers, spiders and iron golems. Take them from the Creative inventory (search "egg"), aim at the ground and right-click (or E, or tap in PLACE mode).
+- **Spawn eggs** for pigs, cows, sheep, chickens, wolves, villagers, zombies, skeletons, creepers, spiders and iron golems. Take them from the Creative inventory (search "egg"), aim at the ground and right-click (or E, or tap on a phone).
 - Monsters from eggs don't burn up in daylight. They can't be spawned on Peaceful.
 
 ### v7.2.0

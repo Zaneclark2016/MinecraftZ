@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v7.3.1</title>
+<title>MinecraftZ v7.3.2</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -5381,8 +5381,8 @@ function saveWorld() {
     const data = {
       v: 1, seed: worldSeed, edits: e,
       netherMode: !!netherMode,
-      overworldEdits: serializeEditMap(netherMode ? overworldEdits : edits),
-      netherEdits: serializeEditMap(netherMode ? edits : netherEdits),
+      overworldEdits: netherMode ? serializeEditMap(overworldEdits) : {},   // v7.3.2: the dimension you are in is already in edits, so it isn't saved twice
+      netherEdits: netherMode ? {} : serializeEditMap(netherEdits),
       portalReturn: portalReturn ? { ...portalReturn } : null,
       bed: bedSpawn ? [bedSpawn.x, bedSpawn.y, bedSpawn.z] : null,
       player: deadTimer > 0 ? (bedSpawn && !netherMode ? { x: bedSpawn.x + 0.5, y: bedSpawn.y + BED_TOP + 0.01, z: bedSpawn.z + 0.5, yaw: player.yaw, pitch: player.pitch } : { x: 8.5, y: terrainHeight(8, 8) + 3, z: 8.5, yaw: player.yaw, pitch: player.pitch })
@@ -7180,6 +7180,11 @@ function hsSet(m) {
   HS.seekers = HS.phase === 'lobby' || !Array.isArray(m.s) ? [] : m.s.map(String).slice(0, 8);
   HS.names = {}; HS.seekers.forEach((id, k) => { HS.names[id] = String((m.n || [])[k] || 'Player').slice(0, 16); });
   HS.endAt = performance.now() + (Number(m.left) || 0) * 1000;
+  if (MP.role !== 'host' && prevPhase === 'lobby' && HS.phase === 'hide' && hsMap && HS_MAPS[hsMap]) {   // v7.3.2: everyone starts the round at the map's spawn, not just the host
+    const sp = HS_MAPS[hsMap].spawn;
+    player.x = sp[0] + (Math.random() - 0.5) * 2; player.z = sp[1] + (Math.random() - 0.5) * 2;
+    player.y = terrainHeight(Math.floor(player.x), Math.floor(player.z)) + 3; player.vx = player.vy = player.vz = 0;
+  }
   hsNotice(m.note);
   if (prevPhase === 'seek' && HS.phase === 'seek' && !wasSeeker && hsAmSeeker()) mpToast('You were found! You are a seeker now.');
   hsUi();
@@ -7218,11 +7223,18 @@ function hsHostTag(by, target) {
   const pos = (id) => id === MP.myId ? player : MP.players.get(id);
   const a = pos(by), b = pos(target);
   if (!a || !b || Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) > 6) return;
+  if (!hsCanSee(a.x, a.y + 1.62, a.z, b, true)) return;   // v7.3.2: the host checks for walls too
   HS.seekers.push(target); HS.names[target] = hsNameOf(target);
   const left = hsAllIds().filter(id => !HS.seekers.includes(id)).length;
   if (left === 0) { hsEnd('Everyone was found! The seekers win!'); return; }
   const note = hsNameOf(target) + ' was found by ' + hsNameOf(by) + '! ' + left + ' hider' + (left === 1 ? '' : 's') + ' left';
   hsNotice(note); hsBroadcast(note); hsUi();
+}
+// v7.3.2: true when no solid block sits between the seeker's eyes and the hider's body or head
+function hsCanSee(ex, ey, ez, q, loose) {
+  const pts = loose ? [0.3, 0.9, 1.5] : [0.9, 1.5];
+  for (const h of pts) if (tntClear(ex, ey, ez, q.x, q.y + h, q.z)) return true;
+  return false;
 }
 // Seeker taps or clicks near a hider they are facing
 function hsTryTag() {
@@ -7234,6 +7246,7 @@ function hsTryTag() {
     const dx = q.x - ex, dy = q.y + 0.9 - ey, dz = q.z - ez, d = Math.hypot(dx, dy, dz);
     if (d > bestD || d < 0.01) continue;
     if ((dx * ld.x + dy * ld.y + dz * ld.z) / d < 0.7) continue;
+    if (!hsCanSee(ex, ey, ez, q)) continue;   // v7.3.2: no tagging through walls
     best = q; bestD = d;
   }
   if (!best) {
@@ -8794,7 +8807,7 @@ function touchBuildTap(x, y) {
   if (target && target.type === 'cart') { mountCart(target.cart); return; }
   // v6.3.1: a tap with food eats it in either mode when there is something to heal
   const hid = heldId() || 0, held = ITEM_DEFS[hid];
-  if (mobileBuildMode === 'place' || hid === 290) handleUseOrPlace(false, target);
+  if (mobileBuildMode === 'place' || hid === 290 || isEgg(hid)) handleUseOrPlace(false, target);   // v7.3.2: spawn eggs work in DELETE mode too
   else if (held && held.food && isSurvival() && canEat()) startEating({ id: hid });
   else if (isSurvival()) {
     mobileMiningRay = ray; mouseHeld = true;
@@ -8970,7 +8983,7 @@ function raycastTarget(rayOverride = null) {
     for (const q of MP.players.values()) {
       if ((q.dim === 1) !== !!netherMode || !Number.isFinite(q.x)) continue;
       const t = rayAABB(eyeX, eyeY, eyeZ, dir, q.x - 0.35, q.y, q.z - 0.35, q.x + 0.35, q.y + 1.8, q.z + 0.35, Math.min(bestEntDist, 4.5));
-      if (t >= 0 && t < bestEntDist && t < 4.5) { bestEntDist = t; hitPlayer = q; hitMob = null; hitCart = null; }
+      if (t >= 0 && t < bestEntDist && t < 4.5) { bestEntDist = t; hitPlayer = q; hitMob = null; hitCart = null; hitVil = null; }
     }
   }
 
@@ -10714,7 +10727,7 @@ let eggAt = 0;
 function useSpawnEgg(target) {
   const [type, name] = SPAWN_EGGS[heldId() - EGG_ID];
   if (performance.now() - eggAt < 200) return;
-  if (brawlWorld || bbWorld || arenaWorld) { mpToast("Spawn eggs don't work in this game mode"); return; }
+  if (brawlWorld || bbWorld || arenaWorld || settings.mode === 'hideandseek' || settings.mode === 'parkour') { mpToast("Spawn eggs don't work in this game mode"); return; }
   const hostile = !MOB_KINDS[type] && type !== 'villager' && type !== 'golem';   // v7.3.1: egg golems are friendly
   if (hostile && settings.difficulty === 'peaceful') { mpToast('Monsters can\'t spawn on Peaceful'); return; }
   if (type === 'villager' && netherMode) { mpToast("Villagers can't live in the Nether"); return; }
