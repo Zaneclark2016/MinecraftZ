@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v7.4.0</title>
+<title>MinecraftZ v7.5.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -626,7 +626,7 @@ const SPAWN_EGGS = [
 ];
 const EGG_ID = 293;
 const isEgg = (id) => id >= EGG_ID && id < EGG_ID + SPAWN_EGGS.length;
-const T = 16, COLS = 8, ROWS = 45;   // rows 20-23 (tiles 160-191) are kept for mod textures; rows 24-25 hold the 10 block-breaking crack stages
+const T = 16, COLS = 8, ROWS = 46;   // rows 20-23 (tiles 160-191) are kept for mod textures; rows 24-25 hold the 10 block-breaking crack stages
 const CRACK0 = 192, CRACK_N = 10;
 const TILE = {
   GRASS_TOP: 0, GRASS_SIDE: 1, DIRT: 2, GLASS: 3, LOG_SIDE: 4, LOG_TOP: 5, PLANKS: 6, STONE: 7,
@@ -675,6 +675,9 @@ Object.assign(TILE, {   // v6.0.0: farming (rows 38-41)
 Object.assign(TILE, {   // v7.4.0: pistons (row 43-44)
   PST_FRONT: 349, PST_STICKY: 350, PST_BACK: 351, PST_INNER: 352,
   PST_SIDE_U: 353, PST_SIDE_D: 354, PST_SIDE_L: 355, PST_SIDE_R: 356, PST_SIDE_X: 357, PST_STICKY_ICON: 358
+});
+Object.assign(TILE, {   // v7.5.0: fishing and boats (rows 44-45)
+  ROD_ICON: 359, COD: 360, COD_COOKED: 361, SALMON: 362, SALMON_COOKED: 363, STRING_ICON: 364, BOAT_ICON: 365
 });
 // Fluids: 90 water source, 91-97 flowing water (distance from the source), 98 falling water;
 // 100 lava source, 101-103 flowing lava, 104 falling lava
@@ -1466,6 +1469,19 @@ atlasCanvas.height = ROWS * T;
   paint(TILE.PST_BACK, (x, y) => { const n = jit(8); if (x === 0 || y === 0 || x === 15 || y === 15) return [80 + n, 80 + n, 84 + n]; if (x >= 5 && x <= 10 && y >= 5 && y <= 10) return (x === 5 || x === 10 || y === 5 || y === 10) ? [70 + n, 70 + n, 74 + n] : [104 + n, 104 + n, 108 + n]; return [124 + n, 124 + n, 128 + n]; });
   paint(TILE.PST_INNER, (x, y) => { const n = jit(8); if (x >= 6 && x <= 9 && y >= 6 && y <= 9) return [172 + n, 138 + n, 84 + n]; if (x === 0 || y === 0 || x === 15 || y === 15) return [70 + n, 70 + n, 74 + n]; return [96 + n, 96 + n, 100 + n]; });
 
+  // ---- v7.5.0: fishing and boats ----
+  art(TILE.ROD_ICON, [
+    '................', '.............kk.', '............kwls', '...........kw..s', '..........kw...s', '.........kw....s', '........kw.....s', '.......kw......s',
+    '......kw.......s', '.....kw........s', '....kw.........s', '...kw.........sr', '..kw..........rr', '.kw.............', 'kw..............', '................'
+  ], { k: WK, w: WL, l: [90, 90, 96], s: [215, 215, 220], r: [210, 40, 36] });
+  const FISH_ROWS = pad16(['', '', '', '', '.......bbb', '.t...bbbbbbb', '.tt.bbbbbbbbbb', '.ttbbbbbbbbbebb', '.ttbbbbbbbbbbbb', '.tt.bblllllllb', '.t...bllllll', '.......lll', '', '', '', '']);
+  art(TILE.COD, FISH_ROWS, { b: [176, 150, 112], t: [140, 116, 84], l: [222, 210, 186], e: [20, 20, 20] });
+  art(TILE.COD_COOKED, FISH_ROWS, { b: [176, 120, 64], t: [130, 84, 40], l: [226, 186, 120], e: [60, 30, 14] });
+  art(TILE.SALMON, FISH_ROWS, { b: [176, 58, 52], t: [130, 40, 36], l: [236, 140, 110], e: [20, 20, 20] });
+  art(TILE.SALMON_COOKED, FISH_ROWS, { b: [168, 92, 50], t: [116, 58, 30], l: [232, 168, 110], e: [60, 30, 14] });
+  art(TILE.STRING_ICON, pad16(['', '..........ss', '.........s..s', '.........s..s', '..........ss', '.........s', '........s', '.......s', '......s', '.....s', '....s', '...s', '..ss', '.s..s', '.s..s', '..ss']), { s: [235, 235, 238] });
+  art(TILE.BOAT_ICON, pad16(['', '', '', '', '', '', '.......k', '.......k', '.......k', 'kk.....k.....kk', 'kwwwwwwwwwwwwwk', 'kwddddddddddddwk', '.kwwwwwwwwwwwwk', '..kkkkkkkkkkkk']), { k: WK, w: WL, d: WD });
+
   ctx.putImageData(img, 0, 0);
 })();
 
@@ -1901,7 +1917,7 @@ function pushPiston(verts, x, y, z, wx, wz, lightF, opaque) {
 const MOD_ID_LO = 191, MOD_ID_HI = 235, MOD_TILE_LO = 160, MOD_TILE_N = 32;
 const MOD_MAX_MODS = 6, MOD_MAX_BYTES = 30000;
 const MOD_SPAN = { cube: 1, table: 1, plate: 2, button: 11 };   // ids a block needs: the item itself plus its states
-const MOD_GAME_NAMES = { dirt: 2, glass: 3, log: 4, planks: 5, stone: 6, sand: 13, torch: 11, stick: 20, iron_ingot: 26, gold_ingot: 27, diamond: 28, obsidian: 53, copper_ingot: 62, leather: 63, charcoal: 87, apple: 88, lever: 151, lamp: 186, redstone: 188, piston: 274, sticky_piston: 275 };
+const MOD_GAME_NAMES = { dirt: 2, glass: 3, log: 4, planks: 5, stone: 6, sand: 13, torch: 11, stick: 20, iron_ingot: 26, gold_ingot: 27, diamond: 28, obsidian: 53, copper_ingot: 62, leather: 63, charcoal: 87, apple: 88, lever: 151, lamp: 186, redstone: 188, piston: 274, sticky_piston: 275, fishing_rod: 304, raw_cod: 305, cooked_cod: 306, raw_salmon: 307, cooked_salmon: 308, string: 309, boat: 310 };
 let MODB = {};                                         // id -> { mod, key, kind: cube|plate|button, rs, on, ori, secs, off, onId }
 const modState = { mods: [], ids: {}, reg: [], warn: [], painted: false };
 const modActive = new Map();                           // "x,y,z" -> { x, y, z, until, occ, local }: pressed plates and buttons waiting to release
@@ -2590,7 +2606,15 @@ const ITEM_DEFS = {
   291: { id: 291, name: 'Bow', icon: TILE.BOW, tool: 'bow' },
   292: { id: 292, name: 'Arrow', icon: TILE.ARROW_I },
   274: { id: 274, name: 'Piston', icon: TILE.PST_SIDE_U },           // v7.4.0: item-only ids; placed, they become block 251
-  275: { id: 275, name: 'Sticky Piston', icon: TILE.PST_STICKY_ICON }
+  275: { id: 275, name: 'Sticky Piston', icon: TILE.PST_STICKY_ICON },
+  // v7.5.0: fishing and boats (item-only ids)
+  304: { id: 304, name: 'Fishing Rod', icon: TILE.ROD_ICON, tool: 'rod' },
+  305: { id: 305, name: 'Raw Cod', icon: TILE.COD, food: 2 },
+  306: { id: 306, name: 'Cooked Cod', icon: TILE.COD_COOKED, food: 6 },
+  307: { id: 307, name: 'Raw Salmon', icon: TILE.SALMON, food: 2 },
+  308: { id: 308, name: 'Cooked Salmon', icon: TILE.SALMON_COOKED, food: 8 },
+  309: { id: 309, name: 'String', icon: TILE.STRING_ICON },
+  310: { id: 310, name: 'Boat', icon: TILE.BOAT_ICON, tool: 'boat' }
 };
 // v5.59.0: leggings (258-265) and boots (266-273), one of each per armor material
 const LEG_POINTS = [1, 1, 2, 3, 2, 3, 4, 4], BOOT_POINTS = [1, 1, 1, 1, 1, 2, 2, 2];
@@ -2599,7 +2623,7 @@ ARMOR_NAMES.forEach((n, i) => {
   ITEM_DEFS[266 + i] = { id: 266 + i, name: n + ' Boots', icon: ARMOR_BOOT_TILE0 + i, armor: 'feet', points: BOOT_POINTS[i] };
 });
 const ALL_ITEM_IDS = [...ITEMS.map(i => i.id), 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 105, 106, 107, 108, 109, 110, 111, 112, 115, 116, 117, 118, 280, 281, 282, 283, 284, 285, 286, 287, 288, 289];
-ALL_ITEM_IDS.push(290, 291, 292, 274, 275);
+ALL_ITEM_IDS.push(290, 291, 292, 274, 275, 304, 305, 306, 307, 308, 309, 310);
 SPAWN_EGGS.forEach((e, i) => { ITEM_DEFS[EGG_ID + i] = { id: EGG_ID + i, name: e[1] + ' Spawn Egg', icon: TILE.EGG0 + i }; ALL_ITEM_IDS.push(EGG_ID + i); });
 ALL_ITEM_IDS.push(120, 137, 146, 151, 186, 188, 190, 162, 163, 164, 166, 189, 254, 255, 256, 257, 252);
 for (let i = 258; i <= 273; i++) ALL_ITEM_IDS.push(i);
@@ -2743,6 +2767,7 @@ function toolMax(id) {
   if (!it) return 0;
   if (it.tool === 'igniter') return 64;
   if (it.tool === 'bow') return 384;
+  if (it.tool === 'rod') return 64;   // v7.5.0: fishing rod
   if (it.tool !== 'sword' && it.tool !== 'pick' && it.tool !== 'axe' && it.tool !== 'hoe') return 0;
   return DUR_BY_MATERIAL[String(it.name).split(' ')[0]] || 250;
 }
@@ -4242,7 +4267,7 @@ const minecarts = [];
 let ridingCart = null;
 function makeCart(x, y, z, type) {
   return { x, y, z, vx: 0, vy: 0, vz: 0, type: type || 'cart', sl: [{ id: 0, count: 0 }, { id: 0, count: 0 }, { id: 0, count: 0 }],
-           burn: 0, burnMax: 0, cook: 0, run: false, hx: 1, hz: 0, lx: 1, lz: 0, front: null,
+           burn: 0, burnMax: 0, cook: 0, run: false, hx: 1, hz: 0, lx: 1, lz: 0, front: null, yaw: 0,
            id: Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6), own: '', ep: 1, remote: false, claimUntil: 0, tx: x, ty: y, tz: z, fid: '' };
 }
 // ----- minecart sync (multiplayer) -----
@@ -4265,24 +4290,24 @@ function claimCart(c) {
 const r3 = (v) => Math.round(v * 1000) / 1000;
 function cartPack(c) {
   const f = c.type === 'furnace';
-  return [c.id, c.remote ? c.own : MP.myId, c.ep, r3(c.x), r3(c.y), r3(c.z), r3(c.vx), r3(c.vz), f ? 1 : 0, r3(c.burn), c.run ? 1 : 0,
-          c.front ? c.front.id : '', f ? c.sl.flatMap(q => [q.id | 0, q.count | 0]) : 0, r3(c.burnMax), r3(c.cook), r3(c.hx), r3(c.hz)];
+  return [c.id, c.remote ? c.own : MP.myId, c.ep, r3(c.x), r3(c.y), r3(c.z), r3(c.vx), r3(c.vz), c.type === 'boat' ? 2 : f ? 1 : 0, r3(c.burn), c.run ? 1 : 0,
+          c.front ? c.front.id : '', f ? c.sl.flatMap(q => [q.id | 0, q.count | 0]) : 0, r3(c.burnMax), r3(c.cook), r3(c.hx), r3(c.hz), r3(c.yaw || 0)];
 }
 function cartUnpack(a) {
   if (!Array.isArray(a) || typeof a[0] !== 'string' || a[0].length > 24 || typeof a[1] !== 'string') return null;
-  const e = { id: a[0], own: a[1].slice(0, 80), ep: num(a[2]) | 0, x: num(a[3]), y: num(a[4]), z: num(a[5]), vx: num(a[6]), vz: num(a[7]), f: a[8] === 1, burn: num(a[9]), run: a[10] === 1,
+  const e = { id: a[0], own: a[1].slice(0, 80), ep: num(a[2]) | 0, x: num(a[3]), y: num(a[4]), z: num(a[5]), vx: num(a[6]), vz: num(a[7]), f: a[8] === 1, bt: a[8] === 2, yaw: num(a[17]), burn: num(a[9]), run: a[10] === 1,
               fr: typeof a[11] === 'string' ? a[11].slice(0, 24) : '', sl: Array.isArray(a[12]) ? a[12] : null, bm: num(a[13]), cook: num(a[14]), hx: num(a[15]) || 1, hz: num(a[16]) };
   if (Math.abs(e.x) > 5000000 || Math.abs(e.z) > 5000000 || e.y < -64 || e.y > 600) return null;
   return e;
 }
 function cartSet(c, e, snap) {
   c.tx = e.x; c.ty = e.y; c.tz = e.z; c.vx = e.vx; c.vz = e.vz;
-  c.type = e.f ? 'furnace' : 'cart'; c.burn = e.burn; c.burnMax = e.bm; c.run = e.run; c.cook = e.cook; c.hx = e.hx; c.hz = e.hz; c.fid = e.fr;
+  c.type = e.bt ? 'boat' : e.f ? 'furnace' : 'cart'; c.yaw = e.yaw; c.burn = e.burn; c.burnMax = e.bm; c.run = e.run; c.cook = e.cook; c.hx = e.hx; c.hz = e.hz; c.fid = e.fr;
   if (e.sl) for (let i = 0; i < 3; i++) { c.sl[i].id = num(e.sl[i * 2]) | 0; c.sl[i].count = num(e.sl[i * 2 + 1]) | 0; }
   if (snap) { c.x = e.x; c.y = e.y; c.z = e.z; }
 }
 function cartMakeGhost(e, own) {
-  const c = makeCart(e.x, e.y, e.z, e.f ? 'furnace' : 'cart');
+  const c = makeCart(e.x, e.y, e.z, e.bt ? 'boat' : e.f ? 'furnace' : 'cart');
   c.id = e.id; c.remote = true; c.own = own; c.ep = e.ep; cartSet(c, e, true);
   minecarts.push(c); return c;
 }
@@ -4347,8 +4372,160 @@ function mpCartDel(conn, m) {
   const c = cartById(id); if (c) cartDropSilent(c);
   if (conn && MP.role === 'host') for (const [pid, cn] of MP.conns) if (pid !== conn.peer) { try { cn.send({ t: 'cartdel', id }); } catch (e) {} }
 }
+// ====================== BOATS AND FISHING (v7.5.0) ======================
+// Boats live in the minecart list as type 'boat', so saving, multiplayer sync, getting in (E / right-click),
+// getting out (F) and breaking them work the same way as minecarts.
+const ROD_ID = 304, STRING_ID = 309, BOAT_ID = 310;
+const isBoat = (c) => !!c && c.type === 'boat';
+const BOAT_SPEED = 8, BOAT_LAND_SPEED = 1.5;
+// Where a boat floats here: null when there is no water under it, { lava } in lava,
+// { sub } when it is under water (it rises), otherwise { y } = the height it settles at.
+function boatFloat(b) {
+  const bx = Math.floor(b.x), bz = Math.floor(b.z), wy = Math.floor(b.y - 0.1), id = getBlock(bx, wy, bz);
+  if (isLava(id)) return { lava: true };
+  if (!isWater(id)) return null;
+  if (isWater(getBlock(bx, wy + 1, bz))) return { sub: true };
+  return { y: wy + fluidHeight(id, bx, wy, bz) - 0.08 };
+}
+// One step of a boat. thr: -1..1 rowing (only while someone sits in it), head: the direction to row (a yaw).
+// Returns 'burn' if it drifted into lava.
+function boatStep(b, dt, thr, head) {
+  const fl = boatFloat(b);
+  if (fl && fl.lava) return 'burn';
+  if (thr) {
+    const acc = fl ? 11 : 2;
+    b.vx += -Math.sin(head) * thr * acc * dt;
+    b.vz += -Math.cos(head) * thr * acc * dt;
+    const d = ((head - b.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;   // the boat turns to face where you row
+    b.yaw += d * Math.min(1, dt * 5);
+  }
+  if (fl) {
+    if (fl.sub) { b.vy = Math.min(3, b.vy + 20 * dt); b.y += b.vy * dt; }
+    else { b.vy = 0; b.y += (fl.y - b.y) * Math.min(1, dt * 6); }
+    const dr = Math.pow(0.4, dt); b.vx *= dr; b.vz *= dr;
+  } else {
+    b.vy -= 24 * dt;
+    b.y += b.vy * dt;
+    if (isSolidAt(b.x, b.y, b.z)) { b.y = Math.floor(b.y) + 1; b.vy = 0; }
+    const dr = Math.pow(0.02, dt); b.vx *= dr; b.vz *= dr;   // on land a boat only scrapes along
+  }
+  const max = fl ? BOAT_SPEED : BOAT_LAND_SPEED, sp = Math.hypot(b.vx, b.vz);
+  if (sp > max) { b.vx *= max / sp; b.vz *= max / sp; }
+  const hit = (hx, hz) => isSolidAt(hx, b.y + 0.3, hz) || isSolidAt(hx, b.y + 1.0, hz);
+  const nx = b.x + b.vx * dt;
+  if (b.vx && hit(nx + Math.sign(b.vx) * 0.5, b.z)) b.vx = 0; else b.x = nx;
+  const nz = b.z + b.vz * dt;
+  if (b.vz && hit(b.x, nz + Math.sign(b.vz) * 0.5)) b.vz = 0; else b.z = nz;
+  return 'ok';
+}
+// Where you land when you get out of a boat: dry ground next to it if there is any, otherwise in the water beside it
+function boatExitSpot(b) {
+  const by = Math.floor(b.y + 0.5);
+  for (const r of [1, 1.6]) for (let a = 0; a < 8; a++) {
+    const x = Math.floor(b.x + Math.cos(a * Math.PI / 4) * r) + 0.5, z = Math.floor(b.z + Math.sin(a * Math.PI / 4) * r) + 0.5;
+    for (const y of [by, by + 1, by - 1]) {
+      if (isSolidAt(x, y - 1, z) && !isSolidAt(x, y, z) && !isSolidAt(x, y + 1, z) && !isFluid(getBlock(Math.floor(x), y, Math.floor(z)))) return { x, y, z };
+    }
+  }
+  return { x: b.x, y: b.y + 0.7, z: b.z };
+}
+// Put a boat on the water you clicked (or on the ground, where it barely moves)
+function boatPlace(target) {
+  if (!target || target.type !== 'block' || isLava(target.id)) return false;
+  let x, y, z;
+  if (isWater(target.id)) {
+    let wy = target.by;
+    while (wy < CHUNK_HEIGHT - 2 && isWater(getBlock(target.bx, wy + 1, target.bz))) wy++;
+    x = target.bx + 0.5; z = target.bz + 0.5; y = wy + fluidHeight(getBlock(target.bx, wy, target.bz), target.bx, wy, target.bz) - 0.08;
+  } else {
+    x = target.px + 0.5; y = target.py; z = target.pz + 0.5;
+    if (isSolidAt(x, y, z) || isFluid(getBlock(target.px, target.py, target.pz)) && !isWater(getBlock(target.px, target.py, target.pz))) return false;
+  }
+  const b = makeCart(x, y, z, 'boat');
+  b.yaw = player.yaw;
+  minecarts.push(b);
+  return true;
+}
+function boatBurn(b) {
+  if (ridingCart === b) dismountCart();
+  cartRemoved(b);
+  const i = minecarts.indexOf(b); if (i !== -1) minecarts.splice(i, 1);
+  if (Math.hypot(b.x - player.x, b.z - player.z) < 24) mpToast('A boat burned up in the lava');
+}
+// ---- fishing ----
+let fishBob = null;   // the bobber while your line is out: st is 'fly', 'wait' (floating), 'bite' (a fish is on: reel in now) or 'ground'
+// What a catch gives, from a random number 0..1: mostly fish, some odds and ends, and now and then an ingot
+function fishLoot(r) {
+  if (r < 0.55) return [305, 1];                     // Raw Cod
+  if (r < 0.8) return [307, 1];                      // Raw Salmon
+  if (r < 0.95) { const j = [20, 63, STRING_ID, 280, 88]; return [j[Math.min(j.length - 1, Math.floor((r - 0.8) / 0.15 * j.length))], 1]; }   // stick, leather, string, seeds, apple
+  const t = [62, 26, 27]; return [t[Math.min(2, Math.floor((r - 0.95) / 0.05 * 3))], 1];   // copper, iron or gold ingot
+}
+function fishWait() { return (5 + Math.random() * 20) * (typeof wx !== 'undefined' && wx.rain > 0.4 ? 0.7 : 1); }   // fish bite a bit faster in the rain
+function fishSplash(vol) { try { playRustle(0.22, 2600, vol || 0.18, 3); } catch (e) {} }
+function fishCast() {
+  const d = getLookDir(), ey = eyeHeightY();
+  fishBob = { x: player.x + d.x * 0.6, y: ey + d.y * 0.6 - 0.1, z: player.z + d.z * 0.6, vx: d.x * 13, vy: d.y * 13 + 3, vz: d.z * 13,
+              st: 'fly', t: 0, wait: 0, bite: 0, age: 0, slot: selectedSlot, dim: netherMode ? 1 : 0 };
+  try { playRustle(0.12, 900, 0.1, 2); } catch (e) {}
+}
+function fishCatch() {
+  const [id, n] = fishLoot(Math.random());
+  achGrant('fish');
+  const name = itemInfo(id).name;
+  if (isSurvival()) {
+    const left = addItem(id, n);
+    if (left > 0) spawnDrop(player.x, player.y + 1, player.z, id, left);
+    renderHotbar();
+  }
+  mpToast('You caught ' + (/^[AEIOU]/.test(name) ? 'an ' : 'a ') + name + '!');
+  try { playPlop(); } catch (e) {}
+}
+// Right-click with the rod: cast, or reel in (a fish only comes with it during a bite)
+function fishUse() {
+  if (!fishBob) { fishCast(); return; }
+  const b = fishBob;
+  fishBob = null;
+  if (b.st === 'bite') { fishCatch(); wearHeld(1); }
+  else if (b.st === 'ground') wearHeld(2);
+}
+function fishTick(dt) {
+  const b = fishBob;
+  if (!b) return;
+  if (heldId() !== ROD_ID || selectedSlot !== b.slot || deadTimer > 0 || (netherMode ? 1 : 0) !== b.dim || Math.hypot(b.x - player.x, b.z - player.z) > 36) { fishBob = null; return; }
+  b.age += dt;
+  if (b.st === 'fly') {
+    b.vy -= 14 * dt;
+    const dr = Math.pow(0.7, dt); b.vx *= dr; b.vz *= dr;
+    const nx = b.x + b.vx * dt, ny = b.y + b.vy * dt, nz = b.z + b.vz * dt;
+    const nid = getBlock(Math.floor(nx), Math.floor(ny), Math.floor(nz));
+    if (isWater(nid)) { b.x = nx; b.y = ny; b.z = nz; b.vx = b.vy = b.vz = 0; b.st = 'wait'; b.wait = fishWait(); fishSplash(0.1); }
+    else if (isLava(nid) || (nid && BLOCK_MAP[nid] && BLOCK_MAP[nid].solid)) { b.vx = b.vy = b.vz = 0; b.st = 'ground'; }
+    else { b.x = nx; b.y = ny; b.z = nz; }
+    if (b.y < -5 || b.age > 10) fishBob = null;
+    return;
+  }
+  if (b.st === 'ground') return;
+  const bx = Math.floor(b.x), bz = Math.floor(b.z);
+  let wy = Math.floor(b.y);
+  if (!isWater(getBlock(bx, wy, bz))) wy--;
+  if (!isWater(getBlock(bx, wy, bz))) { b.st = 'fly'; b.age = 0; return; }   // the water went away
+  for (let k = 0; k < 8 && isWater(getBlock(bx, wy + 1, bz)); k++) wy++;
+  const top = wy + fluidHeight(getBlock(bx, wy, bz), bx, wy, bz) - 0.1;
+  b.y += (top - b.y) * Math.min(1, dt * 6);
+  b.t += dt;
+  if (b.st === 'wait') { b.wait -= dt; if (b.wait <= 0) { b.st = 'bite'; b.bite = 0.9 + Math.random() * 0.5; fishSplash(0.22); } }
+  else if (b.st === 'bite') { b.bite -= dt; if (b.bite <= 0) { b.st = 'wait'; b.wait = fishWait(); } }
+}
+// the tip of the rod in your hand, where the line starts
+function rodTip() {
+  const d = getLookDir(), ey = eyeHeightY(), cy = Math.cos(player.yaw), sy = Math.sin(player.yaw);
+  const fp = settings.view === 'first', side = fp ? 0.32 : 0.45, fwd = fp ? 0.8 : 0.9;
+  return { x: player.x + d.x * fwd + cy * side, y: ey + d.y * fwd + (fp ? 0.05 : -0.05), z: player.z + d.z * fwd - sy * side };
+}
+// ====================== END BOATS AND FISHING ======================
 const FUEL = { 5: 7, 20: 3, 4: 12, 87: 30, 14: 5, 7: 3 };
-const SMELT = { 284: 285, 4: 87, 13: 3, 48: 6, 51: 49, 88: 89, 105: 106, 107: 108, 109: 110, 111: 112 };
+const SMELT = { 284: 285, 4: 87, 13: 3, 48: 6, 51: 49, 88: 89, 105: 106, 107: 108, 109: 110, 111: 112, 305: 306, 307: 308 };
 const COOK_TIME = 6;
 let guiCart = null, coupPending = null, guiChest = null;
 let craftTable = false, pendingTable = false;   // craftTable: the inventory is open at a Crafting Table (3x3), otherwise hand-crafting (2x2)
@@ -4394,6 +4571,65 @@ const furnaceModels = [TILE.F_OFF, TILE.F_ON].map((t) => {
   setupAttribs();
   return { vao, count: v.length / 7 };
 });
+
+// v7.5.0: boat (planks, pointing along +z), the fishing bobber, and a line buffer for the fishing line
+const boatModel = (() => {
+  const v = [], P = TILE.PLANKS, L = TILE.LOG_SIDE;
+  pushBox(v, -0.45, 0.0, -0.72, 0.45, 0.1, 0.72, P, P, P);
+  pushBox(v, -0.52, 0.0, -0.72, -0.44, 0.42, 0.72, P, P, P);
+  pushBox(v, 0.44, 0.0, -0.72, 0.52, 0.42, 0.72, P, P, P);
+  pushBox(v, -0.44, 0.0, 0.64, 0.44, 0.42, 0.76, P, P, P);
+  pushBox(v, -0.44, 0.0, -0.76, 0.44, 0.42, -0.64, P, P, P);
+  pushBox(v, -0.95, 0.3, -0.05, -0.52, 0.36, 0.05, L, L, L);   // oars
+  pushBox(v, 0.52, 0.3, -0.05, 0.95, 0.36, 0.05, L, L, L);
+  pushBox(v, -1.0, 0.18, -0.12, -0.9, 0.32, 0.12, P, P, P);
+  pushBox(v, 0.9, 0.18, -0.12, 1.0, 0.32, 0.12, P, P, P);
+  const vao = gl.createVertexArray(), vbo = gl.createBuffer();
+  gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
+  setupAttribs();
+  return { vao, count: v.length / 7 };
+})();
+const bobModel = (() => {
+  const v = [];
+  pushBox(v, -0.07, 0, -0.07, 0.07, 0.09, 0.07, TILE.WOOL_R, TILE.WOOL_R, TILE.SNOW);
+  pushBox(v, -0.07, -0.08, -0.07, 0.07, 0, 0.07, TILE.SNOW, TILE.SNOW, TILE.SNOW);
+  const vao = gl.createVertexArray(), vbo = gl.createBuffer();
+  gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
+  setupAttribs();
+  return { vao, count: v.length / 7 };
+})();
+const FISH_SEGS = 10;
+const fishLine = (() => {
+  const vao = gl.createVertexArray(), vbo = gl.createBuffer();
+  gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(FISH_SEGS * 2 * 7), gl.DYNAMIC_DRAW);
+  setupAttribs();
+  return { vao, vbo, data: new Float32Array(FISH_SEGS * 2 * 7) };
+})();
+function drawFishing() {
+  const b = fishBob;
+  if (!b) return;
+  const dip = b.st === 'bite' ? -0.2 : (b.st === 'wait' ? Math.sin(b.t * 3) * 0.03 : 0);
+  gl.uniform1f(uYawLoc, 0);
+  gl.bindVertexArray(bobModel.vao);
+  gl.uniform3f(uOffsetLoc, b.x, b.y + dip, b.z);
+  gl.drawArrays(gl.TRIANGLES, 0, bobModel.count);
+  // the line from the rod tip to the bobber, sagging a little in the middle
+  const tip = rodTip(), u = (TILE.BLACK % COLS + 0.5) / COLS, vv = (Math.floor(TILE.BLACK / COLS) + 0.5) / ROWS, d = fishLine.data;
+  const dist = Math.hypot(b.x - tip.x, b.y + dip + 0.09 - tip.y, b.z - tip.z), sag = b.st === 'fly' ? 0 : Math.min(1.2, dist * 0.08);
+  const pt = (i) => { const f = i / FISH_SEGS; return [tip.x + (b.x - tip.x) * f, tip.y + (b.y + dip + 0.09 - tip.y) * f - sag * 4 * f * (1 - f), tip.z + (b.z - tip.z) * f]; };
+  for (let i = 0; i < FISH_SEGS; i++) {
+    const a = pt(i), c = pt(i + 1), o = i * 14;
+    d.set([a[0], a[1], a[2], u, vv, 1, 0, c[0], c[1], c[2], u, vv, 1, 0], o);
+  }
+  gl.bindVertexArray(fishLine.vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, fishLine.vbo);
+  gl.bufferSubData(gl.ARRAY_BUFFER, 0, d);
+  gl.uniform3f(uOffsetLoc, 0, 0, 0);
+  gl.drawArrays(gl.LINES, 0, FISH_SEGS * 2);
+}
 
 // Highlight wireframe VAO
 const hlVerts = [];
@@ -5090,6 +5326,9 @@ shaped(151, 1, ['S', 'C'], { S: 20, C: 6 });
 shaped(186, 1, ['.R.', 'RGR', '.R.'], { R: 188, G: 3 });   // Redstone Lamp: redstone around glass
 shaped(274, 1, ['PPP', 'CIC', 'CRC'], { P: 5, C: 48, I: 26, R: 188 });   // Piston: planks, cobblestone, an iron ingot and redstone
 shaped(275, 1, ['S', 'P'], { S: 51, P: 274 });   // Sticky Piston: clay on top of a piston
+shaped(304, 1, ['..S', '.ST', 'S.T'], { S: 20, T: 309 });   // v7.5.0: Fishing Rod: 3 sticks on a slant and 2 string hanging from the tip
+shaped(310, 1, ['P.P', 'PPP'], { P: 5 });   // v7.5.0: Boat: 5 planks in a U
+for (const w of [55, 56, 57, 58]) shapeless(309, 4, [w]);   // v7.5.0: String: pull apart any wool (spiders drop it too)
 shapeless(48, 1, [6]);
 shaped(49, 1, ['CC', 'CC'], { C: 51 });   // Bricks: 4 clay
 shapeless(50, 2, [6, 13]);
@@ -5638,7 +5877,7 @@ function saveWorld() {
       armor: { head: armor.head, chest: armor.chest, legs: armor.legs, feet: armor.feet },
       deathDrops: drops.filter(q => q.keep).slice(0, 80).map(q => [+q.x.toFixed(2), +q.y.toFixed(2), +q.z.toFixed(2), q.id, q.count, q.w || 0]),
       creativeBar: creativeBar.map(s => s.id),
-      carts: minecarts.map(c => [c.x, c.y, c.z, c.type === 'furnace' ? 1 : 0, c.burn, c.run ? 1 : 0, c.sl.map(q => [q.id, q.count]), c.front ? minecarts.indexOf(c.front) : -1, c.cook]),
+      carts: minecarts.map(c => [c.x, c.y, c.z, c.type === 'furnace' ? 1 : c.type === 'boat' ? 2 : 0, c.burn, c.run ? 1 : 0, c.sl.map(q => [q.id, q.count]), c.front ? minecarts.indexOf(c.front) : -1, c.cook, +(c.yaw || 0).toFixed(3)]),
       signs: isCloud() ? [] : [...signs].map(([k, s]) => [k, s.text, s.face]),
       chests: isCloud() ? [] : [...chests].map(([k, a]) => [k, chestStr(a)]),
       selectedSlot, at: Date.now(),
@@ -5706,7 +5945,8 @@ function loadSaveInto(entry) {
     (d.chests || []).forEach(c => { if (Array.isArray(c) && chestKeyOk(c[0])) chests.set(c[0], chestParse(c[1])); });
     (d.signs || []).forEach(s => { if (Array.isArray(s) && typeof s[0] === 'string' && getSignKeyOk(s[0])) signs.set(s[0], { text: cleanSign(s[1]), face: s[2] === 1 ? 1 : 0 }); });
     (d.carts || []).forEach(c => {
-      const k = makeCart(c[0], c[1], c[2], c[3] === 1 ? 'furnace' : 'cart');
+      const k = makeCart(c[0], c[1], c[2], c[3] === 1 ? 'furnace' : c[3] === 2 ? 'boat' : 'cart');
+      if (k.type === 'boat') k.yaw = +c[9] || 0;
       if (k.type === 'furnace') { k.burn = +c[4] || 0; k.burnMax = Math.max(k.burn, 1); k.run = c[5] === 1; k.cook = +c[8] || 0;
         (c[6] || []).forEach((q, i) => { if (i < 3 && q && ITEMS_OK(q[0])) k.sl[i] = { id: q[0], count: Math.max(1, Math.min(64, q[1] | 0)) }; }); }
       minecarts.push(k);
@@ -6002,7 +6242,7 @@ function cloudPresence(pid, v) {
   if (!e) { e = { id: 'c' + pid, name: 'Player', x: 0, y: 0, z: 0, yaw: 0, pitch: 0, t: 0, seen: 0 }; cloudPlayers.set(pid, e); }
   if (e.t !== v.t) { e.t = v.t; e.seen = performance.now(); }
   e.name = String(v.n || 'Player').slice(0, 16);
-  e.x = num(v.x); e.y = num(v.y); e.z = num(v.z); e.yaw = num(v.yaw); e.pitch = num(v.pitch); e.dim = v.d === 1 ? 1 : 0; e.cart = v.c === 2 ? 2 : v.c === 1 ? 1 : 0; e.armor = armorClean(v.ar); e.look = lookClean(v.lk); e.cloud = true;
+  e.x = num(v.x); e.y = num(v.y); e.z = num(v.z); e.yaw = num(v.yaw); e.pitch = num(v.pitch); e.dim = v.d === 1 ? 1 : 0; e.cart = v.c === 3 ? 3 : v.c === 2 ? 2 : v.c === 1 ? 1 : 0; e.armor = armorClean(v.ar); e.look = lookClean(v.lk); e.cloud = true;
 }
 function cloudVisiblePlayers() {
   if (MP.players.size) return MP.players.values();
@@ -6021,7 +6261,7 @@ function cloudSendPresence(dt) {
   const w = currentWorld;
   cloudReq(CLOUD_API, '/api/worlds/' + w.cid + '/players', 'POST', {
     id: settings.pid, name: myName(), x: player.x, y: player.y, z: player.z,
-    yaw: player.yaw, pitch: player.pitch, dim: netherMode ? 1 : 0, ar: armorList(), lk: ownLookKey() || '', cart: (ridingCart ? (ridingCart.type === 'furnace' ? 2 : 1) : 0)
+    yaw: player.yaw, pitch: player.pitch, dim: netherMode ? 1 : 0, ar: armorList(), lk: ownLookKey() || '', cart: ridePose()
   }, w.ownerToken || w.cloudToken).then(d => {
     if (d && d.kicked) {
       const why = String(d.reason || '').slice(0, 80);
@@ -6934,7 +7174,7 @@ function mpHostMsg(conn, m) {
     mpToast(name + ' joined');
   } else if (m.t === 'pos') {
     const p = MP.players.get(conn.peer);
-    if (p) { p.x = num(m.x); p.y = num(m.y); p.z = num(m.z); p.yaw = num(m.yaw); p.pitch = num(m.pitch); p.dim = m.d === 1 ? 1 : 0; p.held = num(m.h) | 0; p.cart = m.c === 2 ? 2 : m.c === 1 ? 1 : 0; p.sleep = m.s === 1; p.armor = armorClean(m.a); p.look = lookClean(m.lk); }
+    if (p) { p.x = num(m.x); p.y = num(m.y); p.z = num(m.z); p.yaw = num(m.yaw); p.pitch = num(m.pitch); p.dim = m.d === 1 ? 1 : 0; p.held = num(m.h) | 0; p.cart = m.c === 3 ? 3 : m.c === 2 ? 2 : m.c === 1 ? 1 : 0; p.sleep = m.s === 1; p.armor = armorClean(m.a); p.look = lookClean(m.lk); }
   } else if (m.t === 'carts') {
     if (MP.conns.has(conn.peer)) mpCartsFromClient(conn.peer, m);
   } else if (m.t === 'cartdel') {
@@ -7549,7 +7789,7 @@ $('hsBtn').addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPro
 
 function mpHostTick() {
   if (MP.role !== 'host' || !MP.conns.size) return;
-  const list = [{ id: MP.myId, name: myName(), x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch, dim: netherMode ? 1 : 0, h: heldId() || 0, c: (ridingCart ? (ridingCart.type === 'furnace' ? 2 : 1) : 0), s: sleeping ? 1 : 0 , a: armorList(), lk: ownLookKey() || '' }];
+  const list = [{ id: MP.myId, name: myName(), x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch, dim: netherMode ? 1 : 0, h: heldId() || 0, c: ridePose(), s: sleeping ? 1 : 0 , a: armorList(), lk: ownLookKey() || '' }];
   for (const p of MP.players.values()) list.push({ id: p.id, name: p.name, x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, dim: p.dim === 1 ? 1 : 0, h: p.held | 0, c: p.cart | 0, a: p.armor || [0, 0, 0, 0], s: p.sleep ? 1 : 0, lk: p.look || '' });
   const msg = { t: 'players', list, wt: worldTime, day: dayCount, dl: settings.dayLen };
   for (const c of MP.conns.values()) { try { c.send(msg); } catch (e) {} }
@@ -7559,7 +7799,7 @@ function mpHostTick() {
 // ----- client side -----
 function mpClientTick() {
   if (MP.role !== 'client' || !MP.hostConn || !MP.hostConn.open) return;
-  MP.hostConn.send({ t: 'pos', x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch, d: netherMode ? 1 : 0, h: heldId() || 0, c: (ridingCart ? (ridingCart.type === 'furnace' ? 2 : 1) : 0), s: sleeping ? 1 : 0, a: armorList(), lk: ownLookKey() || '' });
+  MP.hostConn.send({ t: 'pos', x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch, d: netherMode ? 1 : 0, h: heldId() || 0, c: ridePose(), s: sleeping ? 1 : 0, a: armorList(), lk: ownLookKey() || '' });
   mpCartsClientTick();
 }
 
@@ -7628,7 +7868,7 @@ function mpClientMsg(m) {
       let p = MP.players.get(q.id);
       if (!p) { p = { id: q.id }; MP.players.set(q.id, p); if (MP.role === 'client') mpToast(String(q.name || 'Player').slice(0, 16) + ' is here'); }
       p.name = String(q.name || 'Player').slice(0, 16);
-      p.x = num(q.x); p.y = num(q.y); p.z = num(q.z); p.yaw = num(q.yaw); p.pitch = num(q.pitch); p.dim = q.dim === 1 ? 1 : 0; p.held = num(q.h) | 0; p.cart = q.c === 2 ? 2 : q.c === 1 ? 1 : 0; p.sleep = q.s === 1; p.armor = armorClean(q.a); p.look = lookClean(q.lk);
+      p.x = num(q.x); p.y = num(q.y); p.z = num(q.z); p.yaw = num(q.yaw); p.pitch = num(q.pitch); p.dim = q.dim === 1 ? 1 : 0; p.held = num(q.h) | 0; p.cart = q.c === 3 ? 3 : q.c === 2 ? 2 : q.c === 1 ? 1 : 0; p.sleep = q.s === 1; p.armor = armorClean(q.a); p.look = lookClean(q.lk);
     }
     for (const [id, p] of [...MP.players]) if (!seen.has(id)) { MP.players.delete(id); mpToast(p.name + ' left'); }
     if (Number.isFinite(m.dl) && m.dl > 0 && !isCloud()) netDayLen = m.dl;
@@ -8286,7 +8526,8 @@ function mpDrawPlayers(dt) {
     if (p.ko) { const dk = Math.max(0, 1 - dt * 7); p.ko.x *= dk; p.ko.z *= dk; ox = p.ko.x; oz = p.ko.z; if (Math.abs(ox) + Math.abs(oz) < 0.01) p.ko = null; }
     if (p.cart && p.cloud) {   // cloud-only players (no direct link): their cart isn't synced, so draw one under them
       const cy = p.sy - 0.15;
-      if (p.cart === 2) { const fm = furnaceModels[1]; gl.bindVertexArray(fm.vao); gl.uniform3f(uOffsetLoc, p.sx + ox, cy, p.sz + oz); gl.drawArrays(gl.TRIANGLES, 0, fm.count); }
+      if (p.cart === 3) { gl.bindVertexArray(boatModel.vao); gl.uniform1f(uYawLoc, p.syaw + Math.PI); gl.uniform3f(uOffsetLoc, p.sx + ox, cy, p.sz + oz); gl.drawArrays(gl.TRIANGLES, 0, boatModel.count); gl.uniform1f(uYawLoc, 0); }
+      else if (p.cart === 2) { const fm = furnaceModels[1]; gl.bindVertexArray(fm.vao); gl.uniform3f(uOffsetLoc, p.sx + ox, cy, p.sz + oz); gl.drawArrays(gl.TRIANGLES, 0, fm.count); }
       else { gl.bindVertexArray(cartVao); gl.uniform3f(uOffsetLoc, p.sx + ox, cy, p.sz + oz); gl.drawArrays(gl.TRIANGLES, 0, cartVertCount); }
       gl.bindVertexArray(pVao);
     }
@@ -9052,7 +9293,7 @@ function touchBuildTap(x, y) {
   if (target && target.type === 'cart') { mountCart(target.cart); return; }
   // v6.3.1: a tap with food eats it in either mode when there is something to heal
   const hid = heldId() || 0, held = ITEM_DEFS[hid];
-  if (mobileBuildMode === 'place' || hid === 290 || isEgg(hid)) handleUseOrPlace(false, target);   // v7.3.2: spawn eggs work in DELETE mode too
+  if (mobileBuildMode === 'place' || hid === 290 || isEgg(hid) || hid === ROD_ID) handleUseOrPlace(false, target);   // v7.5.0: the fishing rod works in DELETE mode too   // v7.3.2: spawn eggs work in DELETE mode too
   else if (held && held.food && isSurvival() && canEat()) startEating({ id: hid });
   else if (isSurvival()) {
     mobileMiningRay = ray; mouseHeld = true;
@@ -9211,7 +9452,8 @@ function raycastTarget(rayOverride = null) {
 
   for (const cart of minecarts) {
     if (cart === ridingCart) continue;
-    const t = rayAABB(eyeX, eyeY, eyeZ, dir, cart.x - 0.55, cart.y, cart.z - 0.55, cart.x + 0.55, cart.y + 0.85, cart.z + 0.55, bestEntDist);
+    const hw = cart.type === 'boat' ? 0.75 : 0.55, hh = cart.type === 'boat' ? 0.6 : 0.85;
+    const t = rayAABB(eyeX, eyeY, eyeZ, dir, cart.x - hw, cart.y, cart.z - hw, cart.x + hw, cart.y + hh, cart.z + hw, bestEntDist);
     if (t >= 0 && t < bestEntDist) { bestEntDist = t; hitCart = cart; hitMob = null; }
   }
   for (const m of mobs) {
@@ -9233,7 +9475,7 @@ function raycastTarget(rayOverride = null) {
   }
 
   let hitBlock = null;
-  const wantFluid = heldId() === 82;
+  const wantFluid = heldId() === 82 || heldId() === BOAT_ID;   // buckets and boats aim at the water itself
   let prevX = Math.floor(eyeX), prevY = Math.floor(eyeY), prevZ = Math.floor(eyeZ);
   const step = 0.05;
   for (let d = 0.2; d <= 5.5; d += step) {
@@ -9259,21 +9501,25 @@ function raycastTarget(rayOverride = null) {
   return null;
 }
 
+function ridePose() { return ridingCart ? (ridingCart.type === 'boat' ? 3 : ridingCart.type === 'furnace' ? 2 : 1) : 0; }   // v7.5.0: 3 = in a boat
 function mountCart(cart) {
-  achGrant('cart');
+  achGrant(isBoat(cart) ? 'boat' : 'cart');
   claimCart(cart);
   ridingCart = cart;
   player.noclip = false;
   player.vx = player.vy = player.vz = 0;
   cart.rhx = undefined;
-  document.getElementById('mode').textContent = 'Riding Minecart ([W/S] Drive, [C] Camera, [F] Exit)';
+  document.getElementById('mode').textContent = isBoat(cart) ? 'In a Boat ([W/S] Row, [A/D] Turn, [C] Camera, [F] Get out)' : 'Riding Minecart ([W/S] Drive, [C] Camera, [F] Exit)';
 }
 
 function dismountCart() {
   if (!ridingCart) return;
-  player.x = ridingCart.x + 0.9;
-  player.y = ridingCart.y + 0.2;
-  player.z = ridingCart.z;
+  if (isBoat(ridingCart)) { const q = boatExitSpot(ridingCart); player.x = q.x; player.y = q.y; player.z = q.z; }
+  else {
+    player.x = ridingCart.x + 0.9;
+    player.y = ridingCart.y + 0.2;
+    player.z = ridingCart.z;
+  }
   player.vx = player.vy = player.vz = 0;
   ridingCart = null;
   document.getElementById('mode').textContent = 'Walking';
@@ -9358,11 +9604,14 @@ function handleUseOrPlace(viaKey, targetOverride) {
   const target = targetOverride !== undefined ? targetOverride : raycastTarget();
 
   if (isEgg(heldId())) { useSpawnEgg(target); return; }
+  // v7.5.0: the fishing rod casts and reels in (looking at a boat or cart with no line out still gets you in)
+  if (heldId() === ROD_ID && !(target && target.type === 'cart' && !ridingCart && !fishBob)) { fishUse(); return; }
 
   // Coupler: click the front cart, then the cart behind it (same cart twice = uncouple)
   if (heldId() === 86) {
     let cc = target && target.type === 'cart' ? target.cart : null;
-    if (!cc && target && target.type === 'block') cc = minecarts.find(c => Math.abs(c.x - (target.bx + 0.5)) < 0.75 && Math.abs(c.y - target.by) < 0.8 && Math.abs(c.z - (target.bz + 0.5)) < 0.75) || null;
+    if (isBoat(cc)) { mpToast('Couplers only join minecarts'); return; }
+    if (!cc && target && target.type === 'block') cc = minecarts.find(c => !isBoat(c) && Math.abs(c.x - (target.bx + 0.5)) < 0.75 && Math.abs(c.y - target.by) < 0.8 && Math.abs(c.z - (target.bz + 0.5)) < 0.75) || null;
     if (cc) {
       claimCart(cc);
       if (!coupPending || !minecarts.includes(coupPending)) { coupPending = cc; mpToast('Coupler: now click the cart that follows behind it'); }
@@ -9476,6 +9725,7 @@ function handleUseOrPlace(viaKey, targetOverride) {
     return;
   }
 
+  if (item.id === BOAT_ID) { if (!ridingCart && boatPlace(target)) consumeHeld(); return; }   // v7.5.0
   // Tools and materials are not placeable
   if (!BLOCK_MAP[item.id]) return;
   if (!target || target.type !== 'block') return;
@@ -9757,7 +10007,7 @@ function removeCart(cart) {
   if (guiCart === cart) closeScreen();
   if (coupPending === cart) coupPending = null;
   if (isSurvival()) {
-    spawnDrop(cart.x, cart.y + 0.4, cart.z, cart.type === 'furnace' ? 85 : 9, 1);
+    spawnDrop(cart.x, cart.y + 0.4, cart.z, cart.type === 'boat' ? BOAT_ID : cart.type === 'furnace' ? 85 : 9, 1);
     for (const q of cart.sl) if (q.id && q.count > 0) spawnDrop(cart.x, cart.y + 0.4, cart.z, q.id, q.count);
   }
 }
@@ -10548,7 +10798,7 @@ function makeMobOfType(t, x, y, z) {
 }
 const MOB_DROPS = {
   pig: [[105, 1, 2, 1]], cow: [[107, 1, 2, 1], [63, 1, 1, 0.6]], sheep: [[111, 1, 2, 1], [[55, 56, 57, 58], 1, 2, 1]], chicken: [[109, 1, 1, 1], [20, 1, 2, 0.5]],
-  wolf: [], skeleton: [[292, 1, 4, 0.9], [20, 1, 2, 0.8], [26, 1, 1, 0.08]], creeper: [[87, 1, 2, 0.7], [166, 1, 2, 0.85]], spider: [[20, 1, 1, 0.5]], golem: [[26, 2, 3, 1]]
+  wolf: [], skeleton: [[292, 1, 4, 0.9], [20, 1, 2, 0.8], [26, 1, 1, 0.08]], creeper: [[87, 1, 2, 0.7], [166, 1, 2, 0.85]], spider: [[20, 1, 1, 0.5], [309, 1, 2, 0.85]], golem: [[26, 2, 3, 1]]
 };
 const weaponWear = () => { const t = (ITEM_DEFS[heldId()] || {}).tool; return t === 'sword' ? 1 : t === 'pick' || t === 'axe' || t === 'hoe' ? 2 : 0; };
 function attackVillager(v, arrowDmg) {
@@ -11393,6 +11643,8 @@ const ACH = [
   ['place1000', 'Master Mason', 'Place 1,000 blocks', 'Building'],
   ['nether', 'Into the Fire', 'Enter the Nether', 'Exploring'],
   ['cart', 'All Aboard', 'Ride a minecart', 'Exploring'],
+  ['boat', 'Set Sail', 'Ride a boat', 'Exploring'],
+  ['fish', 'Gone Fishing', 'Catch something with a fishing rod', 'Survival'],
   ['plant', 'Green Thumb', 'Plant a seed, carrot or potato on farmland', 'Farming'],
   ['harvest', 'Harvest Time', 'Harvest a fully grown crop', 'Farming'],
   ['bread', 'Baker', 'Craft bread', 'Farming'],
@@ -12015,7 +12267,9 @@ function updateFurnaces(dt) {
     } else c.cook = Math.max(0, c.cook - dt * 2);
   }
 }
+const boatsBurnt = [];
 function updateMinecarts(dt) {
+  boatsBurnt.length = 0;
   for (const cart of minecarts) {
     if (cart.remote) {
       const near = Math.hypot(cart.x - player.x, cart.z - player.z) < 0.85 && Math.abs(cart.y - player.y) < 1.2 && !ridingCart && deadTimer <= 0 && !player.noclip && performance.now() > (cart.noClaim || 0);
@@ -12026,6 +12280,24 @@ function updateMinecarts(dt) {
         else { cart.x += (cart.tx - cart.x) * kk; cart.y += (cart.ty - cart.y) * kk; cart.z += (cart.tz - cart.z) * kk; }
         continue;
       }
+    }
+    if (cart.type === 'boat') {   // v7.5.0
+      let thr = 0;
+      if (cart === ridingCart) {
+        let turn = 0;
+        if (keys['KeyW'] || keys['ArrowUp']) thr += 1;
+        if (keys['KeyS'] || keys['ArrowDown']) thr -= 1;
+        if (keys['KeyA'] || keys['ArrowLeft']) turn += 1;
+        if (keys['KeyD'] || keys['ArrowRight']) turn -= 1;
+        if (touchMode) { thr += touchMove.y; turn -= touchMove.x; }
+        thr = Math.max(-1, Math.min(1, thr)); turn = Math.max(-1, Math.min(1, turn));
+        player.yaw += turn * 2.2 * dt;   // A/D (or the joystick) turn you and the boat; W/S row where you look
+      } else {
+        const dx = cart.x - player.x, dz = cart.z - player.z, dist = Math.hypot(dx, dz);
+        if (dist < 0.95 && dist > 0.01 && Math.abs(cart.y - player.y) < 1.2 && !ridingCart && !player.noclip) { cart.vx += (dx / dist) * 5.0 * dt; cart.vz += (dz / dist) * 5.0 * dt; }
+      }
+      if (boatStep(cart, dt, thr, player.yaw) === 'burn') boatsBurnt.push(cart);
+      continue;
     }
     const bx = Math.floor(cart.x);
     const bz = Math.floor(cart.z);
@@ -12184,11 +12456,13 @@ function updateMinecarts(dt) {
     }
   }
 
+  for (const b of boatsBurnt) boatBurn(b);
   if (ridingCart) {
     player.x = ridingCart.x;
     player.y = ridingCart.y + 0.15;
     player.z = ridingCart.z;
   }
+  fishTick(dt);
 }
 
 // Matrix Math
@@ -12584,7 +12858,7 @@ function loop(now) {
     const tgt = raycastTarget();
     if (tgt && tgt.type === 'cart') {
       promptEl.style.display = 'block';
-      promptEl.textContent = 'Press [E] or [Right-Click] to Ride Minecart';
+      promptEl.textContent = isBoat(tgt.cart) ? 'Press [E] or [Right-Click] to get in the Boat' : 'Press [E] or [Right-Click] to Ride Minecart';
     } else {
       promptEl.style.display = 'none';
     }
@@ -12665,7 +12939,8 @@ function loop(now) {
 
   // Draw Minecarts
   for (const cart of minecarts) {
-    if (cart.type === 'furnace') { const fm = furnaceModels[cart.burn > 0 ? 1 : 0]; gl.bindVertexArray(fm.vao); gl.uniform3f(uOffsetLoc, cart.x, cart.y, cart.z); gl.drawArrays(gl.TRIANGLES, 0, fm.count); }
+    if (cart.type === 'boat') { gl.bindVertexArray(boatModel.vao); gl.uniform1f(uYawLoc, (cart.yaw || 0) + Math.PI); gl.uniform3f(uOffsetLoc, cart.x, cart.y, cart.z); gl.drawArrays(gl.TRIANGLES, 0, boatModel.count); gl.uniform1f(uYawLoc, 0); }
+    else if (cart.type === 'furnace') { const fm = furnaceModels[cart.burn > 0 ? 1 : 0]; gl.bindVertexArray(fm.vao); gl.uniform3f(uOffsetLoc, cart.x, cart.y, cart.z); gl.drawArrays(gl.TRIANGLES, 0, fm.count); }
     else { gl.bindVertexArray(cartVao); gl.uniform3f(uOffsetLoc, cart.x, cart.y, cart.z); gl.drawArrays(gl.TRIANGLES, 0, cartVertCount); }
   }
   if (litFurn.size) {
@@ -12678,6 +12953,7 @@ function loop(now) {
       gl.bindVertexArray(fm.vao); gl.uniform3f(uOffsetLoc, q[0], q[1], q[2]); gl.drawArrays(gl.TRIANGLES, 0, fm.count);
     }
   }
+  drawFishing();
   gl.bindVertexArray(arrowModel.vao);
   for (const cart of minecarts) {
     if (!cart.front) continue;

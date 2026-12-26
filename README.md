@@ -2,9 +2,19 @@
 
 A Minecraft-style voxel game that runs in one HTML file (WebGL2). Open `index.html` in a browser to play or visit the Github Pages website in the about section.
 
-Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates, buttons, power blocks), minecarts and rails, nether portals, multiplayer and cloud worlds with accounts, a mod system (paste JSON mods on the Mods page), and a built-in Tic-Tac-Toe table.
+Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates, buttons, power blocks), minecarts and rails, boats and fishing, nether portals, multiplayer and cloud worlds with accounts, a mod system (paste JSON mods on the Mods page), and a built-in Tic-Tac-Toe table.
 
 ## Changelog
+
+### v7.5.0
+- **Fishing.** Craft a **Fishing Rod** on a Crafting Table from 3 sticks in a slant (bottom left, middle, top right) and 2 string hanging down the right side from the top stick. Right-click (or tap, in either mode on a phone) to cast the bobber. When it dips and splashes, a fish is biting: right-click again within about a second to reel it in. Reel in too early and you get nothing.
+- Catches are mostly **Raw Cod** and **Raw Salmon**, sometimes a stick, leather, string, seeds or an apple, and now and then a copper, iron or gold ingot. Fish bite a little faster in the rain. Cook cod and salmon in a furnace or a furnace minecart.
+- **String** drops from spiders, and you can pull any wool apart into 4 string.
+- The rod wears out after 64 uses: 1 for each catch, 2 if you reel it in from the ground.
+- **Boats.** Craft a **Boat** from 5 planks in a U (planks on both sides of the top row, a full row underneath). Right-click water to put it down, then right-click it (or press E) to get in. W/S row where you look, A/D turn (on a phone, the joystick does both), C changes the camera and F gets you out, onto dry land if there is any next to you.
+- Boats are faster than swimming, float on top of the water and bob back up if they sink. On land they only scrape along. A boat that drifts into lava burns up. Break a boat to pick it up again.
+- You can fish from a boat.
+- Boats save with your world and are shared in multiplayer the same way as minecarts. New achievements: Set Sail and Gone Fishing.
 
 ### v7.4.0
 - **Pistons and Sticky Pistons.** Power one with redstone (a lever, redstone dust, a button, a pressure plate or a power block) and it pushes up to 12 blocks in a line. When the power stops it pulls back. A Sticky Piston also pulls the block in front of it back with it.

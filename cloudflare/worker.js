@@ -384,7 +384,7 @@ export class World {
         const name = String(body.name || "Player").replace(/[\u0000-\u001f]/g, "").slice(0, 16) || "Player";
         const values = [body.x, body.y, body.z, body.yaw, body.pitch].map(Number);
         const dim = body.dim === 1 ? 1 : 0;
-        const cart = body.cart === 2 ? 2 : body.cart === 1 ? 1 : 0;
+        const cart = body.cart === 3 ? 3 : body.cart === 2 ? 2 : body.cart === 1 ? 1 : 0;   // 3 = in a boat
         if (!/^[A-Za-z0-9_-]{8,64}$/.test(id) ||
             !values.every(Number.isFinite) ||
             Math.abs(values[0]) > 5000000 || values[1] < 0 || values[1] > 512 ||
