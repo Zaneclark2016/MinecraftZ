@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v7.6.0</title>
+<title>MinecraftZ v7.7.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -200,6 +200,23 @@
   .islot.sel { border-color: #ffd166; background: #5a5230; }
   .islot img { width: 30px; height: 30px; image-rendering: pixelated; pointer-events: none; }
   .islot .cnt { position: absolute; right: 2px; bottom: 0; font-size: 12px; font-weight: bold; text-shadow: 1px 1px 0 #000; pointer-events: none; }
+  /* v7.7.0: enchanting glint, XP bar and the Enchanting Table panel */
+  .glint { pointer-events: none; background: linear-gradient(110deg, rgba(150,80,255,0) 38%, rgba(205,150,255,0.9) 50%, rgba(150,80,255,0) 62%); background-size: 300% 100%; animation: glint 2.6s linear infinite; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; mix-blend-mode: screen; }
+  .slot-icon { position: relative; }
+  .slot-icon .glint { position: absolute; inset: 0; }
+  .islot .glint { position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; transform: translate(-50%, -50%); }
+  @keyframes glint { from { background-position: 120% 0; } to { background-position: -20% 0; } }
+  .slot .ename { color: #9ff; }
+  #xpRow { position: absolute; left: 50%; bottom: 23px; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; }
+  #xpRow b { color: #8f4; font-size: 13px; text-shadow: 1px 1px 0 #000, 0 0 2px #000; min-width: 10px; text-align: right; }
+  #xpRow .xpb { width: 120px; height: 6px; background: #111; border: 1px solid #000; border-radius: 3px; overflow: hidden; }
+  #xpRow .xpb i { display: block; height: 100%; background: linear-gradient(#b6ff70, #4cb82a); }
+  .enchArea { align-items: flex-start; }
+  .enchCol { flex: 1; min-width: 0; }
+  .enchNote { font-size: 12px; color: #bbb; margin: 2px 0 4px; }
+  .enchRow .need { color: #d9c8ff; }
+  .enchReq { min-width: 22px; text-align: center; color: #8f4; font-weight: bold; }
+  .enchRow .btn:disabled { opacity: 0.6; cursor: default; }
   .recipe { display: flex; align-items: center; gap: 8px; padding: 5px 8px; margin: 4px 0; background: #383838; border-radius: 6px; font-size: 13px; }
   .recipe img { width: 26px; height: 26px; image-rendering: pixelated; }
   .recipe .need { flex: 1; color: #bbb; }
@@ -626,7 +643,7 @@ const SPAWN_EGGS = [
 ];
 const EGG_ID = 293;
 const isEgg = (id) => id >= EGG_ID && id < EGG_ID + SPAWN_EGGS.length;
-const T = 16, COLS = 8, ROWS = 46;   // rows 20-23 (tiles 160-191) are kept for mod textures; rows 24-25 hold the 10 block-breaking crack stages
+const T = 16, COLS = 8, ROWS = 47;   // rows 20-23 (tiles 160-191) are kept for mod textures; rows 24-25 hold the 10 block-breaking crack stages
 const CRACK0 = 192, CRACK_N = 10;
 const TILE = {
   GRASS_TOP: 0, GRASS_SIDE: 1, DIRT: 2, GLASS: 3, LOG_SIDE: 4, LOG_TOP: 5, PLANKS: 6, STONE: 7,
@@ -679,6 +696,7 @@ Object.assign(TILE, {   // v7.4.0: pistons (row 43-44)
 Object.assign(TILE, {   // v7.5.0: fishing and boats (rows 44-45)
   ROD_ICON: 359, COD: 360, COD_COOKED: 361, SALMON: 362, SALMON_COOKED: 363, STRING_ICON: 364, BOAT_ICON: 365
 });
+Object.assign(TILE, { ENCH_TOP: 366, ENCH_SIDE: 367 });   // v7.7.0: Enchanting Table (row 46; 368-375 are free)
 // Fluids: 90 water source, 91-97 flowing water (distance from the source), 98 falling water;
 // 100 lava source, 101-103 flowing lava, 104 falling lava
 const isWater = (id) => id >= 90 && id <= 98;
@@ -1482,6 +1500,22 @@ atlasCanvas.height = ROWS * T;
   art(TILE.STRING_ICON, pad16(['', '..........ss', '.........s..s', '.........s..s', '..........ss', '.........s', '........s', '.......s', '......s', '.....s', '....s', '...s', '..ss', '.s..s', '.s..s', '..ss']), { s: [235, 235, 238] });
   art(TILE.BOAT_ICON, pad16(['', '', '', '', '', '', '.......k', '.......k', '.......k', 'kk.....k.....kk', 'kwwwwwwwwwwwwwk', 'kwddddddddddddwk', '.kwwwwwwwwwwwwk', '..kkkkkkkkkkkk']), { k: WK, w: WL, d: WD });
 
+  // ---- v7.7.0: Enchanting Table ----
+  paint(TILE.ENCH_TOP, (x, y) => {   // red cloth with an open book, obsidian rim, diamond corners
+    const n = jit(6);
+    if ((x <= 1 || x >= 14) && (y <= 1 || y >= 14)) return [70, 225, 215];
+    if (x === 0 || y === 0 || x === 15 || y === 15) return [34 + n, 20 + n, 52 + n];
+    if (y >= 5 && y <= 10 && x >= 3 && x <= 12) { if (x === 7 || x === 8) return [120, 60, 30]; if (y === 5 || y === 10 || x === 3 || x === 12) return [96, 50, 26]; return (y === 7 || y === 9) && x !== 4 && x !== 11 ? [170, 160, 140] : [236, 228, 206]; }
+    return [150 + n, 28 + n, 34 + n];
+  });
+  paint(TILE.ENCH_SIDE, (x, y) => {   // cloth hanging over an obsidian base, with diamonds at the top corners
+    const n = jit(6);
+    if (y <= 3) { if ((x <= 1 || x >= 14) && y <= 1) return [70, 225, 215]; return y === 3 && (x % 4 === 1) ? [110 + n, 16, 22] : [150 + n, 28 + n, 34 + n]; }
+    if (y === 4 && x % 4 !== 3) return [130 + n, 22, 28];
+    const g = ((x * 7 + y * 13) % 11 === 0) ? 30 : 0;
+    return [30 + n + g, 18 + n + g / 2, 48 + n + g];
+  });
+
   ctx.putImageData(img, 0, 0);
 })();
 
@@ -1611,7 +1645,7 @@ const emptyChest = () => Array.from({ length: 27 }, () => ({ id: 0, count: 0 }))
 const chestStr = (a) => a.map((s) => s.id ? s.id + ':' + s.count + (s.w > 0 ? ':' + s.w : '') : '').join(',');
 function chestParse(str) {
   const a = emptyChest();
-  String(str || '').split(',').slice(0, 27).forEach((t, i) => { const m = /^(\d+):(\d+)(?::(\d+))?$/.exec(t); if (m && BLOCK_MAP[+m[1]] || m && ITEM_DEFS[+m[1]]) { a[i].id = +m[1]; a[i].count = Math.min(64, +m[2]); if (m[3]) a[i].w = Math.min(1e4, +m[3]); } });
+  String(str || '').split(',').slice(0, 27).forEach((t, i) => { const m = /^(\d+):(\d+)(?::(\d+))?$/.exec(t); if (m && BLOCK_MAP[+m[1]] || m && ITEM_DEFS[+m[1]]) { a[i].id = +m[1]; a[i].count = Math.min(64, +m[2]); if (m[3]) a[i].w = Math.min(2 ** 30, +m[3]); } });   // v7.7.0: w also carries enchantments
   return a;
 }
 const chestKeyOk = (k) => typeof k === 'string' && /^-?\d+,\d+,-?\d+$/.test(k);
@@ -2708,7 +2742,8 @@ const ITEM_DEFS = {
   307: { id: 307, name: 'Raw Salmon', icon: TILE.SALMON, food: 2 },
   308: { id: 308, name: 'Cooked Salmon', icon: TILE.SALMON_COOKED, food: 8 },
   309: { id: 309, name: 'String', icon: TILE.STRING_ICON },
-  310: { id: 310, name: 'Boat', icon: TILE.BOAT_ICON, tool: 'boat' }
+  310: { id: 310, name: 'Boat', icon: TILE.BOAT_ICON, tool: 'boat' },
+  311: { id: 311, name: 'Enchanting Table', icon: TILE.ENCH_SIDE }   // v7.7.0: item-only id; placed, it becomes a marked Crafting Table
 };
 // v5.59.0: leggings (258-265) and boots (266-273), one of each per armor material
 const LEG_POINTS = [1, 1, 2, 3, 2, 3, 4, 4], BOOT_POINTS = [1, 1, 1, 1, 1, 2, 2, 2];
@@ -2717,12 +2752,313 @@ ARMOR_NAMES.forEach((n, i) => {
   ITEM_DEFS[266 + i] = { id: 266 + i, name: n + ' Boots', icon: ARMOR_BOOT_TILE0 + i, armor: 'feet', points: BOOT_POINTS[i] };
 });
 const ALL_ITEM_IDS = [...ITEMS.map(i => i.id), 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 105, 106, 107, 108, 109, 110, 111, 112, 115, 116, 117, 118, 280, 281, 282, 283, 284, 285, 286, 287, 288, 289];
-ALL_ITEM_IDS.push(290, 291, 292, 274, 275, 304, 305, 306, 307, 308, 309, 310);
+ALL_ITEM_IDS.push(290, 291, 292, 274, 275, 304, 305, 306, 307, 308, 309, 310, 311);
 SPAWN_EGGS.forEach((e, i) => { ITEM_DEFS[EGG_ID + i] = { id: EGG_ID + i, name: e[1] + ' Spawn Egg', icon: TILE.EGG0 + i }; ALL_ITEM_IDS.push(EGG_ID + i); });
 ALL_ITEM_IDS.push(120, 137, 146, 151, 186, 188, 190, 162, 163, 164, 166, 189, 254, 255, 256, 257, 252);
 for (let i = 258; i <= 273; i++) ALL_ITEM_IDS.push(i);
 function itemInfo(id) { return ITEM_DEFS[id] || BLOCK_MAP[id]; }
 function stackMax(id) { return ITEM_DEFS[id] && ITEM_DEFS[id].tool || ITEM_DEFS[id] && ITEM_DEFS[id].armor ? 1 : 64; }
+
+// ====================== ENCHANTING AND XP (v7.7.0) ======================
+// XP: killing mobs, mining ores and fishing give XP points; levels follow Minecraft's curve. Only in normal Survival worlds.
+// Enchanting Table: item-only id 311. Block ids are full (Uint8), so a placed table is a Crafting Table (block 255) with
+// "#ench" in the same per-block store that signs and pistons use, so it saves, loads, syncs and goes to cloud worlds like a sign.
+// Enchantments ride in the slot's w (the number that already carries tool wear, and already travels with every item
+// through chests, drops, saves, death drops and multiplayer): wear is bits 0-11, and each enchantment the item's kind can take
+// has 3 bits for its level from bit 12 up, in the order of ENCH_SETS for that kind. Worn armor keeps its w in armorW.
+const ENCH_TABLE_ITEM = 311, WEAR_MASK = 4095;
+const ENCH = {
+  sharp:   { name: 'Sharpness', max: 5, w: 10, p0: 1, st: 7 },
+  knock:   { name: 'Knockback', max: 2, w: 5, p0: 5, st: 15 },
+  fire:    { name: 'Fire Aspect', max: 2, w: 2, p0: 10, st: 15 },
+  loot:    { name: 'Looting', max: 3, w: 2, p0: 15, st: 8 },
+  unb:     { name: 'Unbreaking', max: 3, w: 5, p0: 5, st: 8 },
+  eff:     { name: 'Efficiency', max: 5, w: 10, p0: 1, st: 7 },
+  fort:    { name: 'Fortune', max: 3, w: 2, p0: 15, st: 8 },
+  silk:    { name: 'Silk Touch', max: 1, w: 1, p0: 15, st: 0 },
+  power:   { name: 'Power', max: 5, w: 10, p0: 1, st: 7 },
+  punch:   { name: 'Punch', max: 2, w: 2, p0: 12, st: 15 },
+  flame:   { name: 'Flame', max: 1, w: 2, p0: 20, st: 0 },
+  inf:     { name: 'Infinity', max: 1, w: 1, p0: 20, st: 0 },
+  lure:    { name: 'Lure', max: 3, w: 2, p0: 15, st: 8 },
+  luck:    { name: 'Luck of the Sea', max: 3, w: 2, p0: 15, st: 8 },
+  prot:    { name: 'Protection', max: 4, w: 10, p0: 1, st: 8 },
+  fprot:   { name: 'Fire Protection', max: 4, w: 5, p0: 10, st: 7 },
+  feather: { name: 'Feather Falling', max: 4, w: 5, p0: 5, st: 6 },
+  resp:    { name: 'Respiration', max: 3, w: 2, p0: 10, st: 10 },
+  thorns:  { name: 'Thorns', max: 3, w: 1, p0: 10, st: 10 }
+};
+// what each kind of item can get (never reorder a list: the order is where the levels sit in w)
+const ENCH_SETS = {
+  sword: ['sharp', 'knock', 'fire', 'loot', 'unb'], axe: ['eff', 'sharp', 'unb'], pick: ['eff', 'fort', 'silk', 'unb'], hoe: ['unb'],
+  bow: ['power', 'punch', 'flame', 'inf', 'unb'], rod: ['lure', 'luck', 'unb'],
+  head: ['prot', 'fprot', 'resp', 'thorns'], chest: ['prot', 'fprot', 'thorns'], legs: ['prot', 'fprot', 'thorns'], feet: ['prot', 'fprot', 'feather', 'thorns']
+};
+const ENCH_CLASH = [['fort', 'silk'], ['prot', 'fprot']];
+const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
+function enchSet(id) {
+  const it = ITEM_DEFS[id];
+  if (!it || id === 257) return null;   // the elytra can't be enchanted
+  return ENCH_SETS[it.tool] || ENCH_SETS[it.armor] || null;
+}
+const wearOf = (w) => (w || 0) & WEAR_MASK;
+// [[key, level], ...] on an item
+function enchList(id, w) {
+  const set = enchSet(id), out = [];
+  if (!set || !(w > WEAR_MASK)) return out;
+  set.forEach((k, i) => { const l = Math.floor(w / Math.pow(2, 12 + 3 * i)) & 7; if (l) out.push([k, Math.min(l, ENCH[k].max)]); });
+  return out;
+}
+function enchOf(id, w, key) { for (const [k, l] of enchList(id, w)) if (k === key) return l; return 0; }
+// put a list of enchantments on an item, keeping its wear
+function enchPack(id, list, w) {
+  const set = enchSet(id);
+  let v = wearOf(w);
+  if (!set) return v;
+  for (const [k, l] of list) { const i = set.indexOf(k); if (i >= 0) v += Math.min(7, Math.max(0, l | 0)) * Math.pow(2, 12 + 3 * i); }
+  return v;
+}
+const isEnchanted = (s) => !!(s && s.id && s.w > WEAR_MASK && enchList(s.id, s.w).length);
+const enchText = (s) => enchList(s.id, s.w).map(([k, l]) => ENCH[k].name + (ENCH[k].max > 1 ? ' ' + ROMAN[l] : '')).join(', ');
+function heldEnch(key) { const s = heldSlot(); return s && s.id ? enchOf(s.id, s.w, key) : 0; }
+const armorW = { head: 0, chest: 0, legs: 0, feet: 0 };
+function armorEnch(key) { let n = 0; for (const k of ARMOR_KEYS) if (armor[k]) n += enchOf(armor[k], armorW[k], key); return n; }
+function clearArmorW() { for (const k of ARMOR_KEYS) armorW[k] = 0; }
+// an item's name, with its enchantments, for tooltips
+function slotTitle(s) { const n = itemInfo(s.id).name, e = isEnchanted(s) ? enchText(s) : ''; return e ? n + '\n' + e : n; }
+function glintHTML(s, icon) {
+  if (!isEnchanted(s)) return '';
+  const u = tileIconURL(icon);
+  return `<i class="glint" style="-webkit-mask-image:url(${u});mask-image:url(${u})"></i>`;
+}
+
+// ---- XP ----
+let xpTotal = 0, enchSeed = Math.floor(Math.random() * 2147483647);
+const xpOn = () => isSurvival() && !brawlWorld && !bbWorld && !hsMap && !pkMap && !arenaWorld;
+const xpNeed = (l) => (l <= 15 ? 2 * l + 7 : l <= 30 ? 5 * l - 38 : 9 * l - 158);   // points from level l to l + 1
+const xpAt = (l) => (l <= 16 ? l * l + 6 * l : l <= 31 ? Math.round(2.5 * l * l - 40.5 * l + 360) : Math.round(4.5 * l * l - 162.5 * l + 2220));   // points to reach level l
+function xpLevel(total) {
+  let l = 0;
+  while (l < 1000 && xpAt(l + 1) <= total) l++;
+  const into = total - xpAt(l);
+  return { lvl: l, into, need: xpNeed(l), frac: Math.max(0, Math.min(1, into / xpNeed(l))) };
+}
+const xpLoad = (v) => (Number.isFinite(v) && v > 0 ? Math.min(1e7, Math.floor(v)) : 0);
+function xpDing(hi) {
+  if (settings.sound === false) return;
+  try {
+    if (!sfxCtx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; sfxCtx = new AC(); }
+    if (sfxCtx.state === 'suspended') sfxCtx.resume();
+    const now = sfxCtx.currentTime, o = sfxCtx.createOscillator(), g = sfxCtx.createGain();
+    o.type = 'triangle'; o.frequency.setValueAtTime(hi ? 880 : 1320 + Math.random() * 300, now);
+    if (hi) o.frequency.setValueAtTime(1320, now + 0.09);
+    g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime(hi ? 0.14 : 0.06, now + 0.01); g.gain.exponentialRampToValueAtTime(0.001, now + (hi ? 0.45 : 0.18));
+    o.connect(g); g.connect(sfxCtx.destination); o.start(now); o.stop(now + 0.5);
+  } catch (e) {}
+}
+function giveXp(n) {
+  if (!xpOn() || !(n > 0) || deadTimer > 0) return;
+  const before = xpLevel(xpTotal).lvl;
+  xpTotal = xpLoad(xpTotal + Math.round(n));
+  const after = xpLevel(xpTotal).lvl;
+  xpDing(after > before);
+  if (after > before && after % 5 === 0) mpToast('You reached level ' + after + '!');
+  renderHearts();
+}
+// take whole levels away, keeping how far you were into the level
+function spendLevels(n) {
+  const x = xpLevel(xpTotal), to = Math.max(0, x.lvl - n);
+  xpTotal = xpAt(to) + Math.floor(x.frac * xpNeed(to) * 0.999);
+  renderHearts();
+}
+function mobXp(m) {
+  if (m.type === 'dragon') return 500;
+  if (m.type === 'golem') return 10;
+  if (m.kind === 'passive') return 1 + Math.floor(Math.random() * 3);
+  if (m.kind === 'neutral') return 3;
+  return 5;
+}
+const ORE_XP = { 15: 1, 61: 1, 16: 2, 190: 2, 17: 5 };
+
+// ---- the table ----
+function enchAt(x, y, z) {
+  if (getBlock(x, y, z) !== CRAFT_TABLE) return false;
+  const s = signs.get(x + ',' + y + ',' + z);
+  return !!s && s.text === '#ench';
+}
+const ENCH_LOOK = { top: TILE.ENCH_TOP, side: TILE.ENCH_SIDE, bot: TILE.OBSIDIAN };
+function enchPlace(target) {
+  if (!target || target.type !== 'block' || brawlWorld) return;
+  const { px, py, pz } = target;
+  if (py < 1 || py >= CHUNK_HEIGHT) return;
+  const cell = getBlock(px, py, pz);
+  if (cell !== 0 && !isFluid(cell)) return;
+  if (px + 1 > player.x - 0.3 && px < player.x + 0.3 && py + 1 > player.y && py < player.y + 1.75 && pz + 1 > player.z - 0.3 && pz < player.z + 0.3) return;
+  setBlock(px, py, pz, CRAFT_TABLE);
+  if (getBlock(px, py, pz) !== CRAFT_TABLE) return;   // Build Battle: not your plot
+  signs.set(px + ',' + py + ',' + pz, { text: '#ench', face: 0 });
+  mpSendSign(px, py, pz);
+  markChunkDirty(Math.floor(px / CHUNK_SIZE), Math.floor(pz / CHUNK_SIZE));
+  worldDirty = true;
+  achPlace();
+  consumeHeld();
+}
+// bookshelves two blocks away (on the table's level or one up) make stronger offers, up to 15
+function enchShelves(x, y, z) {
+  let n = 0;
+  for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) {
+    if (Math.max(Math.abs(dx), Math.abs(dz)) !== 2) continue;
+    for (let dy = 0; dy <= 1; dy++) if (getBlock(x + dx, y + dy, z + dz) === 54) n++;
+  }
+  return Math.min(15, n);
+}
+const ENCH_MAT = { Wooden: 15, Leather: 15, Stone: 5, Copper: 12, Iron: 14, Gold: 22, Diamond: 10, Obsidian: 8, Netherite: 15 };
+function enchability(id) {
+  const it = ITEM_DEFS[id];
+  if (!it) return 0;
+  if (it.tool === 'bow' || it.tool === 'rod') return 1;
+  return ENCH_MAT[String(it.name).split(' ')[0]] || 10;
+}
+function enchRng(seed) {
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+const ri = (r, n) => Math.floor(r() * (n + 1));   // 0..n
+function enchLevelFor(k, power) {
+  const e = ENCH[k];
+  if (power < e.p0) return 0;
+  return e.st ? Math.min(e.max, 1 + Math.floor((power - e.p0) / e.st)) : 1;
+}
+function enchPick(r, set, power, taken) {
+  const ok = set.filter((k) => !taken.some((t) => t === k || ENCH_CLASH.some((c) => c.includes(k) && c.includes(t))) && enchLevelFor(k, power) > 0);
+  if (!ok.length) return null;
+  let tot = 0; for (const k of ok) tot += ENCH[k].w;
+  let x = r() * tot;
+  for (const k of ok) { x -= ENCH[k].w; if (x < 0) return k; }
+  return ok[ok.length - 1];
+}
+// the three offers for an item: [{ req: levels you need, cost: levels it takes, list: [[key, level], ...] }]
+function enchOffers(id, shelves, seed) {
+  const set = enchSet(id), e = enchability(id);
+  if (!set || !e) return [];
+  const r = enchRng((seed ^ Math.imul(id, 7919) ^ Math.imul(shelves + 1, 104729)) >>> 0);
+  const base = 1 + ri(r, 7) + Math.floor(shelves / 2) + ri(r, shelves);
+  const reqs = [Math.max(1, Math.floor(base / 3)), Math.floor(base * 2 / 3) + 1, Math.max(base, shelves * 2)];
+  return reqs.map((req, i) => {
+    let power = req + 1 + ri(r, Math.floor(e / 4)) + ri(r, Math.floor(e / 4));
+    power = Math.max(1, Math.round(power * (1 + (r() + r() - 1) * 0.15)));
+    const list = [];
+    let k = enchPick(r, set, power, []);
+    if (!k) { k = set.slice().sort((a, b) => ENCH[a].p0 - ENCH[b].p0)[0]; list.push([k, 1]); }
+    else list.push([k, enchLevelFor(k, power)]);
+    let p = power;
+    while (list.length < 3 && r() < (p + 1) / 50) {
+      p = Math.floor(p / 2);
+      const k2 = enchPick(r, set, p, list.map((q) => q[0]));
+      if (!k2) break;
+      list.push([k2, enchLevelFor(k2, p)]);
+    }
+    return { req, cost: i + 1, list };
+  });
+}
+
+// ---- the Enchanting Table screen (part of the inventory screen, like a chest) ----
+let guiEnch = null;   // "x,y,z" of the open table
+const enchInv = [{ id: 0, count: 0 }];
+function openEnchant(x, y, z) {
+  guiChest = null; guiCart = null; pendingTable = false;
+  guiEnch = x + ',' + y + ',' + z;
+  openScreen('inv');
+}
+function returnEnchSlot() {
+  const s = enchInv[0];
+  if (s.id && s.count > 0) {
+    const left = addItem(s.id, s.count, s.w || 0);
+    if (left > 0) spawnDrop(player.x, player.y + 1.2, player.z, s.id, left, false, s.w);
+  }
+  enchInv[0] = { id: 0, count: 0 };
+}
+function renderEnchUI(redraw) {
+  const [tx, ty, tz] = guiEnch.split(',').map(Number);
+  const shelves = enchShelves(tx, ty, tz), lv = xpLevel(xpTotal).lvl, s = enchInv[0];
+  const hd = document.createElement('h2');
+  hd.style.cssText = 'font-size:16px;margin-top:10px';
+  hd.textContent = 'Enchanting Table';
+  invExtra.appendChild(hd);
+  const area = document.createElement('div'); area.className = 'craftarea enchArea';
+  const d = slotEl(s, false);
+  if (!s.id) d.title = 'Put a tool, weapon, bow, fishing rod or piece of armor here';
+  d.addEventListener('click', () => { slotClick(enchInv, 0); redraw(); });
+  d.addEventListener('contextmenu', (e) => { e.preventDefault(); slotRight(enchInv, 0); redraw(); });
+  area.appendChild(d);
+  const col = document.createElement('div'); col.className = 'enchCol';
+  const note = document.createElement('div'); note.className = 'enchNote';
+  note.textContent = 'Your level: ' + lv + '  |  Bookshelves: ' + shelves + '/15' + (shelves < 15 ? ' (place them 2 blocks from the table for stronger offers)' : '');
+  col.appendChild(note);
+  let msg = '';
+  if (!s.id) msg = 'Put an item in the square to see what it can get.';
+  else if (!enchSet(s.id)) msg = itemInfo(s.id).name + " can't be enchanted.";
+  else if (s.count > 1) msg = 'Put in just one.';
+  else if (isEnchanted(s)) msg = 'This ' + itemInfo(s.id).name + ' is already enchanted.';
+  if (msg) {
+    const m = document.createElement('div'); m.className = 'enchNote'; m.textContent = msg; col.appendChild(m);
+  } else {
+    enchOffers(s.id, shelves, enchSeed).forEach((o) => {
+      const row = document.createElement('div');
+      const can = lv >= o.req && lv >= o.cost;
+      row.className = 'recipe enchRow' + (can ? '' : ' no');
+      const [k0, l0] = o.list[0];
+      const more = o.list.length - 1;
+      row.innerHTML = `<span class="enchReq">${o.req}</span><span class="need">${ENCH[k0].name}${ENCH[k0].max > 1 ? ' ' + ROMAN[l0] : ''}${more ? ' . . . and ' + (more === 1 ? 'one more' : more + ' more') + '?' : ''}</span>`;
+      const b = document.createElement('button'); b.className = 'btn'; b.type = 'button';
+      b.textContent = can ? 'Enchant (-' + o.cost + ' level' + (o.cost > 1 ? 's' : '') + ')' : 'Needs level ' + o.req;
+      b.disabled = !can;
+      b.addEventListener('click', (e) => { e.stopPropagation(); enchDo(o); redraw(); });
+      row.appendChild(b);
+      col.appendChild(row);
+    });
+  }
+  area.appendChild(col);
+  invExtra.appendChild(area);
+}
+function enchDo(o) {
+  const s = enchInv[0];
+  if (!guiEnch || !s.id || s.count !== 1 || !enchSet(s.id) || isEnchanted(s)) return;
+  const [tx, ty, tz] = guiEnch.split(',').map(Number);
+  if (!enchAt(tx, ty, tz)) { mpToast('The Enchanting Table is gone'); closeScreen(); return; }
+  if (xpLevel(xpTotal).lvl < Math.max(o.req, o.cost)) return;
+  spendLevels(o.cost);
+  s.w = enchPack(s.id, o.list, s.w);
+  enchSeed = Math.floor(Math.random() * 2147483647);
+  worldDirty = true;
+  try { achGrant('enchant'); } catch (e) {}
+  xpDing(true);
+  mpToast(itemInfo(s.id).name + ': ' + enchText(s));
+}
+
+// ---- what the enchantments do ----
+// Efficiency: a pickaxe or axe breaks blocks faster
+const effMult = () => { const l = heldEnch('eff'); return l ? 1 + 0.15 * (l * l + 1) : 1; };
+// Sharpness: extra melee damage
+const sharpBonus = (l) => (l > 0 ? 0.5 * Math.min(5, l) + 0.5 : 0);
+// Protection points against a kind of damage (Minecraft's EPF, capped at 20 = 80% less damage)
+function armorEpf(kind) {
+  if (!kind) return 0;
+  let e = armorEnch('prot');
+  if (kind === 'fire') e += 2 * armorEnch('fprot');
+  if (kind === 'fall') e += 3 * armorEnch('feather');
+  return Math.min(20, e);
+}
+// Thorns: a mob that hits you can get hurt back
+function thornsHit(m) {
+  const l = armorEnch('thorns');
+  if (!l || !m || m.hp <= 0 || Math.random() >= 0.15 * l) return false;
+  m.hp -= 1 + Math.floor(Math.random() * 4); m.flash = 0.25; m.pHit = performance.now();
+  return m.hp <= 0;
+}
+// set a mob on fire (Fire Aspect, Flame): it takes 1 damage a second
+function setMobFire(m, secs) { if (m && secs > 0 && m.type !== 'dragon') { m.fireT = Math.max(m.fireT || 0, secs); m.pHit = performance.now(); } }
+// ====================== END ENCHANTING AND XP ======================
 
 // ---------- Settings ----------
 const SETTINGS_KEY = 'minecraftz_settings_v7';
@@ -2870,8 +3206,11 @@ function wearHeld(n) {
   if (!isSurvival() || arenaWorld || brawlWorld) return;
   const s = heldSlot(), max = toolMax(s.id);
   if (!max) return;
-  s.w = (s.w || 0) + n;
-  if (s.w >= max) {
+  const ub = enchOf(s.id, s.w, 'unb');   // v7.7.0: Unbreaking skips some of the wear
+  let real = 0;
+  for (let i = 0; i < n; i++) if (!ub || Math.random() < 1 / (ub + 1)) real++;
+  s.w = (s.w || 0) + real;
+  if (wearOf(s.w) >= max) {
     mpToast('Your ' + itemInfo(s.id).name + ' broke!');
     try { playCrunch(); } catch (e) {}
     s.id = 0; s.count = 0; s.w = 0;
@@ -2881,7 +3220,7 @@ function wearHeld(n) {
 function durBar(s) {
   const max = isSurvival() && s ? toolMax(s.id) : 0;
   if (!max) return '';
-  const left = Math.max(0, Math.min(1, 1 - (s.w || 0) / max));
+  const left = Math.max(0, Math.min(1, 1 - wearOf(s.w) / max));
   return `<div class="dur"><i style="width:${Math.max(4, Math.round(left * 100))}%;background:hsl(${Math.round(left * 120)},85%,48%)"></i></div>`;
 }
 function countItem(id) { let n = 0; for (const s of inv) if (s.id === id) n += s.count; return n; }
@@ -2936,6 +3275,7 @@ function renderHearts() {
     for (let i = 9; i >= 0; i--) html += `<img src="${drumURL(hunger - i * 2 >= 2 ? 2 : hunger - i * 2 === 1 ? 1 : 0)}" alt="">`;   // empties from the left
     html += '</span>';
   }
+  if (xpOn()) { const x = xpLevel(xpTotal); html += `<span id="xpRow"><b>${x.lvl}</b><span class="xpb"><i style="width:${Math.round(x.frac * 100)}%"></i></span></span>`; }   // v7.7.0
   html += '<span id="armorRow">';
   for (const k of ARMOR_KEYS) if (armor[k]) html += `<img src="${tileIconURL(itemInfo(armor[k]).icon)}" alt="">`;
   heartsEl.innerHTML = html + '</span>';
@@ -2948,8 +3288,9 @@ function renderHotbar() {
     const it = s.id ? itemInfo(s.id) : null;
     let html = `<span class="slot-num">${idx + 1}</span>`;
     if (it) {
-      html += `<div class="slot-icon" style="background-image:url(${tileIconURL(it.icon)});${s.id === 3 ? 'background-color:rgba(178,235,242,0.45);' : ''}"></div>`;
-      html += `<span style="font-size:9px;text-align:center;line-height:1.1">${it.name}</span>`;
+      html += `<div class="slot-icon" style="background-image:url(${tileIconURL(it.icon)});${s.id === 3 ? 'background-color:rgba(178,235,242,0.45);' : ''}">${glintHTML(s, it.icon)}</div>`;
+      html += `<span${isEnchanted(s) ? ' class="ename"' : ''} style="font-size:9px;text-align:center;line-height:1.1">${it.name}</span>`;
+      if (isEnchanted(s)) div.title = slotTitle(s);
       html += durBar(s);
       if (isSurvival() && s.count > 1) html += `<span style="position:absolute;right:4px;top:3px;font-weight:bold;font-size:12px;text-shadow:1px 1px 0 #000">${s.count}</span>`;
     }
@@ -3788,7 +4129,7 @@ function setBlock(wx, wy, wz, id) {
   ch.em = undefined;
   const tkey = wx + ',' + wy + ',' + wz;
   if (oldId === PST && id !== PST && !pstMoving && !mpApplying && !cloudApplying) { const pm = pstGet(wx, wy, wz); if (pm) pstOrphans.push([wx, wy, wz, pm.f, pm.head]); }
-  if ((oldId === 14 && id !== 14) || (isCmdBlk(oldId) && !isCmdBlk(id)) || (oldId === PST && id !== PST)) signs.delete(tkey);
+  if ((oldId === 14 && id !== 14) || (isCmdBlk(oldId) && !isCmdBlk(id)) || (oldId === PST && id !== PST) || (oldId === CRAFT_TABLE && id !== CRAFT_TABLE)) signs.delete(tkey);   // v7.7.0: an Enchanting Table's mark goes with it
   if (isChestLike(oldId) && !isChestLike(id) && chests.has(tkey)) { chests.delete(tkey); if (!cloudApplying && isCloud()) cloudQueueChest(tkey, null); }
   if (oldId === 11 || oldId === 187) torches.delete(tkey);
   if (id === 11 || id === 187) torches.set(tkey, [wx, wy, wz]);
@@ -3815,7 +4156,7 @@ function setBlock(wx, wy, wz, id) {
   if (lz === CHUNK_SIZE - 1) markChunkDirty(cx, cz + 1);
   const fluidDerived = (isFluid(id) && !isFluidSource(id)) || (id === 0 && isFluid(oldId) && !isFluidSource(oldId));
   if (!mpApplying && MP.role !== 'none' && !fluidDerived) mpSendBlock(wx, wy, wz, id);
-  if (!cloudApplying && isCloud() && !fluidDerived) { cloudQueueBlock(wx, wy, wz, id); if ((oldId === 14 && id !== 14) || (isCmdBlk(oldId) && !isCmdBlk(id)) || (oldId === PST && id !== PST)) cloudQueueSign(tkey, null); }
+  if (!cloudApplying && isCloud() && !fluidDerived) { cloudQueueBlock(wx, wy, wz, id); if ((oldId === 14 && id !== 14) || (isCmdBlk(oldId) && !isCmdBlk(id)) || (oldId === PST && id !== PST) || (oldId === CRAFT_TABLE && id !== CRAFT_TABLE && signs.has(tkey))) cloudQueueSign(tkey, null); }
   if (modHasEv || oldId >= MOD_ID_LO || id >= MOD_ID_LO) modOnSet(wx, wy, wz, oldId, id);
   if (!rsBusy && !mpApplying && !cloudApplying && rsRelevant(oldId, id)) rsUpdate(wx, wy, wz);
 }
@@ -4328,12 +4669,13 @@ function buildChunkMesh(ch) {
 
         const showFace = (nb) => id === 3 ? (nb !== 3 && !isOpaque(nb)) : !isOpaque(nb);
 
-        if (showFace(bTop))          pushFace(verts, 0, x, y, z, x+1, y+1, z+1, info.top,  lightAtU(wx, y + 1, wz));
-        if (y > 0 && showFace(bBot)) pushFace(verts, 1, x, y, z, x+1, y+1, z+1, info.bot,  lightAtU(wx, y - 1, wz));
-        if (showFace(bPz))           pushFace(verts, 2, x, y, z, x+1, y+1, z+1, info.side, lightAtU(wx, y, wz + 1));
-        if (showFace(bNz))           pushFace(verts, 3, x, y, z, x+1, y+1, z+1, info.side, lightAtU(wx, y, wz - 1));
-        if (showFace(bPx))           pushFace(verts, 4, x, y, z, x+1, y+1, z+1, info.side, lightAtU(wx + 1, y, wz));
-        if (showFace(bNx))           pushFace(verts, 5, x, y, z, x+1, y+1, z+1, info.side, lightAtU(wx - 1, y, wz));
+        const fi = id === CRAFT_TABLE && enchAt(wx, y, wz) ? ENCH_LOOK : info;   // v7.7.0: an Enchanting Table is a marked Crafting Table
+        if (showFace(bTop))          pushFace(verts, 0, x, y, z, x+1, y+1, z+1, fi.top,  lightAtU(wx, y + 1, wz));
+        if (y > 0 && showFace(bBot)) pushFace(verts, 1, x, y, z, x+1, y+1, z+1, fi.bot,  lightAtU(wx, y - 1, wz));
+        if (showFace(bPz))           pushFace(verts, 2, x, y, z, x+1, y+1, z+1, fi.side, lightAtU(wx, y, wz + 1));
+        if (showFace(bNz))           pushFace(verts, 3, x, y, z, x+1, y+1, z+1, fi.side, lightAtU(wx, y, wz - 1));
+        if (showFace(bPx))           pushFace(verts, 4, x, y, z, x+1, y+1, z+1, fi.side, lightAtU(wx + 1, y, wz));
+        if (showFace(bNx))           pushFace(verts, 5, x, y, z, x+1, y+1, z+1, fi.side, lightAtU(wx - 1, y, wz));
       }
     }
   }
@@ -4555,7 +4897,7 @@ function fishLoot(r) {
   if (r < 0.95) { const j = [20, 63, STRING_ID, 280, 88]; return [j[Math.min(j.length - 1, Math.floor((r - 0.8) / 0.15 * j.length))], 1]; }   // stick, leather, string, seeds, apple
   const t = [62, 26, 27]; return [t[Math.min(2, Math.floor((r - 0.95) / 0.05 * 3))], 1];   // copper, iron or gold ingot
 }
-function fishWait() { return (5 + Math.random() * 20) * (typeof wx !== 'undefined' && wx.rain > 0.4 ? 0.7 : 1); }   // fish bite a bit faster in the rain
+function fishWait() { return (5 + Math.random() * 20) * (typeof wx !== 'undefined' && wx.rain > 0.4 ? 0.7 : 1) * (1 - 0.15 * heldEnch('lure')); }   // v7.7.0: Lure   // fish bite a bit faster in the rain
 function fishSplash(vol) { try { playRustle(0.22, 2600, vol || 0.18, 3); } catch (e) {} }
 function fishCast() {
   const d = getLookDir(), ey = eyeHeightY();
@@ -4564,7 +4906,10 @@ function fishCast() {
   try { playRustle(0.12, 900, 0.1, 2); } catch (e) {}
 }
 function fishCatch() {
-  const [id, n] = fishLoot(Math.random());
+  let r = Math.random();
+  if (Math.random() < 0.06 * heldEnch('luck')) r = 0.8 + Math.random() * 0.2;   // v7.7.0: Luck of the Sea: more odds and ends and ingots
+  const [id, n] = fishLoot(r);
+  giveXp(1 + Math.floor(Math.random() * 6));
   achGrant('fish');
   const name = itemInfo(id).name;
   if (isSurvival()) {
@@ -4619,7 +4964,7 @@ function rodTip() {
 }
 // ====================== END BOATS AND FISHING ======================
 const FUEL = { 5: 7, 20: 3, 4: 12, 87: 30, 14: 5, 7: 3 };
-const SMELT = { 284: 285, 4: 87, 13: 3, 48: 6, 51: 49, 88: 89, 105: 106, 107: 108, 109: 110, 111: 112, 305: 306, 307: 308 };
+const SMELT = { 284: 285, 4: 87, 13: 3, 48: 6, 51: 49, 88: 89, 105: 106, 107: 108, 109: 110, 111: 112, 305: 306, 307: 308, 15: 26, 16: 27, 17: 28, 61: 62, 190: 188 };   // v7.7.0: ore blocks (from Silk Touch) smelt too
 const COOK_TIME = 6;
 let guiCart = null, coupPending = null, guiChest = null;
 let craftTable = false, pendingTable = false;   // craftTable: the inventory is open at a Crafting Table (3x3), otherwise hand-crafting (2x2)
@@ -5027,8 +5372,8 @@ function newWorld() {
   pendingReset = false; maxHp = 20; deaths = 0; hp = 20; hunger = 20; hungerUsed = 0; deadTimer = 0;
   if (isSurvival()) {
     for (let i = 0; i < 36; i++) inv[i] = emptySlot();
-    armor.head = 0; armor.chest = 0; armor.legs = 0; armor.feet = 0;
-    selectedSlot = 0;
+    armor.head = 0; armor.chest = 0; armor.legs = 0; armor.feet = 0; clearArmorW();
+    selectedSlot = 0; xpTotal = 0;
   }
   document.getElementById('death').style.display = 'none';
   if (!shared) pregenAround(8.5, 8.5);
@@ -5155,8 +5500,8 @@ function openScreen(name) {
   if (locked) unlockGame(); else refreshUI();
 }
 function closeScreen() {
-  guiCart = null; guiChest = null; craftTable = false;
-  if (screen === 'inv') returnCraftGrid();
+  guiCart = null; guiChest = null; craftTable = false; guiEnch = null;
+  if (screen === 'inv') { returnCraftGrid(); returnEnchSlot(); }
   if (screen === 'inv' && cursor.id) {
     const left = addItem(cursor.id, cursor.count, cursor.w || 0);
     if (left > 0) spawnDrop(player.x, player.y + 1.2, player.z, cursor.id, left, false, cursor.w);
@@ -5422,6 +5767,7 @@ shaped(274, 1, ['PPP', 'CIC', 'CRC'], { P: 5, C: 48, I: 26, R: 188 });   // Pist
 shaped(275, 1, ['S', 'P'], { S: 51, P: 274 });   // Sticky Piston: clay on top of a piston
 shaped(304, 1, ['..S', '.ST', 'S.T'], { S: 20, T: 309 });   // v7.5.0: Fishing Rod: 3 sticks on a slant and 2 string hanging from the tip
 shaped(310, 1, ['P.P', 'PPP'], { P: 5 });   // v7.5.0: Boat: 5 planks in a U
+shaped(311, 1, ['.B.', 'DOD', 'OOO'], { B: 54, D: 28, O: 53 });   // v7.7.0: Enchanting Table: a bookshelf on 2 diamonds and 4 obsidian
 for (const w of [55, 56, 57, 58]) shapeless(309, 4, [w]);   // v7.5.0: String: pull apart any wool (spiders drop it too)
 shapeless(48, 1, [6]);
 shaped(49, 1, ['CC', 'CC'], { C: 51 });   // Bricks: 4 clay
@@ -5563,21 +5909,21 @@ function slotClick(arr, i) {
 function armorClick(k) {
   if (cursor.id) {
     if (itemInfo(cursor.id).armor !== k) return;
-    const old = armor[k];
-    armor[k] = cursor.id;
-    cursor = old ? { id: old, count: 1 } : { id: 0, count: 0 };
+    const old = armor[k], oldW = armorW[k];
+    armor[k] = cursor.id; armorW[k] = cursor.w || 0;
+    cursor = old ? { id: old, count: 1, w: oldW } : { id: 0, count: 0 };
   } else if (armor[k]) {
-    cursor = { id: armor[k], count: 1 };
-    armor[k] = 0;
+    cursor = { id: armor[k], count: 1, w: armorW[k] };
+    armor[k] = 0; armorW[k] = 0;
   }
 }
 function slotEl(s, selected) {
   const d = document.createElement('div');
   d.className = 'islot' + (selected ? ' sel' : '');
   if (s && s.id) {
-    d.innerHTML = `<img src="${tileIconURL(itemInfo(s.id).icon)}" alt="">` +
+    d.innerHTML = `<img src="${tileIconURL(itemInfo(s.id).icon)}" alt="">` + glintHTML(s, itemInfo(s.id).icon) +
       (s.count > 1 && isSurvival() ? `<span class="cnt">${s.count}</span>` : '') + durBar(s);
-    d.title = itemInfo(s.id).name;
+    d.title = slotTitle(s);
   }
   return d;
 }
@@ -5755,7 +6101,7 @@ function updateCartInfo() {
 }
 let creativeQuery = '';
 function renderInv() {
-  $('invTitle').textContent = isSurvival() ? (craftTable ? 'Crafting Table' : 'Inventory & Crafting') : 'Creative Inventory';
+  $('invTitle').textContent = isSurvival() ? (guiEnch ? 'Enchanting Table' : craftTable ? 'Crafting Table' : 'Inventory & Crafting') : 'Creative Inventory';
   armorSlotsEl.innerHTML = '';
   invGrid.innerHTML = '';
   invExtra.innerHTML = '';
@@ -5767,7 +6113,7 @@ function renderInv() {
     armorSlotsEl.style.display = 'flex';
     armorSlotsEl.append('Armor:');
     for (const k of ARMOR_KEYS) {
-      const d = slotEl(armor[k] ? { id: armor[k], count: 1 } : null, false);
+      const d = slotEl(armor[k] ? { id: armor[k], count: 1, w: armorW[k] } : null, false);
       if (!armor[k]) d.title = { head: 'Helmet slot', chest: 'Chestplate slot', legs: 'Leggings slot', feet: 'Boots slot' }[k];
       d.addEventListener('click', () => { armorClick(k); redraw(); });
       armorSlotsEl.appendChild(d);
@@ -5783,7 +6129,7 @@ function renderInv() {
       d.addEventListener('contextmenu', (e) => { e.preventDefault(); slotRight(inv, i); redraw(); });
       invGrid.appendChild(d);
     });
-    renderCraftUI(redraw);
+    if (guiEnch) renderEnchUI(redraw); else renderCraftUI(redraw);
   } else {
     armorSlotsEl.style.display = 'none';
     creativeBar.forEach((s, i) => {
@@ -5903,13 +6249,16 @@ function migrateOldWorlds() {
 let psPushAt = 0;
 function pstateSnap() {
   return { at: Date.now(), inv: inv.map(s => [s.id, s.count, s.w || 0]), hp: deadTimer > 0 ? maxHp : hp, hunger: deadTimer > 0 ? 20 : hunger, maxHp, deaths, armor: { head: armor.head, chest: armor.chest, legs: armor.legs, feet: armor.feet },
-    bar: creativeBar.map(s => s.id), sel: selectedSlot, bed: bedSpawn ? [bedSpawn.x, bedSpawn.y, bedSpawn.z] : null };
+    bar: creativeBar.map(s => s.id), sel: selectedSlot, bed: bedSpawn ? [bedSpawn.x, bedSpawn.y, bedSpawn.z] : null,
+    xp: xpTotal, es: enchSeed, aw: { head: armorW.head, chest: armorW.chest, legs: armorW.legs, feet: armorW.feet } };
 }
 function applyPState(st) {
   maxHp = Math.max(2, Math.min(20, st.maxHp || 20)); deaths = st.deaths || 0; hp = Math.max(1, Math.min(maxHp, st.hp || maxHp)); hunger = hungerLoad(st.hunger);
   for (let i = 0; i < 36; i++) inv[i] = { id: 0, count: 0 };
   (st.inv || []).forEach((q, i) => { if (i < 36 && Array.isArray(q) && q[0] && ITEMS_OK(q[0])) inv[i] = { id: q[0], count: Math.max(1, Math.min(64, q[1] | 0)), w: Math.max(0, q[2] | 0) }; });
   for (const k of ARMOR_KEYS) armor[k] = ITEMS_OK(st.armor && st.armor[k]) ? st.armor[k] : 0;
+  for (const k of ARMOR_KEYS) armorW[k] = armor[k] && st.aw ? Math.max(0, st.aw[k] | 0) : 0;
+  xpTotal = xpLoad(st.xp); if (Number.isInteger(st.es)) enchSeed = st.es;
   (st.bar || []).forEach((id, i) => { if (i < 9 && ITEMS_OK(id)) creativeBar[i] = { id, count: 1 }; });
   selectedSlot = Math.min(8, st.sel || 0);
   bedSpawn = Array.isArray(st.bed) && st.bed.length === 3 && st.bed.every(Number.isInteger) ? { x: st.bed[0], y: st.bed[1], z: st.bed[2] } : null;
@@ -5969,6 +6318,7 @@ function saveWorld() {
       inv: inv.map(s => [s.id, s.count, s.w || 0]),
       known: [...known],
       armor: { head: armor.head, chest: armor.chest, legs: armor.legs, feet: armor.feet },
+      armorW: { head: armorW.head, chest: armorW.chest, legs: armorW.legs, feet: armorW.feet }, xp: xpTotal, enchSeed,
       deathDrops: drops.filter(q => q.keep).slice(0, 80).map(q => [+q.x.toFixed(2), +q.y.toFixed(2), +q.z.toFixed(2), q.id, q.count, q.w || 0]),
       creativeBar: creativeBar.map(s => s.id),
       carts: minecarts.map(c => [c.x, c.y, c.z, c.type === 'furnace' ? 1 : c.type === 'boat' ? 2 : 0, c.burn, c.run ? 1 : 0, c.sl.map(q => [q.id, q.count]), c.front ? minecarts.indexOf(c.front) : -1, c.cook, +(c.yaw || 0).toFixed(3)]),
@@ -6032,6 +6382,8 @@ function loadSaveInto(entry) {
     (d.inv || []).forEach((p, i) => { if (i < 36 && p[0] && ITEMS_OK(p[0])) inv[i] = { id: p[0], count: p[1], w: Math.max(0, p[2] | 0) }; });
     (d.known || []).forEach((id) => { if (ITEMS_OK(id)) known.add(id); });
     for (const k of ARMOR_KEYS) armor[k] = ITEMS_OK(d.armor && d.armor[k]) ? d.armor[k] : 0;
+    for (const k of ARMOR_KEYS) armorW[k] = armor[k] && d.armorW ? Math.max(0, d.armorW[k] | 0) : 0;
+    xpTotal = xpLoad(d.xp); if (Number.isInteger(d.enchSeed)) enchSeed = d.enchSeed;
     (d.creativeBar || []).forEach((id, i) => { if (i < 9 && ITEMS_OK(id)) creativeBar[i] = { id, count: 1 }; });
     drops.length = 0;
     (d.deathDrops || []).forEach(q => { if (Array.isArray(q) && (q.length === 5 || q.length === 6) && q.slice(0, 3).every(Number.isFinite) && ITEMS_OK(q[3]) && q[4] > 0) drops.push({ x: q[0], y: q[1], z: q[2], id: q[3], count: Math.min(64, q[4] | 0), w: q[5] | 0, vx: 0, vy: 0, vz: 0, age: 0, keep: true }); });
@@ -6093,9 +6445,9 @@ function startWorld(entry, pre) {
   pendingReset = false; deadTimer = 0;
   $('death').style.display = 'none';
   maxHp = 20; deaths = 0; hp = 20; hunger = 20; hungerUsed = 0; worldTime = 0.08; dayCount = 1;
-  bedSpawn = null; sleeping = null; cloudSleep.clear();
+  bedSpawn = null; sleeping = null; cloudSleep.clear(); xpTotal = 0; enchInv[0] = emptySlot();
   for (let i = 0; i < 36; i++) inv[i] = emptySlot();
-  armor.head = 0; armor.chest = 0; armor.legs = 0; armor.feet = 0; selectedSlot = 0;
+  armor.head = 0; armor.chest = 0; armor.legs = 0; armor.feet = 0; clearArmorW(); selectedSlot = 0;
   for (let i = 0; i < 9; i++) creativeBar[i] = { id: i + 1, count: 1 };
   player.x = 8.5; player.z = 8.5;
   if (hsMap) { player.x = HS_MAPS[hsMap].spawn[0]; player.z = HS_MAPS[hsMap].spawn[1]; }
@@ -7310,7 +7662,7 @@ function mpHostMsg(conn, m) {
     const out = { t: 'tnt', x: m.x | 0, y: m.y | 0, z: m.z | 0 };
     for (const [id, c] of MP.conns) if (id !== conn.peer) { try { c.send(out); } catch (e) {} }
   } else if (m.t === 'pvp') {
-    pvpHost(conn.peer, String(m.id || ''));
+    pvpHost(conn.peer, String(m.id || ''), Math.max(0, Math.min(5, num(m.s) | 0)));
   } else if (m.t === 'akill') {
     const vn = ((MP.players.get(conn.peer) || {}).name || 'Player').slice(0, 16), by = String(m.by || '');
     if (by === MP.myId) arenaWin(vn);
@@ -7328,7 +7680,7 @@ function mpHostMsg(conn, m) {
 const pvpLast = new Map();           // attacker id -> time of their last accepted hit
 let lastPvp = { name: '', t: 0 };
 const pvpOn = () => !!settings.pvp && settings.mode === 'survival' && isSurvival() && inGame && (MP.role === 'host' || MP.role === 'client');
-function pvpHost(by, target) {
+function pvpHost(by, target, sharp) {
   if (MP.role !== 'host' || !settings.pvp || settings.mode !== 'survival') return;
   const now = performance.now();
   if (now - (pvpLast.get(by) || 0) < 350) return;
@@ -7339,7 +7691,7 @@ function pvpHost(by, target) {
   if (Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) > 7) return;
   pvpLast.set(by, now);
   const held = by === MP.myId ? heldId() : ((a.held | 0) || 0);
-  const dmg = ((ITEM_DEFS[held] && ITEM_DEFS[held].damage) || (held ? 2 : 3));   // a bare hand does 3 (one and a half hearts)
+  const dmg = ((ITEM_DEFS[held] && ITEM_DEFS[held].damage) || (held ? 2 : 3)) + sharpBonus(by === MP.myId ? heldEnch('sharp') : (sharp | 0));   // a bare hand does 3 (one and a half hearts); v7.7.0: plus Sharpness
   const kd = Math.hypot(b.x - a.x, b.z - a.z) || 1, kx = (b.x - a.x) / kd, kz = (b.z - a.z) / kd;
   const name = by === MP.myId ? myName() : (a.name || 'Player');
   if (target === MP.myId) pvpReceive(dmg, name, kx, kz, by);
@@ -7370,7 +7722,7 @@ function pvpSwing(q) {
   const now = performance.now();
   if (now - pvpSwingAt >= 350) { pvpSwingAt = now; wearHeld((ITEM_DEFS[heldId()] || {}).tool === 'sword' ? 1 : (ITEM_DEFS[heldId()] || {}).tool ? 2 : 0); const dx = q.x - player.x, dz = q.z - player.z, dd = Math.hypot(dx, dz) || 1; pvpFlash(q.id, dx / dd, dz / dd); }
   if (MP.role === 'host') pvpHost(MP.myId, q.id);
-  else if (MP.hostConn) { try { MP.hostConn.send({ t: 'pvp', id: q.id }); } catch (e) {} }
+  else if (MP.hostConn) { try { MP.hostConn.send({ t: 'pvp', id: q.id, s: heldEnch('sharp') }); } catch (e) {} }
 }
 
 // ===== Parkour: void world with a course of floating platforms from a start pad to a finish pad =====
@@ -9091,7 +9443,7 @@ function mpSendSign(x, y, z) {
 }
 function mpApplySign(m) {
   const x = m.x | 0, y = m.y | 0, z = m.z | 0;
-  if (getBlock(x, y, z) !== 14 && !isCmdBlk(getBlock(x, y, z)) && getBlock(x, y, z) !== PST) return;
+  if (getBlock(x, y, z) !== 14 && !isCmdBlk(getBlock(x, y, z)) && getBlock(x, y, z) !== PST && getBlock(x, y, z) !== CRAFT_TABLE) return;   // v7.7.0: Enchanting Table mark
   signs.set(x + ',' + y + ',' + z, { text: cleanSign(m.text), face: m.face === 1 ? 1 : 0 });
   markChunkDirty(Math.floor(x / CHUNK_SIZE), Math.floor(z / CHUNK_SIZE));
 }
@@ -9152,7 +9504,7 @@ function updateSignMesh(px, pz) {
   signBuiltAt = now;
   const near = [];
   for (const [k, s] of signs) {
-    if (!s.text.trim() || s.text.startsWith('#pst ')) continue;   // a piston's facing, not text
+    if (!s.text.trim() || s.text.startsWith('#pst ') || s.text === '#ench') continue;   // a piston's facing or an Enchanting Table's mark, not text
     const q = k.split(',').map(Number);
     const d = Math.hypot(q[0] + 0.5 - px, q[2] + 0.5 - pz);
     if (d < 48) near.push([d, k, s, q]);
@@ -9757,6 +10109,7 @@ function handleUseOrPlace(viaKey, targetOverride) {
     if (isDoor(tid)) { toggleDoor(target.bx, target.by, target.bz); return; }
     if (isTrap(tid)) { setBlock(target.bx, target.by, target.bz, 138 + ((tid - 138) ^ 1)); return; }
     if (tid === FURNACE && isSurvival()) { openChest(target.bx, target.by, target.bz); return; }
+    if (tid === CRAFT_TABLE && enchAt(target.bx, target.by, target.bz)) { if (isSurvival() && !brawlWorld && !arenaWorld) openEnchant(target.bx, target.by, target.bz); else mpToast('Enchanting Tables work in Survival'); return; }   // v7.7.0
     if (tid === CRAFT_TABLE && isSurvival()) { guiChest = null; guiCart = null; pendingTable = true; openScreen('inv'); return; }
     if (isChest(tid)) { openChest(target.bx, target.by, target.bz); return; }
     if (isBed(tid)) { useBed(target.bx, target.by, target.bz, tid); return; }
@@ -9786,17 +10139,18 @@ function handleUseOrPlace(viaKey, targetOverride) {
 
   // 3. Armor: equip it (swap with what is worn)
   if (item.armor) {
-    if (item.id === 257 && !isSurvival()) { armor.chest = armor.chest === 257 ? 0 : 257; mpToast(armor.chest ? 'Elytra on' : 'Elytra off'); return; }   // Creative: right-click toggles, nothing is used up
+    if (item.id === 257 && !isSurvival()) { armor.chest = armor.chest === 257 ? 0 : 257; armorW.chest = 0; mpToast(armor.chest ? 'Elytra on' : 'Elytra off'); return; }   // Creative: right-click toggles, nothing is used up
     if (!isSurvival()) return;
-    const old = armor[item.armor];
-    armor[item.armor] = item.id;
-    slot.id = old; slot.count = old ? 1 : 0;
+    const old = armor[item.armor], oldW = armorW[item.armor];
+    armor[item.armor] = item.id; armorW[item.armor] = slot.w || 0;
+    slot.id = old; slot.count = old ? 1 : 0; slot.w = old ? oldW : 0;
     renderHotbar();
     return;
   }
 
   if (farmUse(item, target)) return;
   if (item.id === PST_ITEM || item.id === PST_STICKY_ITEM) { pistonPlace(item.id === PST_STICKY_ITEM, target); return; }
+  if (item.id === ENCH_TABLE_ITEM) { enchPlace(target); return; }
   if (item.food) {
     if (isSurvival() && canEat()) startEating(item);
     return;
@@ -10011,9 +10365,9 @@ const AXES = {
 };
 function mineSpeed(id) {
   const pk = PICKS[heldId()], ax = AXES[heldId()];
-  if (pk) return STONEY.has(id) ? pk.stone : ORE_DROP[id] ? pk.ore : pk.other;
+  if (pk) return (STONEY.has(id) ? pk.stone : ORE_DROP[id] ? pk.ore : pk.other) * effMult();   // v7.7.0: Efficiency
   if (ORE_DROP[id]) return id === 15 ? 2 : 0.5;
-  if (ax) return (id === 4 || id === 5) ? ax.wood : (id === 10 || id === 12) ? ax.leaf : ax.other;
+  if (ax) return ((id === 4 || id === 5) ? ax.wood : (id === 10 || id === 12) ? ax.leaf : ax.other) * effMult();
   return 1;
 }
 
@@ -10086,21 +10440,24 @@ function breakBlock(bx, by, bz) {
   if (isDoor(id)) { const oy = id >= 129 ? by - 1 : by + 1; if (isDoor(getBlock(bx, oy, bz))) setBlock(bx, oy, bz, 0); }
   if (isBed(id)) { const o = bedOther(bx, by, bz, id); if (isBed(getBlock(o[0], o[1], o[2]))) setBlock(o[0], o[1], o[2], 0); }
   if (id === PST) { pistonBroken(bx, by, bz); return; }
+  if (id === CRAFT_TABLE && enchAt(bx, by, bz)) { setBlock(bx, by, bz, 0); if (isSurvival()) spawnDrop(bx + 0.5, by + 0.35, bz + 0.5, ENCH_TABLE_ITEM, 1); return; }   // v7.7.0
+  const silk = isSurvival() ? heldEnch('silk') : 0, fort = isSurvival() ? heldEnch('fort') : 0;   // v7.7.0: Silk Touch / Fortune (pickaxes)
   if (isChestLike(id)) { chestEnsure(bx + ',' + by + ',' + bz); const ct = chests.get(bx + ',' + by + ',' + bz); if (ct) for (const sl of ct) if (sl.id) spawnDrop(bx + 0.5, by + 0.35, bz + 0.5, sl.id, sl.count, false, sl.w); }
   setBlock(bx, by, bz, 0);
   if (isCrop(id)) { farmHarvest(id, bx, by, bz); return; }
   if (isFarmland(id)) { if (isCrop(getBlock(bx, by + 1, bz))) breakBlock(bx, by + 1, bz); if (isSurvival()) spawnDrop(bx + 0.5, by + 0.35, bz + 0.5, 2, 1); return; }
+  if (silk && isSurvival() && (id === 1 || id === 3 || ORE_DROP[id] || id === 50)) { if (canMineBlock(id)) spawnDrop(bx + 0.5, by + 0.35, bz + 0.5, id, 1); return; }   // Silk Touch: the block itself
   if (isSurvival() && id === 1 && Math.random() < 0.14) { const r = Math.random(); spawnDrop(bx + 0.5, by + 0.35, bz + 0.5, r < 0.7 ? 280 : r < 0.85 ? 283 : 284, 1); }   // v6.0.0: seeds from grass
   if (isSurvival() && ORE_DROP[id]) {
     const h = heldId();
     const ok = canMineBlock(id);
-    if (ok) spawnDrop(bx + 0.5, by + 0.35, bz + 0.5, ORE_DROP[id], id === 190 ? 4 : 1);
+    if (ok) { const fb = fort ? Math.max(0, Math.floor(Math.random() * (fort + 2)) - 1) : 0; spawnDrop(bx + 0.5, by + 0.35, bz + 0.5, ORE_DROP[id], (id === 190 ? 4 : 1) * (fb + 1)); giveXp(ORE_XP[id] || 0); }   // Fortune: more ore drops
     else mpToast(ORE_TIER[id] > 1 ? 'You need an iron pickaxe or better to get anything from this' : 'You need a pickaxe to get anything from this');
     return;
   }
   if (isSurvival() && id === 53 && !(PICKS[heldId()] && PICKS[heldId()].tier >= 3)) { mpToast('You need a diamond pickaxe to get anything from obsidian'); return; }
-  if (isSurvival() && id === 10 && Math.random() < 0.07) spawnDrop(bx + 0.5, by + 0.35, bz + 0.5, 88, 1);
-  if (isSurvival() && DROP_OF[id]) spawnDrop(bx + 0.5, by + 0.35, bz + 0.5, id === 50 && Math.random() < 0.3 ? 256 : DROP_OF[id], 1);   // gravel: 30% flint
+  if (isSurvival() && id === 10 && Math.random() < 0.07 * (1 + fort)) spawnDrop(bx + 0.5, by + 0.35, bz + 0.5, 88, 1);
+  if (isSurvival() && DROP_OF[id]) spawnDrop(bx + 0.5, by + 0.35, bz + 0.5, id === 50 && Math.random() < 0.3 + 0.25 * fort ? 256 : DROP_OF[id], 1);   // gravel: 30% flint (more with Fortune)
 }
 
 function removeCart(cart) {
@@ -10211,7 +10568,8 @@ function dropDeathItems() {
     if (share) { const d = drops[drops.length - 1]; d.did = Math.random().toString(36).slice(2, 12); list.push([id, count, w || 0, d.did]); }
   };
   for (const sl of inv) { put(sl.id, sl.count, sl.w); sl.id = 0; sl.count = 0; }
-  for (const k of ARMOR_KEYS) { put(armor[k], 1); armor[k] = 0; }
+  for (const k of ARMOR_KEYS) { put(armor[k], 1, armorW[k]); armor[k] = 0; armorW[k] = 0; }
+  xpTotal = 0;   // v7.7.0: your XP is lost with your items
   put(cursor.id, cursor.count, cursor.w); cursor = { id: 0, count: 0 };
   if (list.length) mpSendDrops({ t: 'ddrop', d: netherMode ? 1 : 0, x: r3(player.x), y: r3(player.y + 0.6), z: r3(player.z), a: list });
   try { renderHotbar(); } catch (e) {}
@@ -10533,13 +10891,20 @@ function mobCause(m) {
   if (k === 'zombie') return 'were slain by a zombie';
   return 'were slain by a ' + String(k).replace(/_/g, ' ');
 }
-function damagePlayer(amount, ignoreArmor, cause) {
+function damagePlayer(amount, ignoreArmor, cause, kind) {
   if (!isSurvival() || deadTimer > 0 || amount <= 0) return;
   if (sleeping) wakeUp('You were woken up!');
   if (cause) deathCause = { text: cause, t: performance.now() };
   let dmg = amount;
   if (!ignoreArmor) { const ap = armorPoints(); dmg = amount * (1 - Math.min(0.92, ap <= 10 ? ap * 0.08 : 0.8 + (ap - 10) * 0.03)); }
-  hp = Math.max(0, hp - Math.max(1, Math.round(dmg)));
+  // v7.7.0: Protection (everything armor stops, plus fire and falls), Fire Protection and Feather Falling
+  const epf = armorEpf(kind || (ignoreArmor ? '' : 'hit'));
+  if (epf > 0) {
+    dmg *= 1 - epf * 0.04;
+    const whole = Math.floor(dmg), hit = whole + (Math.random() < dmg - whole ? 1 : 0);
+    if (hit <= 0) return;
+    hp = Math.max(0, hp - hit);
+  } else hp = Math.max(0, hp - Math.max(1, Math.round(dmg)));
   lastHurt = 0;
   const f = document.getElementById('flash');
   f.style.opacity = 1;
@@ -10640,17 +11005,17 @@ function updateSurvival(dt) {
     return;
   }
   if (!isSurvival()) return;
-  if (pFl.l) { burning = 3; lavaT -= dt; if (lavaT <= 0) { damagePlayer(3, true, 'tried to swim in lava'); lavaT = 0.5; } }
+  if (pFl.l) { burning = 3; lavaT -= dt; if (lavaT <= 0) { damagePlayer(3, true, 'tried to swim in lava', 'fire'); lavaT = 0.5; } }
   else if (burning > 0) {
-    if (pFl.w) burning = 0; else { burning -= dt; burnT -= dt; if (burnT <= 0) { damagePlayer(1, true, 'burned to death'); burnT = 1; } }
+    if (pFl.w) burning = 0; else { burning -= dt; burnT -= dt; if (burnT <= 0) { damagePlayer(1, true, 'burned to death', 'fire'); burnT = 1; } }
   }
-  if (pFl.head === 'w') { airLeft -= dt; if (airLeft <= 0) { airT -= dt; if (airT <= 0) { damagePlayer(2, true, 'drowned'); airT = 1; } } }
+  if (pFl.head === 'w') { airLeft -= dt / (1 + armorEnch('resp')); if (airLeft <= 0) { airT -= dt; if (airT <= 0) { damagePlayer(2, true, 'drowned'); airT = 1; } } }
   else { airLeft = Math.min(10, airLeft + dt * 5); airT = 1; }
   if (pFl.w || pFl.l) player.impact = 0;
   if (player.impact && modSoftLanding()) player.impact = 0;
   if (player.impact) {
     const dmg = Math.floor(player.impact * player.impact / 48 - 3);
-    if (dmg > 0 && !player.noclip) damagePlayer(dmg, true, 'hit the ground too hard');
+    if (dmg > 0 && !player.noclip) damagePlayer(dmg, true, 'hit the ground too hard', 'fall');
     player.impact = 0;
   }
   cactusCd -= dt;
@@ -10942,13 +11307,14 @@ const MOB_DROPS = {
   wolf: [], skeleton: [[292, 1, 4, 0.9], [20, 1, 2, 0.8], [26, 1, 1, 0.08]], creeper: [[87, 1, 2, 0.7], [166, 1, 2, 0.85]], spider: [[20, 1, 1, 0.5], [309, 1, 2, 0.85]], golem: [[26, 2, 3, 1]]
 };
 const weaponWear = () => { const t = (ITEM_DEFS[heldId()] || {}).tool; return t === 'sword' ? 1 : t === 'pick' || t === 'axe' || t === 'hoe' ? 2 : 0; };
-function attackVillager(v, arrowDmg) {
+function attackVillager(v, arrowDmg, arrow) {
   const hid = heldId();
-  v.hp -= arrowDmg || ((ITEM_DEFS[hid] && ITEM_DEFS[hid].damage) || 2);
+  v.hp -= arrowDmg || ((ITEM_DEFS[hid] && ITEM_DEFS[hid].damage) || 2) + sharpBonus(heldEnch('sharp'));
+  const kbm = 1 + 0.8 * (arrow ? (arrow.punch || 0) : arrowDmg ? 0 : heldEnch('knock'));   // v7.7.0: Knockback / Punch
   if (!arrowDmg) wearHeld(weaponWear());
   v.flash = 0.25;
   const dx = v.x - player.x, dz = v.z - player.z, d = Math.hypot(dx, dz) || 1;
-  v.vx = dx / d * 6; v.vz = dz / d * 6; v.vy = 4.5; v.kb = 0.35;
+  v.vx = dx / d * 6 * kbm; v.vz = dz / d * 6 * kbm; v.vy = 4.5; v.kb = 0.35;
   if (v.hp > 0) return;
   villagerDie(v);
 }
@@ -10961,17 +11327,22 @@ function villagerDie(v) {
   if (v.role.startsWith('trader')) { drop(27, 1, 3, 0.8); drop(28, 1, 1, 0.3); drop(282, 1, 3, 0.7); }
   else { drop(282, 1, 2, 0.6); drop(283, 1, 2, 0.4); drop(284, 1, 2, 0.4); drop(26, 1, 1, 0.12); }
 }
-function attackMob(m, arrowDmg) {
+function attackMob(m, arrowDmg, arrow) {
   if (m.kind === 'passive') m.panic = 6;
   else if (m.kind === 'neutral') { for (const o of mobs) if (o.type === m.type && Math.hypot(o.x - m.x, o.z - m.z) < 12) o.angry = 20; }
   else if (m.type === 'spider') m.angry = 20;
   const hid = heldId();
-  const dmg = ((ITEM_DEFS[hid] && ITEM_DEFS[hid].damage) || 2) + (brawlWorld ? brawl.perk.dmg : 0);
+  const dmg = ((ITEM_DEFS[hid] && ITEM_DEFS[hid].damage) || 2) + (brawlWorld ? brawl.perk.dmg : 0) + sharpBonus(heldEnch('sharp'));   // v7.7.0: Sharpness
   m.hp -= arrowDmg || dmg;
+  // v7.7.0: Knockback / Punch push harder, Fire Aspect / Flame set the mob on fire, Looting adds to its drops
+  const kbm = 1 + 0.8 * (arrow ? (arrow.punch || 0) : arrowDmg ? 0 : heldEnch('knock'));
+  if (arrow) { if (arrow.flame) setMobFire(m, 5); }
+  else if (!arrowDmg) { const fa = heldEnch('fire'); if (fa) setMobFire(m, 4 * fa); m.loot = heldEnch('loot'); }
+  m.pHit = performance.now();
   if (!arrowDmg) wearHeld(weaponWear());
   m.flash = 0.25;
   const dx = m.x - player.x, dz = m.z - player.z, d = Math.hypot(dx, dz) || 1;
-  m.vx = dx / d * 6; m.vz = dz / d * 6; m.vy = 4.5; m.kb = 0.35;
+  m.vx = dx / d * 6 * kbm; m.vz = dz / d * 6 * kbm; m.vy = 4.5; m.kb = 0.35;
   if (m.hp <= 0) killMob(m);
 }
 // ----- TNT: lit with Flint and Steel, by redstone power, or by another blast. 4 second fuse, then a sphere of destroyed blocks -----
@@ -11095,6 +11466,8 @@ function updateTnts(dt) {
 }
 function killMob(m) {
   achKill(m);
+  if (m.pHit && performance.now() - m.pHit < 8000) giveXp(mobXp(m));   // v7.7.0: XP when you killed it (or it died soon after you hit it)
+  const lootL = Math.max(0, Math.min(3, m.loot | 0));
   const i = mobs.indexOf(m);
   if (i >= 0) mobs.splice(i, 1);
   if (m.type === 'dragon') { endWin(); return; }
@@ -11102,11 +11475,11 @@ function killMob(m) {
   if (brawlWorld) { brawlKill(m); return; }
   const DR = MOB_DROPS[m.skin || m.type];
   if (DR) {
-    if (isSurvival()) for (const [id, lo, hi, ch] of DR) if (Math.random() < ch) spawnDrop(m.x, m.y + 0.6, m.z, Array.isArray(id) ? id[Math.floor(Math.random() * id.length)] : id, lo + Math.floor(Math.random() * (hi - lo + 1)));
+    if (isSurvival()) for (const [id, lo, hi, ch] of DR) if (Math.random() < Math.min(1, ch + 0.05 * lootL)) spawnDrop(m.x, m.y + 0.6, m.z, Array.isArray(id) ? id[Math.floor(Math.random() * id.length)] : id, lo + Math.floor(Math.random() * (hi + lootL - lo + 1)));
     return;
   }
   if (isSurvival()) {
-    if (Math.random() < 0.7) spawnDrop(m.x, m.y + 0.6, m.z, 20, 1 + Math.floor(Math.random() * 2));
+    if (Math.random() < 0.7) spawnDrop(m.x, m.y + 0.6, m.z, 20, 1 + Math.floor(Math.random() * (2 + lootL)));
     if (Math.random() < 0.3) spawnDrop(m.x, m.y + 0.6, m.z, 5, 1);
     if (Math.random() < 0.45) spawnDrop(m.x, m.y + 0.6, m.z, 63, 1);
   }
@@ -11211,6 +11584,11 @@ function updateMobs(dt) {
 
     const mfl = fluidKindAt(m.x, m.y + 0.5, m.z);
     if (mfl === 'l') { m.hp -= 6 * dt; m.flash = 0.2; if (m.hp <= 0) { killMob(m); continue; } }
+    if (m.fireT > 0) {   // v7.7.0: set on fire by Fire Aspect or Flame; water puts it out
+      m.fireT -= dt; m.fireAcc = (m.fireAcc || 0) + dt;
+      if (mfl === 'w') m.fireT = 0;
+      else if (m.fireAcc >= 1) { m.fireAcc -= 1; m.hp -= 1; m.flash = 0.2; m.pHit = performance.now(); if (m.hp <= 0) { killMob(m); continue; } }
+    }
     m.angry = Math.max(0, (m.angry || 0) - dt); m.panic = Math.max(0, (m.panic || 0) - dt); m.climbing = false;
     let chase = isSurvival() && deadTimer <= 0 && (pd < 24 || brawlWorld || m.end);
     if (m.kind === 'passive') chase = false;
@@ -11284,6 +11662,7 @@ function updateMobs(dt) {
       m.hitCd = m.type === 'runner' ? 0.8 : 1.0;
       damagePlayer(m.dmg || (hard ? 6 : 4), m.type === 'golem', mobCause(m));   // golems always take 3 hearts, armor or not
       if (m.type === 'golem') player.vy = 7.5;   // golems toss you in the air
+      if (thornsHit(m)) { killMob(m); continue; }   // v7.7.0: Thorns
     }
   }
   if (brawlWorld || endHere) {
@@ -11327,9 +11706,10 @@ function bowRelease() {
   const p = bowPower(), held = performance.now() - bowDraw;
   bowDraw = 0;
   if (held < 120 || heldId() !== BOW_ID || selectedSlot !== bowSlot || deadTimer > 0 || !locked || screen !== null) return;
-  if (isSurvival()) { if (countItem(ARROW_ID) < 1) return; removeItem(ARROW_ID, 1); }
-  const d = getLookDir(), sp = 14 + 20 * p, ey = eyeHeightY();
-  arrows.push({ x: player.x, y: ey - 0.1, z: player.z, vx: d.x * sp, vy: d.y * sp + 0.5, vz: d.z * sp, age: 0, mine: true, poison: false, yaw: Math.atan2(d.x, d.z), pitch: 0, dmg: 2 + Math.round(7 * p) });
+  if (isSurvival()) { if (countItem(ARROW_ID) < 1) return; if (!heldEnch('inf')) removeItem(ARROW_ID, 1); }   // v7.7.0: Infinity keeps the arrow
+  const d = getLookDir(), sp = 14 + 20 * p, ey = eyeHeightY(), pw = heldEnch('power');
+  arrows.push({ x: player.x, y: ey - 0.1, z: player.z, vx: d.x * sp, vy: d.y * sp + 0.5, vz: d.z * sp, age: 0, mine: true, poison: false, yaw: Math.atan2(d.x, d.z), pitch: 0,
+                dmg: Math.round((2 + 7 * p) * (pw ? 1 + 0.25 * (pw + 1) : 1)), punch: heldEnch('punch'), flame: heldEnch('flame') });   // v7.7.0: Power, Punch, Flame
   wearHeld(1); renderHotbar();
   try { playRustle(0.12, 2400, 0.14, 1); } catch (e) {}
 }
@@ -11342,9 +11722,9 @@ function moveMyArrow(a, i, dt) {
     if (isSolidAt(a.x, a.y, a.z)) { a.x = px; a.y = py; a.z = pz; a.stuck = true; a.stuckAge = 0; a.vx = a.vy = a.vz = 0; return; }
     for (const m of mobs) {
       const sc = m.sc || 1, rw = m.hw ? m.hw + 0.1 : 0.4 * sc, rh = m.hh ? m.hh + 0.1 : 1.85 * sc;
-      if (Math.abs(a.x - m.x) < rw && Math.abs(a.z - m.z) < rw && a.y > m.y - 0.1 && a.y < m.y + rh) { arrows.splice(i, 1); attackMob(m, a.dmg); return; }
+      if (Math.abs(a.x - m.x) < rw && Math.abs(a.z - m.z) < rw && a.y > m.y - 0.1 && a.y < m.y + rh) { arrows.splice(i, 1); attackMob(m, a.dmg, a); return; }
     }
-    for (const v of villagers) if (Math.abs(a.x - v.x) < 0.4 && Math.abs(a.z - v.z) < 0.4 && a.y > v.y && a.y < v.y + 1.85) { arrows.splice(i, 1); attackVillager(v, a.dmg); return; }
+    for (const v of villagers) if (Math.abs(a.x - v.x) < 0.4 && Math.abs(a.z - v.z) < 0.4 && a.y > v.y && a.y < v.y + 1.85) { arrows.splice(i, 1); attackVillager(v, a.dmg, a); return; }
   }
   if (a.age > 10) arrows.splice(i, 1);
 }
@@ -11478,7 +11858,7 @@ function brawlReset() {
   mobs.length = 0; drops.length = 0; tnts.length = 0;
   for (let i = 0; i < 36; i++) inv[i] = emptySlot();
   inv[0] = { id: 21, count: 1 };
-  armor.head = 0; armor.chest = 0; armor.legs = 0; armor.feet = 0; selectedSlot = 0;
+  armor.head = 0; armor.chest = 0; armor.legs = 0; armor.feet = 0; clearArmorW(); selectedSlot = 0;
   maxHp = 20; hp = 20; deaths = 0; deadTimer = 0; lastHurt = 99;
   player.x = 10.5; player.z = 10.5; player.y = 21; player.vx = player.vy = player.vz = 0; player.yaw = 0; player.pitch = -0.2;
   Object.assign(brawl, { wave: 0, phase: 'break', timer: 10, queue: [], spawnT: 0, points: 0, kills: 0, hudKey: '', perk: { dmg: 0, hp: 0, spd: 0 } });
@@ -11789,6 +12169,7 @@ const ACH = [
   ['cart', 'All Aboard', 'Ride a minecart', 'Exploring'],
   ['boat', 'Set Sail', 'Ride a boat', 'Exploring'],
   ['fish', 'Gone Fishing', 'Catch something with a fishing rod', 'Survival'],
+  ['enchant', 'Enchanter', 'Enchant an item at an Enchanting Table', 'Survival'],
   ['plant', 'Green Thumb', 'Plant a seed, carrot or potato on farmland', 'Farming'],
   ['harvest', 'Harvest Time', 'Harvest a fully grown crop', 'Farming'],
   ['bread', 'Baker', 'Craft bread', 'Farming'],
@@ -12155,7 +12536,7 @@ function arenaLoadout() {
   inv[0] = { id: arena.gear.sword in SWORD_TIER ? arena.gear.sword : 21, count: 1 };
   armor.head = arena.gear.head in ARMOR_TIER ? arena.gear.head : 0;
   armor.chest = arena.gear.chest in ARMOR_TIER ? arena.gear.chest : 0;
-  armor.legs = 0; armor.feet = 0;
+  armor.legs = 0; armor.feet = 0; clearArmorW();
   selectedSlot = 0; cursor = { id: 0, count: 0 };
   renderHotbar();
 }
@@ -12308,7 +12689,7 @@ function renderShop() {
       shopPay(shopCost(it.cost));
       if (arenaWorld) { arena.gear[it.kind] = it.item; saveArena(); }
       if (it.kind === 'sword') { let k = inv.findIndex(s => s.id in SWORD_TIER); if (k < 0) k = 0; inv[k] = { id: it.item, count: 1 }; }
-      else armor[it.kind] = it.item;
+      else { armor[it.kind] = it.item; armorW[it.kind] = 0; }
       renderHotbar(); renderHearts();
     });
   }

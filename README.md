@@ -2,9 +2,24 @@
 
 A Minecraft-style voxel game that runs in one HTML file (WebGL2). Open `index.html` in a browser to play or visit the Github Pages website in the about section.
 
-Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates, buttons, power blocks), minecarts and rails, boats and fishing, nether portals, multiplayer and cloud worlds with accounts, a mod system (paste JSON mods on the Mods page), and a built-in Tic-Tac-Toe table.
+Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates, buttons, power blocks), pistons, minecarts and rails, boats and fishing, XP and enchanting, nether portals, multiplayer and cloud worlds with accounts, a mod system (paste JSON mods on the Mods page), and a built-in Tic-Tac-Toe table.
 
 ## Changelog
+
+### v7.7.0
+- **XP and levels.** In Survival you now collect XP: killing mobs (5 for monsters, 1 to 3 for animals, 10 for an iron golem, 500 for the Ender Dragon), mining ores (copper and iron 1, gold and redstone 2, diamonds 5) and catching fish (1 to 6). Your level shows in green above your hearts. You lose your XP when you die and drop your items. There is no XP in Creative or the minigames.
+- **Enchanting Table.** Craft one on a Crafting Table from a Bookshelf in the top middle, a Diamond on each side of the middle row with Obsidian between them, and 3 Obsidian along the bottom. Right-click it, put a tool, weapon, bow, fishing rod or piece of armor in the square and pick one of three offers. Each offer needs a level (shown in green) and takes 1, 2 or 3 levels. You only see the first enchantment of an offer; there may be more.
+- Bookshelves placed 2 blocks away from the table (on its level or one block up) make the offers stronger, up to 15 bookshelves, when the bottom offer needs level 30.
+- **Enchantments:**
+  - Swords: Sharpness (more damage, also against players), Knockback, Fire Aspect (sets mobs on fire), Looting (more mob drops), Unbreaking.
+  - Pickaxes: Efficiency (mine faster), Fortune (more ore drops, more flint and apples), Silk Touch (ores, grass, glass and gravel drop themselves; ore blocks now smelt into ingots), Unbreaking.
+  - Axes: Efficiency, Sharpness, Unbreaking. Hoes: Unbreaking.
+  - Bows: Power (more arrow damage), Punch (more knockback), Flame (fire arrows), Infinity (shooting doesn't use up your arrows, but you need one), Unbreaking.
+  - Fishing rods: Lure (fish bite sooner), Luck of the Sea (more odds and ends and ingots), Unbreaking.
+  - Armor: Protection (less damage from mobs, players, TNT, fire and falls), Fire Protection, Thorns (hurts mobs that hit you); Respiration on helmets (hold your breath longer) and Feather Falling on boots (much less fall damage).
+- Enchanted items shimmer purple in your hotbar and inventory, and their names turn light blue. Hover over one to see its enchantments.
+- Enchantments stay on the item in chests, when you drop or pick it up, in your saved world, in cloud world progress and in multiplayer.
+- Not yet: there's no anvil, no enchanted books and no glint on the item in your hand in 3D. Fire Aspect and Knockback only work on mobs, not on other players. An older v7.6.0 game in the same multiplayer world sees an Enchanting Table as a Crafting Table.
 
 ### v7.6.0
 - **Pistons now push players, mobs, villagers, minecarts and boats.** Anything standing where a piston's head or a pushed block moves gets shoved along with it, sideways, up or down.
