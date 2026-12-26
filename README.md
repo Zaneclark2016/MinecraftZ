@@ -6,6 +6,10 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v7.3.0
+- **Spawn eggs** for pigs, cows, sheep, chickens, wolves, villagers, zombies, skeletons, creepers, spiders and iron golems. Take them from the Creative inventory (search "egg"), aim at the ground and right-click (or E, or tap in PLACE mode).
+- Monsters from eggs don't burn up in daylight. They can't be spawned on Peaceful.
+
 ### v7.2.0
 - Villages now have four farms with water channels and wheat, carrots and potatoes. Ripe crops can be harvested, and you can replant them.
 
