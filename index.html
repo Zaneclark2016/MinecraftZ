@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v7.5.0</title>
+<title>MinecraftZ v7.6.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -1759,11 +1759,102 @@ function pstSound(x, y, z) {
   if (Math.hypot(x + 0.5 - player.x, y + 0.5 - player.y, z + 0.5 - player.z) > 20) return;
   try { playRustle(0.12, 800, 0.14, 3); } catch (e) {}
 }
-// a block (or the head) moving into the player's cell shoves them along with it
-function pstShovePlayer(cells, d) {
-  const hit = () => cells.some((c) => player.x + 0.3 > c[0] && player.x - 0.3 < c[0] + 1 && player.z + 0.3 > c[2] && player.z - 0.3 < c[2] + 1 && player.y < c[1] + 1 && player.y + 1.75 > c[1]);
-  for (let i = 0; i <= cells.length && hit(); i++) { player.x += d[0]; player.y += d[1]; player.z += d[2]; }
-  if (d[1] > 0 && player.vy < 0) player.vy = 0;
+// ---- v7.6.0: a moving block (or the head) shoves players, mobs, villagers, minecarts and boats along with it. Anyone with no
+// room to be shoved into is pinned: they take crush damage at once and keep getting squeezed while they are stuck inside a block,
+// so a trap that fires again (or just holds) kills them, and they drop their loot like any other death.
+// In multiplayer only the player whose change ran the piston moves the blocks; a 'pstp' message tells everyone else, and each
+// player pushes and damages their own body, their own mobs and the carts they own (the same way TNT is shared).
+const PST_CRUSH = 6, PST_SQUEEZE = 2, PST_SQUEEZE_EVERY = 0.5;
+const pstOverlap = (b, hw, h, c) => b.x + hw > c[0] && b.x - hw < c[0] + 1 && b.z + hw > c[2] && b.z - hw < c[2] + 1 && b.y < c[1] + 1 && b.y + h > c[1];
+// 0 = not touched, 1 = shoved clear, 2 = pinned (no room, the body stays where the block now is)
+function pstPushBody(b, hw, h, cells, d) {
+  if (!cells.some((c) => pstOverlap(b, hw, h, c))) return 0;
+  const ox = b.x, oy = b.y, oz = b.z;
+  for (let n = 0; n <= cells.length; n++) {
+    const hit = cells.filter((c) => pstOverlap(b, hw, h, c));
+    if (!hit.length) break;
+    if (d[0] > 0) b.x = Math.max(...hit.map((c) => c[0] + 1)) + hw + 0.001;
+    else if (d[0] < 0) b.x = Math.min(...hit.map((c) => c[0])) - hw - 0.001;
+    else if (d[2] > 0) b.z = Math.max(...hit.map((c) => c[2] + 1)) + hw + 0.001;
+    else if (d[2] < 0) b.z = Math.min(...hit.map((c) => c[2])) - hw - 0.001;
+    else if (d[1] > 0) b.y = Math.max(...hit.map((c) => c[1] + 1));
+    else b.y = Math.min(...hit.map((c) => c[1])) - h - 0.001;
+  }
+  if (cells.some((c) => pstOverlap(b, hw, h, c)) || checkBoxSolid(b.x, b.y, b.z, hw, h)) { b.x = ox; b.y = oy; b.z = oz; return 2; }
+  if (d[1] > 0 && b.vy < 0) b.vy = 0;
+  if (d[1] < 0 && b.vy > 0) b.vy = 0;
+  return 1;
+}
+const pstMobBox = (m) => [m.hw || 0.3 * (m.sc || 1), m.hh || 1.8 * (m.sc || 1)];
+function pstHurtMob(m, dmg) {
+  if (m.type === 'dragon' || !(m.hp > 0)) return;
+  m.hp -= dmg; m.flash = 0.3;
+  if (m.hp <= 0) killMob(m);
+}
+function pstHurtVillager(v, dmg) {
+  if (!(v.hp > 0)) return;
+  v.hp -= dmg; v.flash = 0.3;
+  if (v.hp <= 0) villagerDie(v);
+}
+function pstHurtPlayer(dmg) { damagePlayer(dmg, true, 'were squashed by a piston'); }
+// cells: where blocks just arrived; d: which way they moved
+function pstEntities(cells, d) {
+  if (!cells.length) return;
+  if (ridingCart && cells.some((c) => pstOverlap(player, 0.3, 1.75, c))) dismountCart();
+  if (!ridingCart) {
+    const r = pstPushBody(player, 0.3, 1.75, cells, d);
+    if (r === 2 && deadTimer <= 0) { player.pstPin = true; player.pstSq = 0; pstHurtPlayer(PST_CRUSH); }
+  }
+  for (const m of [...mobs]) {
+    if (m.type === 'dragon') continue;
+    const [hw, hh] = pstMobBox(m);
+    if (pstPushBody(m, hw, hh, cells, d) === 2) { m.pstPin = true; m.pstSq = 0; pstHurtMob(m, PST_CRUSH); }
+  }
+  for (const v of [...villagers]) {
+    if (pstPushBody(v, 0.28, 1.75, cells, d) === 2) { v.pstPin = true; v.pstSq = 0; pstHurtVillager(v, PST_CRUSH); }
+  }
+  for (const c of minecarts) {
+    if (c.remote) continue;   // its owner pushes it when the 'pstp' message reaches them
+    if (pstPushBody(c, 0.4, 0.7, cells, d) === 1) { c.tx = c.x; c.ty = c.y; c.tz = c.z; }
+  }
+}
+// pinned bodies keep getting squeezed until they get out (the piston pulls back) or die
+function pstSqueezeTick(dt) {
+  if (player.pstPin) {
+    if (deadTimer > 0 || !checkBoxSolid(player.x, player.y, player.z, 0.3, 1.75)) player.pstPin = false;
+    else if ((player.pstSq += dt) >= PST_SQUEEZE_EVERY) { player.pstSq = 0; pstHurtPlayer(PST_SQUEEZE); }
+  }
+  for (const m of [...mobs]) {
+    if (!m.pstPin) continue;
+    const [hw, hh] = pstMobBox(m);
+    if (!checkBoxSolid(m.x, m.y, m.z, hw, hh)) m.pstPin = false;
+    else if ((m.pstSq += dt) >= PST_SQUEEZE_EVERY) { m.pstSq = 0; pstHurtMob(m, PST_SQUEEZE); }
+  }
+  for (const v of [...villagers]) {
+    if (!v.pstPin) continue;
+    if (!checkBoxSolid(v.x, v.y, v.z, 0.28, 1.75)) v.pstPin = false;
+    else if ((v.pstSq += dt) >= PST_SQUEEZE_EVERY) { v.pstSq = 0; pstHurtVillager(v, PST_SQUEEZE); }
+  }
+}
+function mpSendPstPush(cells, f) {
+  if (isCloud() || MP.role === 'none') return;
+  const m = { t: 'pstp', f, d: netherMode ? 1 : 0, c: cells.slice(0, PST_PUSH_MAX + 2).flat() };
+  if (MP.role === 'host') { for (const cn of MP.conns.values()) { try { cn.send(m); } catch (e) {} } }
+  else if (MP.role === 'client' && MP.hostConn && MP.hostConn.open) { try { MP.hostConn.send(m); } catch (e) {} }
+}
+// check a 'pstp' message and push what this player owns; returns the cleaned message to pass on, or null
+function mpApplyPstPush(m) {
+  const f = num(m.f) | 0;
+  if (!(f >= 0 && f < 6) || !Array.isArray(m.c) || m.c.length % 3 || m.c.length > (PST_PUSH_MAX + 2) * 3) return null;
+  const cells = [];
+  for (let i = 0; i < m.c.length; i += 3) {
+    const x = num(m.c[i]) | 0, y = num(m.c[i + 1]) | 0, z = num(m.c[i + 2]) | 0;
+    if (Math.abs(x) > 5000000 || Math.abs(z) > 5000000 || y < 0 || y > CHUNK_HEIGHT) return null;
+    cells.push([x, y, z]);
+  }
+  const out = { t: 'pstp', f, d: m.d === 1 ? 1 : 0, c: cells.flat() };
+  if ((out.d === 1) === !!netherMode) pstEntities(cells, RS_D6[f]);
+  return out;
 }
 function pistonExtend(x, y, z, m) {
   const d = RS_D6[m.f], line = [];
@@ -1790,7 +1881,9 @@ function pistonExtend(x, y, z, m) {
     setBlock(x + d[0], y + d[1], z + d[2], PST);
     pstSet(x + d[0], y + d[1], z + d[2], m.f, m.sticky, 1);
   }, cells);
-  pstShovePlayer(cells.slice(1), d);
+  const moved = cells.slice(1);
+  pstEntities(moved, d);
+  mpSendPstPush(moved, m.f);
   pstSound(x, y, z);
   return true;
 }
@@ -1834,6 +1927,7 @@ function pstCleanOrphan(o) {
 }
 function pistonTick(dt) {
   pstClock += dt;
+  pstSqueezeTick(dt);
   if (pstOrphans.length) for (const o of pstOrphans.splice(0, 64)) pstCleanOrphan(o);
   if (!pstQ.size) return;
   let n = 0;
@@ -7206,6 +7300,10 @@ function mpHostMsg(conn, m) {
     bbHostVote(conn.peer, m.s);
   } else if (m.t === 'hstag') {
     hsHostTag(conn.peer, String(m.id || ''));
+  } else if (m.t === 'pstp' || m.t === 'ddrop' || m.t === 'dpick') {
+    if (!MP.conns.has(conn.peer)) return;
+    const out = m.t === 'pstp' ? mpApplyPstPush(m) : m.t === 'ddrop' ? mpApplyDeathDrops(m) : mpApplyDropPick(m);
+    if (out) for (const [id, c] of MP.conns) if (id !== conn.peer) { try { c.send(out); } catch (e) {} }
   } else if (m.t === 'tnt') {
     if (!MP.conns.has(conn.peer)) return;
     mpApplyTnt(m);
@@ -7831,6 +7929,12 @@ function mpClientMsg(m) {
     mpApplySign(m);
   } else if (m.t === 'tnt') {
     mpApplyTnt(m);
+  } else if (m.t === 'pstp') {
+    mpApplyPstPush(m);
+  } else if (m.t === 'ddrop') {
+    mpApplyDeathDrops(m);
+  } else if (m.t === 'dpick') {
+    mpApplyDropPick(m);
   } else if (m.t === 'carts') {
     mpCartsFromHost(m);
   } else if (m.t === 'cartdel') {
@@ -10099,11 +10203,47 @@ function spawnDrop(x, y, z, id, count, keep, w) {
 }
 // When you die in Survival, everything you carry (and wear, and hold on the cursor) drops where you fell. These drops are saved with the world and last 10 minutes.
 function dropDeathItems() {
-  const put = (id, count, w) => { if (id && count > 0) spawnDrop(player.x, player.y + 0.6, player.z, id, count, true, w); };
+  // v7.6.0: in multiplayer everyone sees the dropped items, and whoever picks one up takes it for everyone
+  const share = !isCloud() && MP.role !== 'none', list = [];
+  const put = (id, count, w) => {
+    if (!id || count <= 0) return;
+    spawnDrop(player.x, player.y + 0.6, player.z, id, count, true, w);
+    if (share) { const d = drops[drops.length - 1]; d.did = Math.random().toString(36).slice(2, 12); list.push([id, count, w || 0, d.did]); }
+  };
   for (const sl of inv) { put(sl.id, sl.count, sl.w); sl.id = 0; sl.count = 0; }
   for (const k of ARMOR_KEYS) { put(armor[k], 1); armor[k] = 0; }
   put(cursor.id, cursor.count, cursor.w); cursor = { id: 0, count: 0 };
+  if (list.length) mpSendDrops({ t: 'ddrop', d: netherMode ? 1 : 0, x: r3(player.x), y: r3(player.y + 0.6), z: r3(player.z), a: list });
   try { renderHotbar(); } catch (e) {}
+}
+function mpSendDrops(m) {
+  if (isCloud()) return;
+  if (MP.role === 'host') { for (const cn of MP.conns.values()) { try { cn.send(m); } catch (e) {} } }
+  else if (MP.role === 'client' && MP.hostConn && MP.hostConn.open) { try { MP.hostConn.send(m); } catch (e) {} }
+}
+const mpDid = (v) => typeof v === 'string' && /^[a-z0-9]{1,16}$/.test(v);
+// another player died: their items land where they fell. Returns the cleaned message to pass on, or null
+function mpApplyDeathDrops(m) {
+  const x = num(m.x), y = num(m.y), z = num(m.z);
+  if (!Array.isArray(m.a) || !m.a.length || Math.abs(x) > 5000000 || Math.abs(z) > 5000000 || y < -64 || y > 600) return null;
+  const a = [];
+  for (const q of m.a.slice(0, 64)) {
+    if (!Array.isArray(q)) continue;
+    const id = num(q[0]) | 0, count = num(q[1]) | 0, w = Math.max(0, num(q[2]) | 0);
+    if (id <= 0 || id > 4095 || count <= 0 || count > 999 || !mpDid(q[3]) || drops.some((d) => d.did === q[3])) continue;
+    a.push([id, count, w, q[3]]);
+  }
+  if (!a.length) return null;
+  const out = { t: 'ddrop', d: m.d === 1 ? 1 : 0, x, y, z, a };
+  if ((out.d === 1) === !!netherMode) for (const q of a) { spawnDrop(x, y, z, q[0], q[1], true, q[2]); drops[drops.length - 1].did = q[3]; }
+  return out;
+}
+// someone picked up (some of) a shared death drop
+function mpApplyDropPick(m) {
+  if (!mpDid(m.id)) return null;
+  const n = Math.max(0, num(m.n) | 0), i = drops.findIndex((d) => d.did === m.id);
+  if (i >= 0) { if (n <= 0) drops.splice(i, 1); else drops[i].count = Math.min(drops[i].count, n); }
+  return { t: 'dpick', id: m.id, n };
 }
 
 // Throw the held item: Q drops one, Ctrl+Q the whole stack. Thrown items sit for a moment before you can pick them up again.
@@ -10147,6 +10287,7 @@ function updateDrops(dt) {
       if (dist < 0.8) {
         const left = addItem(d.id, d.count, d.w || 0);
         if (left < d.count) playPlop();
+        if (d.did && left < d.count) mpSendDrops({ t: 'dpick', id: d.did, n: Math.max(0, left) });
         if (left <= 0) drops.splice(i, 1); else d.count = left;
         renderHotbar();
         if (screen === 'inv') renderInv();
@@ -10809,6 +10950,9 @@ function attackVillager(v, arrowDmg) {
   const dx = v.x - player.x, dz = v.z - player.z, d = Math.hypot(dx, dz) || 1;
   v.vx = dx / d * 6; v.vz = dz / d * 6; v.vy = 4.5; v.kb = 0.35;
   if (v.hp > 0) return;
+  villagerDie(v);
+}
+function villagerDie(v) {
   const i = villagers.indexOf(v); if (i >= 0) villagers.splice(i, 1);
   if (v.vk) { const ds = vilDeadSet(); ds.add(v.vk); try { localStorage.setItem(vilDeadKey(), JSON.stringify([...ds])); } catch (e) {} }
   try { achGrant('villkill'); } catch (e) {}

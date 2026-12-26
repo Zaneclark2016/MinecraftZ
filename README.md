@@ -6,6 +6,13 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v7.6.0
+- **Pistons now push players, mobs, villagers, minecarts and boats.** Anything standing where a piston's head or a pushed block moves gets shoved along with it, sideways, up or down.
+- **Piston crushing.** If there is no room to shove someone (a wall, the ceiling or another block is in the way), they are pinned inside the block and squashed: 3 hearts right away, then half a heart every half second until the piston pulls back or they die. A full-health player dies in about 3.5 seconds, armor doesn't help, and the death screen says "You were squashed by a piston". Mobs and villagers drop their usual loot. Creative players get pushed but never hurt.
+- In multiplayer each player's own game pushes and squashes them, so traps work on other players too.
+- Multiplayer: when a player dies (from a piston or anything else), everyone now sees the items they dropped, and whoever picks an item up takes it for everyone. Before, dropped death items only showed up for the player who died.
+- Not in cloud (Public/Private) worlds yet: there a piston only pushes and squashes the player and mobs in the game of whoever powered it, and death items still only show for the player who died.
+
 ### v7.5.0
 - **Fishing.** Craft a **Fishing Rod** on a Crafting Table from 3 sticks in a slant (bottom left, middle, top right) and 2 string hanging down the right side from the top stick. Right-click (or tap, in either mode on a phone) to cast the bobber. When it dips and splashes, a fish is biting: right-click again within about a second to reel it in. Reel in too early and you get nothing.
 - Catches are mostly **Raw Cod** and **Raw Salmon**, sometimes a stick, leather, string, seeds or an apple, and now and then a copper, iron or gold ingot. Fish bite a little faster in the rain. Cook cod and salmon in a furnace or a furnace minecart.
