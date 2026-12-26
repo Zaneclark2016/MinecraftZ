@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v7.9.0</title>
+<title>MinecraftZ v7.9.1</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -10614,8 +10614,12 @@ function setMobileBuildMode(mode) {
 function touchBuildTap(x, y) {
   const ray = getTouchRay(x, y);
   const target = raycastTarget(ray);
-  // Tapping a minecart always boards it, regardless of PLACE/DELETE mode.
-  if (target && target.type === 'cart') { mountCart(target.cart); return; }
+  // v7.9.1: tapping a minecart, furnace minecart or boat follows the mode. DELETE breaks it (like left-click), PLACE gets in.
+  if (target && target.type === 'cart') {
+    if (mobileBuildMode === 'delete') { if (!(isSurvival() && ridingCart)) handleBreak(target); return; }   // one tap is enough, even in Survival
+    if (target.cart.type === 'furnace' && heldId() !== 86 && !ridingCart) { mountCart(target.cart); return; }   // PLACE tap rides a furnace cart; press and hold opens its fuel menu
+    handleUseOrPlace(false, target); return;   // minecarts and boats: get in (a coupler couples, a rod casts once you're in)
+  }
   // v6.3.1: a tap with food eats it in either mode when there is something to heal
   const hid = heldId() || 0, held = ITEM_DEFS[hid];
   if (mobileBuildMode === 'place' || hid === 290 || isEgg(hid) || hid === ROD_ID) handleUseOrPlace(false, target);   // v7.5.0: the fishing rod works in DELETE mode too   // v7.3.2: spawn eggs work in DELETE mode too
@@ -14267,7 +14271,7 @@ function loop(now) {
     const tgt = raycastTarget();
     if (tgt && tgt.type === 'cart') {
       promptEl.style.display = 'block';
-      promptEl.textContent = isBoat(tgt.cart) ? 'Press [E] or [Right-Click] to get in the Boat' : 'Press [E] or [Right-Click] to Ride Minecart';
+      promptEl.textContent = touchMode ? (isBoat(tgt.cart) ? 'PLACE mode: tap to get in the Boat. DELETE mode: tap to break it' : 'PLACE mode: tap to ride. DELETE mode: tap to break it') : isBoat(tgt.cart) ? 'Press [E] or [Right-Click] to get in the Boat' : 'Press [E] or [Right-Click] to Ride Minecart';
     } else {
       promptEl.style.display = 'none';
     }

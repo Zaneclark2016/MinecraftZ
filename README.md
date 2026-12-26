@@ -6,6 +6,9 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v7.9.1
+- **Fixed: on phones and tablets, tapping a minecart, furnace minecart or boat in DELETE mode now breaks it** (and drops it in Survival) instead of making you ride it. Tap in PLACE mode to ride or get in; press and hold a furnace minecart in PLACE mode to open its fuel menu. The on-screen hint now says this on touch screens.
+
 ### v7.9.0
 - **Mods can do much more.** Mods are still plain JSON (never code), but their events can now run the game's own commands with `{ "run": "/summon zombie 2" }`, so a mod can do almost anything a command block can. The full guide is in [MODS.md](MODS.md).
 - **New mod triggers:** chat (and cancel a message before it's sent), chat_heard (the host sees everyone's messages and can stop one being passed on), your own slash commands (`/camp`), player join and leave, death, respawn, getting hurt, killing a mob, hitting a mob, any mob dying, entering the world, and a 4-times-a-second tick.
