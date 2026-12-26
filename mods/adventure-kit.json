@@ -1,0 +1,38 @@
+{
+  "id": "adventure_kit",
+  "name": "Adventure Kit",
+  "version": "1.0.0",
+  "author": "MinecraftZ",
+  "description": "Example of the v7.9.0 mod API: a Giant Zombie, /camp and /giant commands, a coin counter on screen, a welcome title and a chat helper.",
+  "mobs": [
+    {
+      "key": "giant_zombie", "name": "Giant Zombie", "base": "zombie",
+      "hp": 40, "speed": 1.8, "damage": 7, "burns": false,
+      "drops": [
+        { "item": "iron_ingot", "min": 1, "max": 3, "chance": 100 },
+        { "item": "diamond", "min": 1, "max": 1, "chance": 25 }
+      ]
+    }
+  ],
+  "structures": {
+    "camp": {
+      "palette": { "P": "planks", "L": "log", "T": "torch", "C": "crafting table" },
+      "layers": [
+        ["PPPPP", "PPPPP", "PPPPP", "PPPPP", "PPPPP"],
+        ["L...L", ".....", ".....", ".....", "LC..L"],
+        ["L...L", ".....", ".....", ".....", "L...L"],
+        ["PPPPP", "PPPPP", "PPPPP", "PPPPP", "PPPPP"],
+        ["T...T", ".....", ".....", ".....", "T...T"]
+      ]
+    }
+  },
+  "events": [
+    { "on": "start", "do": [{ "run": ["/title Adventure Kit | Type /camp or /giant", "/hud 1 Coins: $coins"] }] },
+    { "on": "command", "command": "camp", "description": "Builds a small camp around you", "do": [{ "run": ["/structure camp ~-2 ~-1 ~-2", "/toast Camp built!"] }] },
+    { "on": "command", "command": "giant", "description": "Summons a Giant Zombie (host only)", "do": [{ "run": "/summon giant_zombie" }] },
+    { "on": "kill", "mob": "giant_zombie", "do": [{ "run": ["/add coins 10", "/say {me} beat a Giant Zombie!"] }] },
+    { "on": "kill", "do": [{ "run": "/add coins 1" }] },
+    { "on": "chat", "text": "help", "do": [{ "run": "/toast Adventure Kit: /camp builds a camp, /giant summons a boss." }] },
+    { "on": "player_join", "do": [{ "run": "/sayas Guide Welcome, {player}! Type /camp to build a camp." }] }
+  ]
+}

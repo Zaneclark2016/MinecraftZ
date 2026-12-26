@@ -2,9 +2,20 @@
 
 A Minecraft-style voxel game that runs in one HTML file (WebGL2). Open `index.html` in a browser to play or visit the Github Pages website in the about section.
 
-Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates, buttons, power blocks), pistons, minecarts and rails, boats and fishing, XP and enchanting, an inventory sorted into categories, nether portals, multiplayer and cloud worlds with accounts, a mod system (paste JSON mods on the Mods page), and a built-in Tic-Tac-Toe table.
+Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates, buttons, power blocks), pistons, minecarts and rails, boats and fishing, XP and enchanting, an inventory sorted into categories, nether portals, multiplayer and cloud worlds with accounts, a mod system (paste JSON mods on the Mods page; see [MODS.md](MODS.md) for the full mod API), and a built-in Tic-Tac-Toe table.
 
 ## Changelog
+
+### v7.9.0
+- **Mods can do much more.** Mods are still plain JSON (never code), but their events can now run the game's own commands with `{ "run": "/summon zombie 2" }`, so a mod can do almost anything a command block can. The full guide is in [MODS.md](MODS.md).
+- **New mod triggers:** chat (and cancel a message before it's sent), chat_heard (the host sees everyone's messages and can stop one being passed on), your own slash commands (`/camp`), player join and leave, death, respawn, getting hurt, killing a mob, hitting a mob, any mob dying, entering the world, and a 4-times-a-second tick.
+- **New mod conditions:** game mode, world owner, host, dimension, biome, height, XP level, hunger, rain and variables.
+- **Custom mobs:** a mod can add its own mob built on a game mob (like a 40-health Giant Zombie that doesn't burn), with its own health, speed, damage, behaviour and drops, and can keep it saved with the world.
+- **Structures:** a mod can add buildings, placed with `/structure`.
+- **New commands** (in chat, command blocks and mods): `/fill` (boxes up to 4096 blocks, hollow, outline, keep or replace), `/entity` and `/kill` (count, kill, remove, damage, heal, move, push, speed up or calm mobs, villagers, items, minecarts and boats nearby), `/sayas` (a message from a name like [Guide], host only), `/title`, `/hud` (live lines on the right of the screen, like "Coins: 12"), `/toast`, `/xp`, `/hunger`, `/health`, `/effect`, `/clear`. `/summon` now also does golems, villagers, mod mobs, items, minecarts and boats, at a position you choose. `/if` has new conditions too (mode, owner, host, biome, mobs nearby and more), and every command understands placeholders like `{player}`, `{x}` and `{biome}`.
+- **Multiplayer stays fair:** an event runs in one player's game and goes through the normal rules, so a client's mod can't summon mobs, change the time, post under a fake name or build where they're a visitor. Join, leave and chat_heard events, and timers marked `"host": true`, run only in the host's (or cloud owner's) game so they happen once. Mods can't kick or ban anyone.
+- **Example mod:** the new **Adventure Kit** on the Create World screen (also in `mods/adventure-kit.json`) shows a welcome title and a coin counter, adds `/camp` and a Giant Zombie boss (`/giant`), and greets players who join.
+- Older mods work exactly as before.
 
 ### v7.8.3
 - **Hearts work on iPhone and iPad.** Apple devices draw the heart symbol as a red emoji, which can't be recoloured, so the health bar always looked full even after you got hurt. The game now checks for this and draws the hearts as small pictures there, so empty and half hearts show properly. Hunger, armor and the XP bar were already pictures and were fine. Hearts on computers look the same as before.

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v7.8.3</title>
+<title>MinecraftZ v7.9.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -334,6 +334,12 @@
   body.touch #chatBar.idle { display: none !important; }
   #chatBtn { display: none; pointer-events: auto; cursor: pointer; position: fixed; right: 12px; top: 56px; z-index: 7; padding: 6px 12px; border-radius: 8px; background: rgba(0,0,0,0.55); color: #fff; font-size: 13px; border: 1px solid #888; }
   body.touch.ingame #chatBtn { display: block; }
+  #modHud { display: none; position: fixed; right: 12px; top: 96px; z-index: 5; max-width: 42vw; background: rgba(0,0,0,0.55); color: #fff; padding: 6px 10px; border-radius: 8px; font-size: 13px; line-height: 1.5; pointer-events: none; white-space: pre-wrap; }
+  body.touch #modHud { top: 150px; font-size: 11px; }
+  #modTitle { position: fixed; top: 28%; left: 0; right: 0; z-index: 7; text-align: center; color: #fff; text-shadow: 0 3px 10px #000; pointer-events: none; opacity: 0; transition: opacity 0.5s; }
+  #modTitleA { font-size: 46px; font-weight: bold; } #modTitleB { font-size: 20px; margin-top: 6px; }
+  body.touch #modTitleA { font-size: 30px; } body.touch #modTitleB { font-size: 15px; }
+  body:not(.ingame) #modHud, body:not(.ingame) #modTitle { display: none !important; }
   #toasts { position: fixed; left: 12px; bottom: 100px; display: flex; flex-direction: column; gap: 4px; pointer-events: none; z-index: 6; }
   #toasts div { background: rgba(0,0,0,0.65); color: #fff; padding: 5px 10px; border-radius: 6px; font-size: 13px; }
   #mpLine { color: #8fd68f; }
@@ -420,7 +426,7 @@ if ("serviceWorker" in navigator) {
     <div class="row"><span>PvP (players can hurt each other)</span><input type="checkbox" id="cPvp"></div>
     <div class="row"><span>Keep inventory (Survival)</span><input type="checkbox" id="cKeep"></div>
     
-    <div class="hint" style="margin-top:10px"><b>Mods</b>: add new blocks and items to this world. Everyone who joins gets them too.</div>
+    <div class="hint" style="margin-top:10px"><b>Mods</b>: add new blocks, items, mobs, structures and commands to this world. Everyone who joins gets them too.</div>
     <div id="cModList"></div>
     <textarea id="cModPaste" rows="2" placeholder="Paste a mod here (JSON)" style="width:100%;background:#444;color:#fff;border:1px solid #888;border-radius:4px;padding:5px;font:12px monospace;resize:vertical"></textarea>
     <div style="text-align:center;margin:6px 0 2px"><button class="btn" id="cModAdd" type="button">Add pasted mod</button></div>
@@ -620,7 +626,7 @@ if ("serviceWorker" in navigator) {
   <div id="ctrlLine"><b>Controls:</b> [E / Right-Click] Place or Ride Cart | [Left-Click] Break | [F] Exit Cart | [N] Noclip</div>
 </div>
 <div id="brawlHud"><div id="bhTop"></div><div id="bhSub"></div><button class="btn" id="bhShop">Shop (B)</button></div>
-<div id="brawlBanner"></div>
+<div id="brawlBanner"></div><div id="modHud"></div><div id="modTitle"><div id="modTitleA"></div><div id="modTitleB"></div></div>
 <div id="bbBar"></div><div id="bbBanner"></div><button class="btn primary" id="bbBtn">Start round (H)</button><div id="pkBar"></div><div id="pkBanner"></div><button class="btn primary" id="pkBtn">Start race (H)</button><div id="hsBlind"></div><div id="hsBar"></div><button class="btn primary" id="hsBtn">Start round (H)</button>
 <div id="ttt"><div class="panel" style="width:min(94vw,380px)"><h2 style="text-align:center;margin:0 0 8px">Tic-Tac-Toe</h2><div id="tttSeats"></div><div id="tttStatus"></div><div id="tttGrid"></div><div id="tttBtns"><button class="btn primary" id="tttSit">Sit down</button><button class="btn" id="tttCpu">Play the computer</button><button class="btn primary" id="tttAgain">Play again</button><button class="btn" id="tttLeave">Leave seat</button><button class="btn" id="tttReset">Reset board</button><button class="btn" id="tttClose">Close</button></div></div></div>
 <div id="modsPage"><div class="panel" style="width:min(94vw,540px)"><h2 style="text-align:center;margin:0 0 6px">Mods</h2>
@@ -2063,7 +2069,8 @@ function pushPiston(verts, x, y, z, wx, wz, lightF, opaque) {
 }
 
 // ====================== MODS (data only) ======================
-// A mod is plain data (JSON): textures, blocks, items and recipes. It never runs code, so it cannot touch your account or saves.
+// A mod is plain data (JSON): textures, blocks, items, recipes, mobs, structures and events. It never runs code, so it cannot touch your account or saves.
+// v7.9.0: events can run game commands ({ "run": "/summon zombie" }); every command keeps its own checks, so a mod can only do what that player's game may do. Docs: MODS.md
 // A world stores the full data of the mods it was created with, so everyone who joins gets the same mods. Mod blocks and items use
 // the ids 191-255; a table saved with the world keeps each one on the same id, even if mods are added later.
 const MOD_ID_LO = 191, MOD_ID_HI = 235, MOD_TILE_LO = 160, MOD_TILE_N = 32;
@@ -2075,9 +2082,22 @@ const modState = { mods: [], ids: {}, reg: [], warn: [], painted: false };
 const modActive = new Map();                           // "x,y,z" -> { x, y, z, until, occ, local }: pressed plates and buttons waiting to release
 let modHasPlates = false;
 // mod commands: events. A mod lists "events" (a trigger, optional conditions, and a list of approved actions). No mod code ever runs.
-const MOD_EV_ON = ['use_item', 'use_block', 'step', 'break', 'place', 'timer'];
+const MOD_EV_ON = ['use_item', 'use_block', 'step', 'break', 'place', 'timer',
+  // v7.9.0: more triggers
+  'tick', 'start', 'chat', 'chat_heard', 'command', 'player_join', 'player_leave', 'death', 'respawn', 'hurt', 'kill', 'mob_hurt', 'mob_death'];
+const MOD_EV_BLOCK = new Set(['use_block', 'step', 'break', 'place']);
+const MOD_EV_LIST = new Set(['start', 'chat', 'chat_heard', 'command', 'player_join', 'player_leave', 'death', 'respawn', 'hurt', 'kill', 'mob_hurt', 'mob_death']);
+const MOD_EV_HOSTONLY = new Set(['player_join', 'player_leave', 'chat_heard']);   // these only ever run in the host's (or cloud owner's) game
+const MOD_MOB_BASES = ['pig', 'cow', 'sheep', 'chicken', 'wolf', 'zombie', 'skeleton', 'creeper', 'spider', 'golem'];
+// names a mod command may not take, because the game already has a command by that name
+const MOD_CMD_RESERVED = new Set(['help', 'say', 'broadcast', 'repeat', 'random', 'call', 'time', 'weather', 'give', 'tp', 'setblock', 'summon', 'kick', 'ban', 'unban', 'banlist', 'if', 'unless', 'else', 'end', 'stop', 'every', 'set', 'add', 'show', 'after', 'heal',
+  'fill', 'structure', 'entity', 'kill', 'sayas', 'toast', 'title', 'hud', 'xp', 'hunger', 'health', 'effect', 'clear']);
+const MOD_NO_CMDS = new Set(['kick', 'ban', 'unban', 'banlist']);   // a mod never kicks or bans anyone
 const MOD_FX = ['speed', 'jump', 'slow', 'regen'];
-let MODEV = { use_item: new Map(), use_block: new Map(), step: new Map(), break: new Map(), place: new Map(), timer: [] };
+const modEvEmpty = () => ({ use_item: new Map(), use_block: new Map(), step: new Map(), break: new Map(), place: new Map(), timer: [],
+  start: [], chat: [], chat_heard: [], command: new Map(), player_join: [], player_leave: [], death: [], respawn: [], hurt: [], kill: [], mob_hurt: [], mob_death: [] });
+let MODEV = modEvEmpty();
+let MOD_MOBS = {}, MOD_STRUCTS = {};                    // v7.9.0: "modid:key" -> custom mob type / structure
 let modFam = {}, modSoft = new Set(), modHasEv = false, modFx = {}, modDepth = 0, modBudget = 120, modBudgetT = 0, modStepKey = null, modRegenT = 0;
 
 function modPlaceholders() {
@@ -2193,6 +2213,20 @@ function modValidate(raw) {
     if (k === 'night' || k === 'day') return { [k]: true };
     if (k === 'chance') return Number.isFinite(v) ? { chance: Math.round(num(v, 1, 100, 50)) } : null;
     if (k === 'sneaking') return { sneaking: v !== false };
+    // v7.9.0
+    if (k === 'mode') return typeof v === 'string' && /^(survival|creative|hideandseek|parkour|buildbattle)$/.test(v) ? { mode: v } : null;
+    if (k === 'owner' || k === 'host' || k === 'raining') return { [k]: v !== false };
+    if (k === 'dimension') return ['overworld', 'nether', 'end'].includes(v) ? { dimension: v } : null;
+    if (k === 'biome') return ['plains', 'desert', 'nether'].includes(v) ? { biome: v } : null;
+    if (k === 'y_above' || k === 'y_below') return Number.isFinite(v) ? { [k]: Math.round(num(v, 0, 256, 64)) } : null;
+    if (k === 'level_above' || k === 'level_below') return Number.isFinite(v) ? { [k]: Math.round(num(v, 0, 1000, 1)) } : null;
+    if (k === 'hunger_above' || k === 'hunger_below') return Number.isFinite(v) ? { [k]: Math.round(num(v, 0, 20, 10)) } : null;
+    if (k === 'var') {
+      if (!Array.isArray(v) || v.length !== 3 || typeof v[0] !== 'string' || !/^[a-z_]\w{0,15}$/.test(v[0].toLowerCase()) || !['=', '==', '!=', '<', '>', '<=', '>='].includes(v[1])) return null;
+      const val = Number.isFinite(v[2]) ? v[2] : typeof v[2] === 'string' ? str(v[2], 40) : null;
+      return val === null ? null : { var: [v[0].toLowerCase(), v[1], val] };
+    }
+    if (k === 'text_has') { const t = str(v, 40).toLowerCase(); return t ? { text_has: t } : null; }
     return null;
   };
   const parseAct = (a) => {
@@ -2207,6 +2241,20 @@ function modValidate(raw) {
     if (a.launch !== undefined) return Number.isFinite(a.launch) ? { launch: num(a.launch, 1, 20, 10) } : null;
     if (a.play !== undefined) return a.play === 'tic_tac_toe' ? { play: 'tic_tac_toe' } : null;
     if (a.effect !== undefined) return MOD_FX.includes(a.effect) ? { effect: a.effect, seconds: Math.round(num(a.seconds, 1, 60, 10)) } : null;
+    // v7.9.0: run game commands (1-12 lines), or stop a chat message
+    if (a.run !== undefined) {
+      const L = Array.isArray(a.run) ? a.run : [a.run];
+      if (!L.length || L.length > 12) return null;
+      const out = [];
+      for (const l of L) {
+        if (typeof l !== 'string') return null;
+        const t = l.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 160);
+        if (!t) return null;
+        out.push(t[0] === '/' ? t : '/' + t);
+      }
+      return { run: out };
+    }
+    if (a.cancel !== undefined) return { cancel: true };
     return null;
   };
   for (const e of el.slice(0, 24)) {
@@ -2214,7 +2262,25 @@ function modValidate(raw) {
     const ne = { on: e.on, if: [], do: [] };
     if (e.on === 'timer') ne.every = num(e.every, 0.5, 3600, 5);
     else if (e.on === 'use_item') { if (!nameOk(e.item)) { errors.push('A use_item event needs a known "item".'); continue; } ne.item = e.item; }
-    else { if (!nameOk(e.block)) { errors.push('A ' + e.on + ' event needs a known "block".'); continue; } ne.block = e.block; }
+    else if (MOD_EV_BLOCK.has(e.on)) { if (!nameOk(e.block)) { errors.push('A ' + e.on + ' event needs a known "block".'); continue; } ne.block = e.block; }
+    else if (e.on === 'command') {
+      const c = typeof e.command === 'string' ? e.command.toLowerCase().replace(/^\//, '') : '';
+      if (!/^[a-z][a-z0-9_]{1,15}$/.test(c) || MOD_CMD_RESERVED.has(c)) { errors.push('A command event needs a "command" name (2-16 letters, numbers or _) that the game does not already use.'); continue; }
+      ne.command = c;
+      const d = str(e.description || '', 80); if (d) ne.description = d;
+    } else if (e.on === 'chat' || e.on === 'chat_heard') {
+      if (e.text !== undefined) {
+        const t = str(e.text, 40).toLowerCase();
+        if (!t) { errors.push('A ' + e.on + ' event has an empty "text".'); continue; }
+        ne.text = t; ne.match = e.match === 'starts' || e.match === 'exact' ? e.match : 'contains';
+      }
+    } else if (e.on === 'mob_hurt' || e.on === 'mob_death' || e.on === 'kill') {
+      if (e.mob !== undefined) {
+        if (typeof e.mob !== 'string' || !/^[a-z][a-z0-9_]{1,23}(:[a-z][a-z0-9_]{0,23})?$/.test(e.mob)) { errors.push('A ' + e.on + ' event has a "mob" that is not a mob name.'); continue; }
+        ne.mob = e.mob;
+      }
+    }
+    if ((e.on === 'timer' || e.on === 'tick' || e.on === 'start') && e.host === true) ne.host = true;
     const cl = Array.isArray(e.if) ? e.if : [], al = Array.isArray(e.do) ? e.do : [];
     if (cl.length > 4 || !al.length || al.length > 8) { errors.push('An event needs 1-8 actions in "do" and at most 4 conditions in "if".'); continue; }
     const cs = cl.map(parseCond), as = al.map(parseAct);
@@ -2223,7 +2289,48 @@ function modValidate(raw) {
     ne.if = cs; ne.do = as;
     m.events.push(ne);
   }
-  if (!m.blocks.length && !m.items.length) errors.push('The mod adds nothing (no blocks or items).');
+  // v7.9.0: custom mobs, built on one of the game's mobs
+  const ml = Array.isArray(o.mobs) ? o.mobs : [];
+  if (ml.length > 6) errors.push('A mod can have 6 mobs at most.');
+  m.mobs = [];
+  const itemName = (n) => typeof n === 'string' && /^[a-z0-9_ :]{1,40}$/i.test(n);
+  for (const q of ml.slice(0, 6)) {
+    if (!q || !keyOk(q.key) || seen.has(q.key) || !MOD_MOB_BASES.includes(q.base)) { errors.push('A mob needs a new "key" and a "base" (one of: ' + MOD_MOB_BASES.join(', ') + ').'); continue; }
+    seen.add(q.key);
+    const nm = { key: q.key, name: str(q.name, 24) || q.key, base: q.base };
+    if (Number.isFinite(q.hp)) nm.hp = Math.round(num(q.hp, 1, 200, 10));
+    if (Number.isFinite(q.speed)) nm.speed = num(q.speed, 0.5, 8, 2);
+    if (Number.isFinite(q.damage)) nm.damage = Math.round(num(q.damage, 1, 20, 4));
+    if (q.behavior !== undefined) { if (!['hostile', 'neutral', 'passive'].includes(q.behavior)) { errors.push('Mob "' + q.key + '": behavior must be hostile, neutral or passive.'); continue; } nm.behavior = q.behavior; }
+    if (typeof q.burns === 'boolean') nm.burns = q.burns;
+    if (q.keep === true) nm.keep = true;
+    if (q.drops !== undefined) {
+      if (!Array.isArray(q.drops) || q.drops.length > 4 || q.drops.some((d) => !d || !itemName(d.item))) { errors.push('Mob "' + q.key + '": drops must be up to 4 entries like { "item": "bone", "min": 1, "max": 2, "chance": 50 }.'); continue; }
+      nm.drops = q.drops.map((d) => { const lo = Math.round(num(d.min, 1, 64, 1)); return { item: String(d.item).toLowerCase(), min: lo, max: Math.max(lo, Math.round(num(d.max, 1, 64, lo))), chance: Math.round(num(d.chance, 1, 100, 100)) }; });
+    }
+    m.mobs.push(nm);
+  }
+  // v7.9.0: structures, placed with /structure
+  const so = o.structures && typeof o.structures === 'object' && !Array.isArray(o.structures) ? o.structures : {};
+  const skeys = Object.keys(so);
+  if (skeys.length > 6) errors.push('A mod can have 6 structures at most.');
+  m.structures = {};
+  for (const sk of skeys.slice(0, 6)) {
+    const st = so[sk];
+    if (!keyOk(sk) || !st || typeof st !== 'object' || !Array.isArray(st.layers) || !st.layers.length || st.layers.length > 16) { errors.push('Structure "' + sk + '" needs 1-16 layers.'); continue; }
+    const pal = {}, p = st.palette && typeof st.palette === 'object' && !Array.isArray(st.palette) ? st.palette : {};
+    let bad = false;
+    for (const ch of Object.keys(p)) { if (ch.length !== 1 || ch === '.' || ch === ' ' || !itemName(p[ch])) { bad = true; break; } pal[ch] = String(p[ch]).toLowerCase(); }
+    const layers = [];
+    if (!bad) for (const L of st.layers) {
+      if (!Array.isArray(L) || !L.length || L.length > 16 || L.some((r) => typeof r !== 'string' || r.length > 16)) { bad = true; break; }
+      for (const r of L) for (const ch of r) if (ch !== '.' && ch !== ' ' && !pal[ch]) bad = true;
+      layers.push(L.slice());
+    }
+    if (bad) { errors.push('Structure "' + sk + '": each layer is up to 16 rows of up to 16 characters, and each character must be in its palette (. or a space leaves the block as it is).'); continue; }
+    m.structures[sk] = { palette: pal, layers };
+  }
+  if (!m.blocks.length && !m.items.length && !m.events.length && !m.mobs.length && !Object.keys(m.structures).length) errors.push('The mod adds nothing (no blocks, items, events, mobs or structures).');
   return { mod: m, errors };
 }
 
@@ -2289,8 +2396,9 @@ function modsReset() {
   for (let i = RECIPES.length - 1; i >= 0; i--) if (RECIPES[i].mod) RECIPES.splice(i, 1);
   modState.reg = []; modState.mods = []; modState.ids = {}; modState.warn = [];
   MODB = {}; modActive.clear(); modHasPlates = false;
-  MODEV = { use_item: new Map(), use_block: new Map(), step: new Map(), break: new Map(), place: new Map(), timer: [] };
+  MODEV = modEvEmpty(); MOD_MOBS = {}; MOD_STRUCTS = {};
   modFam = {}; modSoft = new Set(); modHasEv = false; modFx = {}; modStepKey = null;
+  modHudClear();
   if (modState.painted) {
     atlasCanvas.getContext('2d').clearRect(0, Math.floor(MOD_TILE_LO / COLS) * T, COLS * T, (MOD_TILE_N / COLS) * T);
     modState.painted = false;
@@ -2380,6 +2488,28 @@ function modsApply(list, table) {
         if (less.every((q) => q !== undefined)) RECIPES.push(finish({ out, n: r.n, less, mod: true }));
       }
     }
+    // v7.9.0: custom mobs and structures
+    for (const q of m.mobs || []) {
+      const def = { key: m.id + ':' + q.key, name: q.name, base: q.base, hp: q.hp, speed: q.speed, damage: q.damage, behavior: q.behavior, burns: q.burns, keep: !!q.keep, drops: null, mod: m.name };
+      if (q.drops) {
+        def.drops = [];
+        for (const d of q.drops) { const v = idOf(d.item), id = v !== undefined ? v : cmdFindItem(d.item); if (!id) { modState.warn.push(m.name + ': ' + q.name + ' drops "' + d.item + '", which is not an item.'); continue; } def.drops.push([id, d.min, d.max, d.chance / 100]); }
+      }
+      MOD_MOBS[def.key] = def;
+    }
+    for (const sk of Object.keys(m.structures || {})) {
+      const st = m.structures[sk], pal = {};
+      let ok = true;
+      for (const ch of Object.keys(st.palette)) {
+        const nm = st.palette[ch];
+        let id = nm === 'air' ? 0 : -1;
+        if (id < 0) { const v = idOf(nm); if (v !== undefined) id = v >= MOD_ID_LO ? (MODB[v] ? v : MODB[v + 1] && MODB[v + 1].kind === 'button' ? v + 1 : -1) : (BLOCK_MAP[v] ? v : -1); }
+        if (id < 0) id = cmdFindBlock(nm);
+        if (id < 0 || id === 14) { ok = false; modState.warn.push(m.name + ': structure "' + sk + '" uses "' + nm + '", which is not a block.'); break; }
+        pal[ch] = id;
+      }
+      if (ok) MOD_STRUCTS[m.id + ':' + sk] = { layers: st.layers, pal };
+    }
   }
   modRegisterEvents(loaded, tb.ids);
   if (modState.painted) modUploadAtlas();
@@ -2437,6 +2567,7 @@ function modEntities(fn) {
 }
 let modAcc = 0;
 function modTick(dt) {
+  if (inGame) modHudTick(dt);
   if (!inGame || (!modHasEv && !Object.keys(MODB).length)) return;
   if (MODEV.step.size && deadTimer <= 0 && !ridingCart && !player.noclip) {
     // "step": fires once each time the player lands on or walks into a mod block (the block under the feet, or a flat one like a plate)
@@ -2458,6 +2589,7 @@ function modTick(dt) {
     for (const ev of MODEV.timer) {
       if (t < ev.next) continue;
       ev.next = t + ev.every;
+      if (ev.host && !modAuthority()) continue;
       const ctx = modPlayerCtx();
       if (modDepth < 3 && ev.conds.every((c) => modCondOk(c, ctx))) { modDepth++; try { modRun(ev, ctx); } finally { modDepth--; } }
     }
@@ -2510,6 +2642,8 @@ function modRegisterEvents(mods, ids) {
         else if (k === 'day') ev.conds.push({ t: 'day' });
         else if (k === 'chance') ev.conds.push({ t: 'chance', v: c[k] });
         else if (k === 'sneaking') ev.conds.push({ t: 'sneak', v: c[k] });
+        else if (k === 'text_has') ev.conds.push({ t: 'text', v: c[k] });
+        else ev.conds.push({ t: k, v: c[k] });   // v7.9.0: mode, owner, host, raining, dimension, biome, y/level/hunger above/below, var
       }
       for (const a of e.do) {
         if (a.heal !== undefined) ev.acts.push({ t: 'heal', n: a.heal });
@@ -2522,9 +2656,25 @@ function modRegisterEvents(mods, ids) {
         else if (a.launch !== undefined) ev.acts.push({ t: 'launch', up: a.launch });
         else if (a.effect !== undefined) ev.acts.push({ t: 'fx', k: a.effect, s: a.seconds });
         else if (a.play !== undefined) ev.acts.push({ t: 'play', g: a.play });
+        else if (a.run !== undefined) ev.acts.push({ t: 'run', lines: a.run });
+        else if (a.cancel !== undefined) ev.acts.push({ t: 'cancel' });
       }
+      ev.mod = m.name;
       if (!ok) { modState.warn.push(m.name + ': one event was skipped because it uses something that is not available.'); continue; }
-      if (e.on === 'timer') { ev.every = e.every; ev.next = performance.now() / 1000 + e.every; MODEV.timer.push(ev); modHasEv = true; continue; }
+      if (e.on === 'timer' || e.on === 'tick') { ev.every = e.on === 'tick' ? 0.25 : e.every; ev.next = performance.now() / 1000 + ev.every; ev.host = !!e.host; MODEV.timer.push(ev); modHasEv = true; continue; }
+      if (MOD_EV_LIST.has(e.on)) {   // v7.9.0
+        ev.host = !!e.host || MOD_EV_HOSTONLY.has(e.on);
+        if (e.text) { ev.text = e.text; ev.match = e.match; }
+        if (e.mob) ev.mob = e.mob.indexOf(':') < 0 && MOD_MOBS[m.id + ':' + e.mob] ? m.id + ':' + e.mob : e.mob;
+        if (e.on === 'command') {
+          ev.command = e.command; ev.description = e.description || '';
+          let l = MODEV.command.get(e.command);
+          if (!l) { l = []; MODEV.command.set(e.command, l); }
+          l.push(ev);
+        } else MODEV[e.on].push(ev);
+        modHasEv = true;
+        continue;
+      }
       const v = idOf(e.on === 'use_item' ? e.item : e.block);
       if (v === undefined) { modState.warn.push(m.name + ': one event was skipped because its ' + (e.on === 'use_item' ? 'item' : 'block') + ' is not available.'); continue; }
       const soft = e.do.some((a) => a.launch !== undefined);
@@ -2555,6 +2705,21 @@ function modCondOk(c, ctx) {
     case 'day': return daylight() >= 0.25;
     case 'chance': return Math.random() * 100 < c.v;
     case 'sneak': return !!keys['ShiftLeft'] === c.v;
+    // v7.9.0
+    case 'mode': return settings.mode === c.v;
+    case 'owner': return isWorldOwner() === c.v;
+    case 'host': return modAuthority() === c.v;
+    case 'raining': return (wx.rain > 0.5) === c.v;
+    case 'dimension': return modDim() === c.v;
+    case 'biome': return biomeAt(Math.floor(player.x), Math.floor(player.z)).toLowerCase().replace(/^the /, '') === c.v;
+    case 'y_above': return player.y > c.v;
+    case 'y_below': return player.y < c.v;
+    case 'level_above': return xpLevel(xpTotal).lvl > c.v;
+    case 'level_below': return xpLevel(xpTotal).lvl < c.v;
+    case 'hunger_above': return hunger > c.v;
+    case 'hunger_below': return hunger < c.v;
+    case 'var': { const v = cmdVars()[c.v[0]]; return cmdCmp(v === undefined ? 0 : v, c.v[1], c.v[2]) === true; }
+    case 'text': return String((ctx.ev && ctx.ev.message) || '').toLowerCase().includes(c.v);
   }
   return false;
 }
@@ -2575,6 +2740,13 @@ function modRun(ev, ctx) {
       case 'launch': player.vy = a.up; player.onGround = false; player.impact = 0; break;
       case 'fx': modFx[a.k] = performance.now() / 1000 + a.s; break;
       case 'play': tttOpen(ctx.x, ctx.y, ctx.z); break;
+      case 'run': {   // v7.9.0: the lines run like a command block's, with every command's own checks
+        modBudget -= a.lines.length - 1;
+        const out = cmdRunScript(a.lines, { block: [ctx.x, ctx.y, ctx.z], run: { mobs: 0, blocks: 0 }, mod: ev.mod || 'A mod', ev: ctx.ev || null });
+        modReportErr(ev.mod, out);
+        break;
+      }
+      case 'cancel': ctx.cancel = true; break;
     }
   }
 }
@@ -2586,7 +2758,120 @@ function modFire(kind, id, ctx) {
   try { for (const ev of list) if (ev.conds.every((c) => modCondOk(c, ctx))) { modRun(ev, ctx); fired = true; } } finally { modDepth--; }
   return fired;
 }
-function modPlayerCtx() { return { x: Math.floor(player.x), y: Math.floor(player.y + 0.001), z: Math.floor(player.z) }; }
+function modPlayerCtx(extra) { return { x: Math.floor(player.x), y: Math.floor(player.y + 0.001), z: Math.floor(player.z), ev: Object.assign({ player: myName() }, extra || {}) }; }
+
+// ---- v7.9.0: mod API v2 (more triggers, game commands from mods, custom mobs, structures, HUD) ----
+// Who runs what: an event runs in ONE player's game. Events about that player (use, step, break, place, chat, command, death,
+// respawn, hurt, kill, mob_hurt, mob_death, start, timer) run in that player's own game. "World" events (player_join,
+// player_leave, chat_heard, and any timer/tick/start with "host": true) run only in the game that has the say over the shared
+// world: the host of a hosted world, the owner of a cloud world, or you in a solo world (the same rule as repeating command
+// blocks). Whatever runs, every change goes through the normal game paths and checks (setBlock syncs blocks and refuses
+// visitors, /summon and /time are host only, /sayas is host/owner only), so a mod can't do more than that player could.
+function modAuthority() { return !!inGame && MP.role !== 'client' && !(isCloud() && currentWorld && currentWorld.cloudRole !== 'owner'); }
+function modDim() { return endHere ? 'end' : netherMode ? 'nether' : 'overworld'; }
+function modCtx(x, y, z, extra) { return { x: Math.floor(x), y: Math.floor(y), z: Math.floor(z), ev: Object.assign({ player: myName() }, extra || {}) }; }
+function modEmitList(list, ctx, test) {
+  if (!list || !list.length || !inGame || modDepth >= 3) return ctx;
+  const auth = modAuthority();
+  modDepth++;
+  try { for (const ev of list) { if (ev.host && !auth) continue; if (test && !test(ev)) continue; if (ev.conds.every((c) => modCondOk(c, ctx))) modRun(ev, ctx); } } finally { modDepth--; }
+  return ctx;
+}
+function modEmit(kind, ctx, test) { return modHasEv ? modEmitList(MODEV[kind], ctx, test) : ctx; }
+const modMobTest = (nm) => (ev) => !ev.mob || ev.mob === nm;
+let modErrT = -1e9;
+const MOD_OK_RE = /^(Block placed|Summoned|Gave|Teleported|Time set|Weather set|Healed|Filled|Built|Cleared|Effect|XP |Hunger set|Health set|\d+ found|Done|Removed|Killed|Damaged|Moved|Pushed|Changed)/;
+function modReportErr(name, out) {   // tell the player (at most every 5 s) when a mod's command did not work
+  if (!out || !out.length) return;
+  const bad = out.find((l) => l && !MOD_OK_RE.test(l));
+  if (!bad || performance.now() - modErrT < 5000) return;
+  modErrT = performance.now();
+  mpToast((name || 'A mod') + ': ' + String(bad).split('\n')[0].slice(0, 120));
+}
+function modChatTest(ev, text) {
+  if (!ev.text) return true;
+  const t = String(text).toLowerCase();
+  return ev.match === 'exact' ? t === ev.text : ev.match === 'starts' ? t.startsWith(ev.text) : t.includes(ev.text);
+}
+const modListensChat = () => modHasEv && (MODEV.chat.length > 0 || MODEV.chat_heard.length > 0);
+// "chat": in the writer's own game, before the message is sent. A "cancel" action stops it from being sent.
+function modChatOut(msg) {
+  if (!modHasEv || !MODEV.chat.length) return false;
+  return !!modEmit('chat', modPlayerCtx({ sender: myName(), message: msg }), (ev) => modChatTest(ev, msg)).cancel;
+}
+// "chat_heard": in the host's (or cloud owner's) game, for everyone's messages. In a hosted world "cancel" stops the host passing it on.
+function modChatHeard(name, msg) {
+  if (!modHasEv || !MODEV.chat_heard.length || !modAuthority()) return false;
+  let pos = null;
+  for (const p of MP.players.values()) if (p && p.name === name && Number.isFinite(p.x)) { pos = p; break; }
+  const ctx = pos ? modCtx(pos.x, pos.y + 0.001, pos.z, { player: name, sender: name, message: msg }) : modPlayerCtx({ player: name, sender: name, message: msg });
+  return !!modEmit('chat_heard', ctx, (ev) => modChatTest(ev, msg)).cancel;
+}
+// mod commands: "/name args" typed in chat (by anyone, no creative needed), or run by a command block or another mod
+function modCmdRun(name, argStr, ctx) {
+  const list = MODEV.command.get(name);
+  if (!list) return false;
+  const args = String(argStr || '').trim().slice(0, 120), a = args ? args.split(/\s+/) : [];
+  ctx = ctx || modPlayerCtx();
+  ctx.ev = Object.assign({ player: myName() }, ctx.ev || {}, { sender: myName(), args, message: ('/' + name + ' ' + args).trim() });
+  for (let i = 0; i < 9; i++) ctx.ev['arg' + (i + 1)] = a[i] || '';
+  modEmitList(list, ctx);
+  return true;
+}
+// mob names as mods and commands see them: skeleton (not archer), creeper (not bomber), "modid:key" for a mod's own mob
+function mobName(m) { return m.modKey || (m.type === 'archer' ? 'skeleton' : m.type === 'bomber' ? 'creeper' : m.skin || m.type); }
+function cmdMobType(t) {
+  t = String(t || '').toLowerCase().replace(/^minecraft:/, '');
+  if (t === 'iron_golem') t = 'golem';
+  if (CMD_MOBS.includes(t) || t === 'golem' || t === 'villager') return t;
+  if (MOD_MOBS[t]) return t;
+  for (const k of Object.keys(MOD_MOBS)) if (k.endsWith(':' + t)) return k;
+  return '';
+}
+function modMakeMob(t, x, y, z) {   // a mod's own mob: one of the game's mobs with the mod's numbers
+  const md = MOD_MOBS[t];
+  const m = makeMobOfType(md.base, x, y, z);
+  m.modKey = t; m.modName = md.name;
+  if (md.hp) m.hp = md.hp;
+  if (md.speed) m.speed = md.speed;
+  if (md.damage) m.dmg = md.damage;
+  if (md.behavior) m.kind = md.behavior; else if (md.base === 'golem') m.kind = 'neutral';
+  if (md.burns === false) m.noBurn = true;
+  if (md.drops) m.modDrops = md.drops;
+  if (md.keep) { m.egg = true; m.eggType = t; }
+  return m;
+}
+// ---- on-screen text: /hud lines (live: $variables and {placeholders} update twice a second) and /title ----
+const modHudLines = ['', '', '', '', ''];
+let modHudT = 0, modTitleT = 0, modHudShown = false;
+function modHudClear() {
+  for (let i = 0; i < modHudLines.length; i++) modHudLines[i] = '';
+  modTitleT = 0; modHudT = 0;
+  const h = document.getElementById('modHud'), t = document.getElementById('modTitle');
+  if (h) { h.textContent = ''; h.style.display = 'none'; }
+  if (t) t.style.opacity = 0;
+  modHudShown = false;
+}
+function modHudTick(dt) {
+  if (modTitleT > 0) { modTitleT -= dt; if (modTitleT <= 0) { const t = document.getElementById('modTitle'); if (t) t.style.opacity = 0; } }
+  modHudT -= dt;
+  if (modHudT > 0) return;
+  modHudT = 0.5;
+  const el = document.getElementById('modHud');
+  if (!el) return;
+  if (!modHudLines.some(Boolean)) { if (modHudShown) { el.textContent = ''; el.style.display = 'none'; modHudShown = false; } return; }
+  el.textContent = '';
+  for (const l of modHudLines) if (l) { const d = document.createElement('div'); d.textContent = cmdSub(l, {}).slice(0, 80); el.appendChild(d); }
+  el.style.display = 'block'; modHudShown = true;
+}
+function modTitleShow(a, b, secs) {
+  const t = document.getElementById('modTitle');
+  if (!t) return;
+  document.getElementById('modTitleA').textContent = a || '';
+  document.getElementById('modTitleB').textContent = b || '';
+  t.style.opacity = 1;
+  modTitleT = secs || 3;
+}
 
 // ---- mods that come with the game ----
 function modGridRows(f) { const r = []; for (let y = 0; y < 16; y++) { let s = ''; for (let x = 0; x < 16; x++) s += f(x, y); r.push(s); } return r; }
@@ -2669,6 +2954,7 @@ const BUNDLED_MODS = [
   }
 ];
 
+BUNDLED_MODS.push({"id": "adventure_kit", "name": "Adventure Kit", "version": "1.0.0", "author": "MinecraftZ", "description": "Example of the v7.9.0 mod API: a Giant Zombie, /camp and /giant commands, a coin counter on screen, a welcome title and a chat helper.", "mobs": [{"key": "giant_zombie", "name": "Giant Zombie", "base": "zombie", "hp": 40, "speed": 1.8, "damage": 7, "burns": false, "drops": [{"item": "iron_ingot", "min": 1, "max": 3, "chance": 100}, {"item": "diamond", "min": 1, "max": 1, "chance": 25}]}], "structures": {"camp": {"palette": {"P": "planks", "L": "log", "T": "torch", "C": "crafting table"}, "layers": [["PPPPP", "PPPPP", "PPPPP", "PPPPP", "PPPPP"], ["L...L", ".....", ".....", ".....", "LC..L"], ["L...L", ".....", ".....", ".....", "L...L"], ["PPPPP", "PPPPP", "PPPPP", "PPPPP", "PPPPP"], ["T...T", ".....", ".....", ".....", "T...T"]]}}, "events": [{"on": "start", "do": [{"run": ["/title Adventure Kit | Type /camp or /giant", "/hud 1 Coins: $coins"]}]}, {"on": "command", "command": "camp", "description": "Builds a small camp around you", "do": [{"run": ["/structure camp ~-2 ~-1 ~-2", "/toast Camp built!"]}]}, {"on": "command", "command": "giant", "description": "Summons a Giant Zombie (host only)", "do": [{"run": "/summon giant_zombie"}]}, {"on": "kill", "mob": "giant_zombie", "do": [{"run": ["/add coins 10", "/say {me} beat a Giant Zombie!"]}]}, {"on": "kill", "do": [{"run": "/add coins 1"}]}, {"on": "chat", "text": "help", "do": [{"run": "/toast Adventure Kit: /camp builds a camp, /giant summons a boss."}]}, {"on": "player_join", "do": [{"run": "/sayas Guide Welcome, {player}! Type /camp to build a camp."}]}]});   // v7.9.0: the example mod from mods/adventure-kit.json (see MODS.md)
 const CORE_MODS = BUNDLED_MODS.splice(0, 1);   // Redstone+ ships with the game and is always on; the rest are optional mods on the Create World screen
 
 // Non-placeable items (tools, armor, materials)
@@ -5765,7 +6051,7 @@ function modsRenderList() {
       if (q.on && !modsCanUse(createMods.filter((x) => x.on).map((x) => x.mod))) { q.on = cb.checked = false; $('cModMsg').textContent = 'Not enough room for that mod next to the others you picked (up to ' + MOD_MAX_MODS + ' mods, and a limited number of new blocks).'; }
     };
     const tx = document.createElement('span');
-    tx.textContent = q.mod.name + ' v' + q.mod.version + (q.saved ? ' (saved)' : '') + (q.mod.events && q.mod.events.length ? ' · runs commands' : '');
+    tx.textContent = q.mod.name + ' v' + q.mod.version + (q.saved ? ' (saved)' : '') + (q.mod.events && q.mod.events.length ? ' · runs commands' : '') + (q.mod.mobs && q.mod.mobs.length ? ' · adds mobs' : '');
     lab.append(cb, tx);
     row.appendChild(lab);
     box.appendChild(row);
@@ -5800,7 +6086,7 @@ function modsPageRender() {
   const row = (mod, btns) => {
     const r = document.createElement('div'); r.className = 'row';
     const tx = document.createElement('span'); tx.style.cssText = 'flex:1;min-width:0';
-    tx.textContent = mod.name + ' v' + mod.version + '  ·  ' + mod.blocks.length + ' block' + (mod.blocks.length === 1 ? '' : 's') + ', ' + mod.items.length + ' item' + (mod.items.length === 1 ? '' : 's') + (mod.events && mod.events.length ? ', runs commands' : '');
+    tx.textContent = mod.name + ' v' + mod.version + '  ·  ' + mod.blocks.length + ' block' + (mod.blocks.length === 1 ? '' : 's') + ', ' + mod.items.length + ' item' + (mod.items.length === 1 ? '' : 's') + (mod.mobs && mod.mobs.length ? ', ' + mod.mobs.length + ' mob' + (mod.mobs.length === 1 ? '' : 's') : '') + (mod.events && mod.events.length ? ', runs commands' : '');
     r.appendChild(tx);
     for (const b of btns) r.appendChild(b);
     box.appendChild(r);
@@ -6698,6 +6984,7 @@ function startWorld(entry, pre) {
   if (!brawlWorld || arenaWorld) mpStart();
   if (entry.cloud) cloudStart();
   saveWorld();
+  setTimeout(() => { if (inGame && currentWorld === entry) modEmit('start', modPlayerCtx()); }, 1500);   // v7.9.0
   playClaim();
   presenceBeat();
   if (!brawlWorld && !arenaWorld && (settings.mode === 'creative' || settings.mode === 'survival')) musicPlay();   // music is for Creative and Survival only
@@ -7180,11 +7467,19 @@ const CMD_DOCS = [
   { u: '/unban <player>', d: 'World owner only. Lets a banned player join again.', e: ['/unban Player1234'] },
   { u: '/banlist', d: 'World owner only. Shows who is banned from this world.', e: [] },
   { u: '/if <condition> /<command>', d: 'Runs the command only when the condition is true. /unless does the opposite. In a command block you can also write /if <condition> on its own line, then commands, then optionally /else and more commands, and finish with /end. They can be nested. /stop ends the script early.', e: ['/if has diamond 5 /say Rich!', '/unless holding nothing /heal', '/if near 5', '/give apple', '/else', '/say Come closer', '/end'] },
-  { u: 'Conditions', d: 'block <x> <y> <z> <block> | holding <item|nothing> | has <item> [count] | time day|night | weather clear|rain|storm | health <op> <n> | near [x y z] <radius> | var <name> <op> <value>.  Ops: = != < > <= >=.  Coordinates accept ~. "near" measures from the command block.', e: ['/if block ~ ~1 ~ glass /say Glass above', '/if health < 10 /heal', '/if time night /weather rain'] },
+  { u: 'Conditions', d: 'block <x> <y> <z> <block> | holding <item|nothing> | has <item> [count] | time day|night | weather clear|rain|storm | health <op> <n> | near [x y z] <radius> | var <name> <op> <value> | mode <mode> | owner | host | dimension overworld|nether|end | biome <name> | y|level|xp|hunger|players <op> <n> | chance <percent> | mobs <target> <radius> <op> <n>.  Ops: = != < > <= >=.  Coordinates accept ~. "near" measures from the command block.', e: ['/if block ~ ~1 ~ glass /say Glass above', '/if health < 10 /heal', '/if time night /weather rain'] },
   { u: '/set <name> <value>  /add <name> <n>  /show [name]', d: 'Variables remember numbers or words between runs (50 at most, saved with the world). Write $name inside any command to use one; unset variables are 0. Variables live on the computer running the block.', e: ['/add visits 1', '/say Visit number $visits', '/if var visits >= 10 /give diamond'] },
   { u: '/every <seconds>', d: 'Put it on its own line: the block runs again every N seconds (1 to 3600) while it has power, as well as when power first arrives. Turn the power off to stop it. Repeating blocks run on the host/world owner, only near the player, 20 at most.', e: ['/every 10', '/summon zombie', '/say Wave incoming!'] },
   { u: '/after <seconds> /<command>', d: 'Runs a command later (0.5 to 3600 seconds). Up to 30 can be waiting at once.', e: ['/after 5 /say Five seconds later', '/after 60 /weather clear'] },
   { u: '/heal', d: 'Restores your health to full.', e: ['/heal'] },
+  { u: '/fill <x1> <y1> <z1> <x2> <y2> <z2> <block> [hollow|outline|keep|replace <block>]', d: 'Fills a box with a block (4096 blocks at most). hollow leaves the inside empty, outline only changes the shell, keep only fills air, replace only changes one kind of block.', e: ['/fill ~-2 ~ ~-2 ~2 ~3 ~2 glass hollow', '/fill ~ ~-1 ~ ~10 ~-1 ~10 stone replace grass'] },
+  { u: '/structure <name> [x y z]', d: 'Places a structure that a mod in this world adds (the corner goes at x y z).', e: ['/structure camp ~ ~ ~'] },
+  { u: '/entity <target> [radius] <action>', d: 'Finds and changes mobs, villagers, items, minecarts or boats near the block (or you; radius 16 unless you give one, 128 at most). Targets: a mob name, mobs, hostile, passive, neutral, villagers, items, carts, boats, all. Actions: count [variable], kill, remove, damage <n>, heal <n>, hp <n>, speed <n>, tp <x y z>, move <dx dy dz>, push <vx vy vz>, angry, calm, burn <seconds>. Mobs live in each player\'s own game.', e: ['/entity zombie 20 kill', '/entity mobs 10 count near', '/entity pig 8 push 0 12 0'] },
+  { u: '/kill <target> [radius]', d: 'Same as /entity <target> [radius] kill.', e: ['/kill hostile 30'] },
+  { u: '/sayas <name> <text>', d: 'Host or world owner only. Sends a chat message from a made-up name, shown in brackets, like [Guide].', e: ['/sayas Guide Welcome to the arena!'] },
+  { u: '/toast <text>  /title <text> [| smaller text]  /hud <1-5> <text>', d: 'Shows text to you: a small pop-up, a big title in the middle of the screen, or one of 5 lines on the right side that keeps updating ($variables and {placeholders} stay live). /hud clear and /title clear remove them.', e: ['/title Round 1 | Fight!', '/hud 1 Coins: $coins', '/hud 2 Health: {hp}'] },
+  { u: '/xp add|levels|set <n>  /hunger <0-20>  /health <n>  /effect <speed|jump|slow|regen> <seconds>  /clear [item] [count]', d: 'Changes your own XP, hunger, health and effects, or takes items out of your inventory.', e: ['/xp levels 5', '/effect speed 30', '/clear dirt 64'] },
+  { u: '{placeholders}', d: 'Inside any command: {x} {y} {z} (the block, or you), {px} {py} {pz} (you), {me}, {player}, {hp}, {maxhp}, {hunger}, {level}, {xp}, {biome}, {height}, {time}, {day}, {dim}, {mode}, {online}, {rand}. In mod events also {message}, {args}, {arg1}-{arg9}, {mob}, {damage}.', e: ['/say I am at {x} {y} {z} in the {biome}'] },
   { u: '/help', d: 'Lists the commands in chat.', e: [] }
 ];
 function cmdManualFill(el) {
@@ -7246,7 +7541,40 @@ function broadcastChat(msg, as) {
 function cmdVars() { const w = currentWorld; if (!w) return {}; if (!w.vars || typeof w.vars !== 'object') w.vars = {}; return w.vars; }
 let cmdVarSaveT = 0;
 function cmdVarsChanged() { const n = Date.now(); if (n - cmdVarSaveT > 4000) { cmdVarSaveT = n; try { saveWorldList(); } catch (e) {} } else { clearTimeout(cmdVarsChanged.t); cmdVarsChanged.t = setTimeout(() => { try { saveWorldList(); } catch (e) {} }, 4000); } }
-function cmdSub(line) { const v = cmdVars(); return String(line).replace(/\$([A-Za-z_]\w{0,15})/g, (m, n) => (v[n.toLowerCase()] !== undefined ? String(v[n.toLowerCase()]) : '0')); }
+function cmdSub(line, ctx) {
+  const v = cmdVars();
+  let s = String(line).replace(/\$([A-Za-z_]\w{0,15})/g, (m, n) => (v[n.toLowerCase()] !== undefined ? String(v[n.toLowerCase()]) : '0'));
+  if (s.indexOf('{') >= 0) s = s.replace(/\{([a-z][a-z0-9]{0,11})\}/g, (m, n) => { const r = cmdPlace(n, ctx || {}); return r === undefined ? m : String(r); });
+  return s;
+}
+// v7.9.0: {placeholders} in command lines (command blocks, mod scripts and /hud lines)
+function cmdPlace(n, ctx) {
+  const e = ctx.ev || {};
+  const bx = ctx.block ? ctx.block[0] : Math.floor(player.x), by = ctx.block ? ctx.block[1] : Math.floor(player.y), bz = ctx.block ? ctx.block[2] : Math.floor(player.z);
+  switch (n) {
+    case 'x': return bx; case 'y': return by; case 'z': return bz;
+    case 'px': return Math.floor(player.x); case 'py': return Math.floor(player.y); case 'pz': return Math.floor(player.z);
+    case 'me': return myName();
+    case 'player': case 'sender': return e.player || myName();
+    case 'message': return e.message || '';
+    case 'args': return e.args || '';
+    case 'mob': return e.mob || '';
+    case 'damage': return e.damage || 0;
+    case 'hp': return hp; case 'maxhp': return maxHp; case 'hunger': return hunger;
+    case 'level': return xpLevel(xpTotal).lvl; case 'xp': return xpTotal;
+    case 'biome': return biomeAt(bx, bz).replace(/^The /, '');
+    case 'height': return terrainHeight(bx, bz);
+    case 'time': return Math.round(worldTime * 24000) % 24000;
+    case 'day': return dayCount;
+    case 'dim': return modDim();
+    case 'mode': return settings.mode;
+    case 'online': return MP.players.size + 1;
+    case 'rand': return 1 + Math.floor(Math.random() * 100);
+  }
+  const am = /^arg([1-9])$/.exec(n);
+  if (am) return e['arg' + am[1]] || '';
+  return undefined;
+}
 function cmdFindBlock(q) {   // block name or id -> id (0 = air), -1 when unknown
   q = String(q || '').toLowerCase().replace(/_/g, ' ').trim();
   if (q === 'air') return 0;
@@ -7319,7 +7647,47 @@ function cmdCond(t, ctx) {
     const r = cmdCmp(v === undefined ? 0 : v, t[2], t[3]);
     return r === null || t[3] === undefined ? { err: 'Usage: var <name> <op> <value>' } : { ok: r };
   }
+  // v7.9.0
+  if (k === 'mode') { const w = (t[1] || '').toLowerCase(); return w ? { ok: settings.mode === w } : { err: 'Usage: mode survival|creative|hideandseek|parkour|buildbattle' }; }
+  if (k === 'owner') return { ok: isWorldOwner() };
+  if (k === 'host') return { ok: modAuthority() };
+  if (k === 'dimension') { const w = (t[1] || '').toLowerCase(); return ['overworld', 'nether', 'end'].includes(w) ? { ok: modDim() === w } : { err: 'Usage: dimension overworld|nether|end' }; }
+  if (k === 'biome') { const w = t.slice(1).join(' ').toLowerCase(); return w ? { ok: biomeAt(bx, bz).toLowerCase().replace(/^the /, '') === w } : { err: 'Usage: biome plains|desert|nether' }; }
+  if (k === 'y' || k === 'level' || k === 'xp' || k === 'hunger' || k === 'players') {
+    const val = k === 'y' ? player.y : k === 'level' ? xpLevel(xpTotal).lvl : k === 'xp' ? xpTotal : k === 'hunger' ? hunger : MP.players.size + 1;
+    const r = cmdCmp(val, t[1], t[2]);
+    return r === null || t[2] === undefined ? { err: 'Usage: ' + k + ' <op> <number>   (ops: = != < > <= >=)' } : { ok: r };
+  }
+  if (k === 'chance') { const p = Number(t[1]); return Number.isFinite(p) ? { ok: Math.random() * 100 < p } : { err: 'Usage: chance <percent>' }; }
+  if (k === 'mobs') {   // mobs <target> <radius> <op> <number>
+    const sel = entSelect(t[1], ox, oy, oz, Number(t[2]));
+    if (sel.err) return sel;
+    const r = cmdCmp(sel.list.length, t[3], t[4]);
+    return r === null || t[4] === undefined ? { err: 'Usage: mobs <target> <radius> <op> <number>' } : { ok: r };
+  }
   return { err: 'Unknown condition "' + (t[0] || '') + '". Press Help for the list.' };
+}
+// v7.9.0: which entities a command means: a mob name, a group, villagers, items, carts or boats, within a radius
+function entSelect(tok, ox, oy, oz, r) {
+  const t = String(tok || '').toLowerCase();
+  if (!t) return { err: 'Usage: /entity <target> [radius] <action>' };
+  const R = Number.isFinite(r) && r > 0 ? Math.min(128, r) : 16;
+  const near = (e) => Math.hypot(e.x - ox, (e.y || 0) - oy, e.z - oz) <= R;
+  const mobOk = (m) => m.type !== 'dragon' && !m.isBot && !m.dead;
+  let list;
+  if (t === 'items' || t === 'item') list = drops.filter(near).map((e) => ({ e, k: 'item' }));
+  else if (t === 'carts' || t === 'minecarts') list = minecarts.filter((c) => c.type !== 'boat' && near(c)).map((e) => ({ e, k: 'cart' }));
+  else if (t === 'boats') list = minecarts.filter((c) => c.type === 'boat' && near(c)).map((e) => ({ e, k: 'cart' }));
+  else if (t === 'villagers' || t === 'villager') list = villagers.filter(near).map((e) => ({ e, k: 'vil' }));
+  else if (t === 'all') list = mobs.filter((m) => mobOk(m) && near(m)).map((e) => ({ e, k: 'mob' })).concat(villagers.filter(near).map((e) => ({ e, k: 'vil' })));
+  else {
+    let f;
+    if (t === 'mobs') f = () => true;
+    else if (t === 'hostile' || t === 'passive' || t === 'neutral') f = (m) => (m.kind || 'hostile') === t;
+    else { const mt = cmdMobType(t); if (!mt) return { err: 'Unknown target "' + tok + '". Use a mob name, mobs, hostile, passive, neutral, villagers, items, carts, boats or all.' }; f = (m) => mobName(m) === mt; }
+    list = mobs.filter((m) => mobOk(m) && f(m) && near(m)).map((e) => ({ e, k: 'mob' }));
+  }
+  return { list: list.slice(0, 200) };
 }
 // "/if cond /command" (inline) or "/if cond" (block form, only inside a script)
 function cmdSplitIf(parts) {
@@ -7330,7 +7698,7 @@ function cmdRunScript(lines, ctx) {
   const out = [], stack = [];
   const live = () => { for (const f of stack) if (!(f.els ? !f.ok : f.ok)) return false; return true; };
   for (const raw of lines) {
-    const l = cmdSub(raw);
+    const l = /^\/?hud\s/i.test(String(raw).trim()) ? String(raw).trim() : cmdSub(raw, ctx);
     const tok = l.replace(/^\//, '').trim().split(/\s+/), c = (tok[0] || '').toLowerCase();
     if (c === 'if' || c === 'unless') {
       const sp = cmdSplitIf(tok.slice(1));
@@ -7397,7 +7765,8 @@ function cmdExec(line, ctx) {
   const cmd = (parts.shift() || '').toLowerCase();
   const ox = ctx.block ? ctx.block[0] + 0.5 : player.x, oy = ctx.block ? ctx.block[1] : player.y, oz = ctx.block ? ctx.block[2] + 0.5 : player.z;
   if (!cmd) return 'Type a command, e.g. /help';
-  if (cmd === 'help') return 'Commands: ' + CMD_DOCS.map((c) => c.u).join(', ') + '. Command blocks have a full manual under Help.';
+  if (ctx.mod && MOD_NO_CMDS.has(cmd)) return 'Mods cannot use /' + cmd + '.';
+  if (cmd === 'help') return 'Commands: ' + CMD_DOCS.map((c) => c.u).join(', ') + '. Command blocks have a full manual under Help.' + (MODEV.command.size ? ' Mod commands: ' + [...MODEV.command.keys()].map((k) => '/' + k).join(', ') + '.' : '');
   if (cmd === 'say') { const t = parts.join(' ').slice(0, 120); if (!t) return 'Usage: /say <text>'; broadcastChat(t); return ''; }
   if (cmd === 'broadcast') {
     const t = parts.join(' ').slice(0, 120);
@@ -7439,7 +7808,7 @@ function cmdExec(line, ctx) {
     if (run.calls > 100) return 'Stopped: too many /call jumps in one run (100 at most).';
     const lines = cmdBlockLines(t[0], t[1], t[2]);
     if (!lines.length) return 'The command block at ' + t.join(' ') + ' is empty.';
-    return cmdRunScript(lines, { block: t, run, depth }).join('\n');
+    return cmdRunScript(lines, { block: t, run, depth, mod: ctx.mod, ev: ctx.ev }).join('\n');
   }
   if (cmd === 'time') {
     if (parts[0] !== 'set' || !parts[1]) return 'Usage: /time set <day|noon|night|midnight|0-24000>';
@@ -7503,18 +7872,44 @@ function cmdExec(line, ctx) {
     setBlock(x, y, z, id);
     return 'Block placed.';
   }
-  if (cmd === 'summon') {
-    const t = (parts[0] || '').toLowerCase();
-    if (!CMD_MOBS.includes(t)) return 'Mobs: ' + CMD_MOBS.join(', ');
-    if (MP.role === 'client') return 'Only the host can summon mobs.';
+  if (cmd === 'summon') {   // v7.9.0: also golems, villagers, mod mobs, items, minecarts and boats, and an optional x y z
+    const t = (parts[0] || '').toLowerCase().replace(/^minecraft:/, '');
     if (brawlWorld) return 'Not in this game mode.';
+    if (t === 'item') {   // /summon item <item> [count]
+      if (MP.role === 'client') return 'Only the host can summon items.';
+      let cnt = 1; const a = parts.slice(1);
+      if (a.length > 1 && /^\d+$/.test(a[a.length - 1])) cnt = +a.pop();
+      const id = cmdFindItem(a.join(' '));
+      if (!id) return a.length ? 'No item called "' + a.join(' ') + '".' : 'Usage: /summon item <item> [count]';
+      const n = Math.max(1, Math.min(576, cnt));
+      spawnDrop(ox, oy + (ctx.block ? 1.2 : 0.6), oz, id, n);
+      return 'Summoned ' + n + ' ' + itemInfo(id).name + '.';
+    }
+    let px = ox, py = oy + (ctx.block ? 1.2 : 0.1), pz = oz, at = false;
+    if (parts.length >= 5) {
+      const x = cmdCoord(parts[2], ox), y = cmdCoord(parts[3], oy), z = cmdCoord(parts[4], oz);
+      if (![x, y, z].every(Number.isFinite)) return 'Usage: /summon <mob> [count] [x y z]';
+      px = x; py = y; pz = z; at = true;
+    }
     const n = Math.max(1, Math.min(10, parts[1] ? Math.floor(Number(parts[1])) || 1 : 1));
+    if (t === 'minecart' || t === 'cart' || t === 'furnace_minecart' || t === 'boat') {   // carts and boats are shared like ones you place
+      if (minecarts.length + n > 200) return 'Too many minecarts and boats here.';
+      const ty = t === 'boat' ? 'boat' : t === 'furnace_minecart' ? 'furnace' : 'cart';
+      for (let i = 0; i < Math.min(n, 5); i++) { const c = makeCart(px + i * 1.2, py, pz, ty); c.yaw = player.yaw; minecarts.push(c); }
+      return 'Summoned ' + Math.min(n, 5) + ' ' + (ty === 'boat' ? 'boat' : ty === 'furnace' ? 'furnace minecart' : 'minecart') + '.';
+    }
+    const mt = cmdMobType(t);
+    if (!mt) return 'Mobs: ' + CMD_MOBS.concat(['golem', 'villager'], Object.keys(MOD_MOBS)).join(', ') + '. Also: item, minecart, furnace_minecart, boat.';
+    if (MP.role === 'client') return 'Only the host can summon mobs.';
+    if (mobs.length + villagers.length >= 300) return 'Too many mobs around.';
     if (ctx.run && (ctx.run.mobs += n) > 30) return 'Too many mobs in one run (30 at most).';
     for (let i = 0; i < n; i++) {
-      const a = Math.random() * 6.283, d = ctx.block ? 1.5 + Math.random() : 2.5 + Math.random() * 1.5;
-      mobs.push(makeMobOfType(t, ox + Math.cos(a) * d, oy + (ctx.block ? 1.2 : 0.1), oz + Math.sin(a) * d));
+      const a = Math.random() * 6.283, d = at ? Math.random() * 0.4 : ctx.block ? 1.5 + Math.random() : 2.5 + Math.random() * 1.5;
+      const sx = px + Math.cos(a) * d, sz = pz + Math.sin(a) * d;
+      if (mt === 'villager') villagers.push(makeVillager(sx, py, sz, sx, sz, 'villager'));
+      else { const m = makeMobOfType(mt, sx, py, sz); if (mt === 'golem') m.kind = 'neutral'; mobs.push(m); }
     }
-    return 'Summoned ' + n + ' ' + t + '.';
+    return 'Summoned ' + n + ' ' + (MOD_MOBS[mt] ? MOD_MOBS[mt].name : mt) + '.';
   }
   if (cmd === 'kick' || cmd === 'ban' || cmd === 'unban' || cmd === 'banlist') {
     if (!isWorldOwner()) return 'Only the world owner can use /' + cmd + '.';
@@ -7581,11 +7976,203 @@ function cmdExec(line, ctx) {
     if (!Number.isFinite(sec) || sec < 0.5 || sec > 3600 || !rest) return 'Usage: /after <seconds> /<command>   (0.5 to 3600 seconds)';
     cmdPending = (cmdPending || 0) + 1;
     if (cmdPending > 30) { cmdPending--; return 'Too many waiting commands (30 at most).'; }
-    const world = currentWorld, c2 = { block: ctx.block };
+    const world = currentWorld, c2 = { block: ctx.block, mod: ctx.mod, ev: ctx.ev };
     setTimeout(() => { cmdPending--; if (currentWorld !== world || !inGame) return; const m = cmdExec(rest, c2); if (m) mpToast(m); }, sec * 1000);
     return '';
   }
   if (cmd === 'heal') { hp = maxHp; hunger = 20; try { renderHearts(); } catch (e) {} return 'Healed.'; }
+  // ---------------- v7.9.0 commands (chat, command blocks and mods) ----------------
+  const bx0 = ctx.block ? ctx.block[0] : Math.floor(player.x), by0 = ctx.block ? ctx.block[1] : Math.floor(player.y), bz0 = ctx.block ? ctx.block[2] : Math.floor(player.z);
+  if (cmd === 'fill') {
+    const c = [];
+    for (let i = 0; i < 6; i++) c.push(Math.floor(cmdCoord(parts[i], [bx0, by0, bz0][i % 3])));
+    if (!c.every(Number.isFinite) || !parts[6]) return 'Usage: /fill <x1> <y1> <z1> <x2> <y2> <z2> <block> [hollow|outline|keep|replace <block>]';
+    let rest = parts.slice(6).join(' ').toLowerCase(), mode = '', from = -1;
+    const mm = /^(.*?)\s+(hollow|outline|keep)$/.exec(rest), rr = /^(.*?)\s+replace\s+(.+)$/.exec(rest);
+    if (mm) { rest = mm[1]; mode = mm[2]; }
+    else if (rr) { rest = rr[1]; mode = 'replace'; from = cmdFindBlock(rr[2]); if (from < 0) return 'No block called "' + rr[2] + '".'; }
+    const id = cmdFindBlock(rest);
+    if (id < 0) return 'No block called "' + rest + '".';
+    if (id && (isFluid(id) || id === 14)) return 'That block cannot be placed this way.';
+    if (isCloud() && currentWorld.cloudRole === 'visitor') return 'You have visitor permission in this world.';
+    const x0 = Math.min(c[0], c[3]), x1 = Math.max(c[0], c[3]), z0 = Math.min(c[2], c[5]), z1 = Math.max(c[2], c[5]);
+    const y0 = Math.max(1, Math.min(c[1], c[4])), y1 = Math.min(CHUNK_HEIGHT - 1, Math.max(c[1], c[4]));
+    if (y1 < y0) return 'That height is out of range.';
+    const vol = (x1 - x0 + 1) * (y1 - y0 + 1) * (z1 - z0 + 1);
+    if (vol > 4096) return 'That is ' + vol + ' blocks; /fill does 4096 at most.';
+    if (!chunkLoadedAt(x0, z0) || !chunkLoadedAt(x1, z1) || !chunkLoadedAt(x0, z1) || !chunkLoadedAt(x1, z0)) return 'That place is not loaded.';
+    const run = ctx.run || (ctx.run = { mobs: 0, blocks: 0 });
+    if ((run.fill = (run.fill || 0) + vol) > 16384) return 'Too many blocks filled in one run (16384 at most).';
+    let n = 0;
+    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) {
+      const edge = x === x0 || x === x1 || y === y0 || y === y1 || z === z0 || z === z1;
+      let want = id;
+      if (!edge && mode === 'hollow') want = 0;
+      else if (!edge && mode === 'outline') continue;
+      const cur = getBlock(x, y, z);
+      if ((mode === 'keep' && cur !== 0) || (mode === 'replace' && cur !== from) || cur === want) continue;
+      setBlock(x, y, z, want); n++;
+    }
+    return 'Filled ' + n + ' block' + (n === 1 ? '' : 's') + '.';
+  }
+  if (cmd === 'structure') {   // /structure <name> [x y z]: places a structure a mod in this world adds
+    const want = String(parts[0] || '').toLowerCase();
+    let key = MOD_STRUCTS[want] ? want : '';
+    if (!key && want) for (const k of Object.keys(MOD_STRUCTS)) if (k.endsWith(':' + want)) { key = k; break; }
+    if (!key) return Object.keys(MOD_STRUCTS).length ? 'Structures: ' + Object.keys(MOD_STRUCTS).join(', ') : 'No mod in this world adds structures.';
+    let x0 = bx0, y0 = by0, z0 = bz0;
+    if (parts.length >= 4) { x0 = Math.floor(cmdCoord(parts[1], bx0)); y0 = Math.floor(cmdCoord(parts[2], by0)); z0 = Math.floor(cmdCoord(parts[3], bz0)); if (![x0, y0, z0].every(Number.isFinite)) return 'Usage: /structure <name> [x y z]'; }
+    if (isCloud() && currentWorld.cloudRole === 'visitor') return 'You have visitor permission in this world.';
+    const S = MOD_STRUCTS[key];
+    if (!chunkLoadedAt(x0, z0) || !chunkLoadedAt(x0 + 15, z0 + 15)) return 'That place is not loaded.';
+    const run = ctx.run || (ctx.run = { mobs: 0, blocks: 0 });
+    if ((run.fill = (run.fill || 0) + 4096) > 16384) return 'Too many blocks placed in one run.';
+    let n = 0;
+    S.layers.forEach((L, li) => L.forEach((row, ri) => { for (let ci = 0; ci < row.length; ci++) {
+      const ch = row[ci]; if (ch === '.' || ch === ' ') continue;
+      const x = x0 + ci, y = y0 + li, z = z0 + ri;
+      if (y < 1 || y >= CHUNK_HEIGHT || getBlock(x, y, z) === S.pal[ch]) continue;
+      setBlock(x, y, z, S.pal[ch]); n++;
+    } }));
+    return 'Built ' + key + ' (' + n + ' blocks).';
+  }
+  if (cmd === 'entity' || cmd === 'kill') {   // /entity <target> [radius] <action> [values]   /kill <target> [radius]
+    let i = 1, r = 16;
+    if (parts[1] !== undefined && /^\d+(\.\d+)?$/.test(parts[1])) { r = Number(parts[1]); i = 2; }
+    const act = cmd === 'kill' ? 'kill' : (parts[i] || '').toLowerCase(), args = parts.slice(i + 1);
+    if (!parts[0] || !act) return cmd === 'kill' ? 'Usage: /kill <target> [radius]' : 'Usage: /entity <target> [radius] <action>   (count, kill, remove, damage, heal, hp, speed, tp, move, push, angry, calm, burn)';
+    const sel = entSelect(parts[0], ox, oy, oz, r);
+    if (sel.err) return sel.err;
+    const L = sel.list;
+    if (act === 'count') {
+      if (args[0]) {
+        const nm = args[0].toLowerCase(), v = cmdVars();
+        if (!/^[a-z_]\w{0,15}$/.test(nm)) return 'Usage: /entity <target> [radius] count [variable]';
+        if (!(nm in v) && Object.keys(v).length >= 50) return 'Too many variables (50 at most).';
+        v[nm] = L.length; cmdVarsChanged();
+      }
+      return L.length + ' found.';
+    }
+    const nA = (k, lo, hi) => { const v = Number(args[k]); return Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : NaN; };
+    let pos = null;
+    if (act === 'tp' || act === 'move' || act === 'push') {
+      pos = [0, 1, 2].map((k) => act === 'tp' ? cmdCoord(args[k], [ox, oy, oz][k]) : nA(k, -64, 64));
+      if (!pos.every(Number.isFinite)) return 'Usage: /entity <target> [radius] ' + act + ' <x> <y> <z>';
+      if (act === 'push') pos = pos.map((v) => Math.max(-30, Math.min(30, v)));
+    }
+    const val = ['damage', 'heal', 'hp', 'speed', 'burn'].includes(act) ? nA(0, act === 'speed' ? 0.1 : 0, act === 'burn' ? 60 : 500) : 0;
+    if (Number.isNaN(val)) return 'Usage: /entity <target> [radius] ' + act + ' <number>';
+    const known = ['kill', 'remove', 'damage', 'heal', 'hp', 'speed', 'tp', 'move', 'push', 'angry', 'calm', 'burn'];
+    if (!known.includes(act)) return 'Unknown action "' + act + '". Actions: count, ' + known.join(', ') + '.';
+    let n = 0;
+    for (const { e, k } of L) {
+      if (k === 'mob') {
+        if (e.dead || mobs.indexOf(e) < 0) continue;
+        if (act === 'kill') { e.hp = 0; killMob(e); }
+        else if (act === 'remove') { e.dead = true; mobs.splice(mobs.indexOf(e), 1); }
+        else if (act === 'damage') { e.hp -= val; e.flash = 0.25; if (e.hp <= 0) killMob(e); }
+        else if (act === 'heal') e.hp = Math.min(500, e.hp + val);
+        else if (act === 'hp') { e.hp = Math.max(1, val); }
+        else if (act === 'speed') e.speed = val;
+        else if (act === 'angry') { e.angry = 30; e.panic = 0; }
+        else if (act === 'calm') { e.angry = 0; e.panic = 0; }
+        else if (act === 'burn') setMobFire(e, val);
+        else if (act === 'tp') { e.x = pos[0]; e.y = pos[1]; e.z = pos[2]; e.vx = e.vy = e.vz = 0; }
+        else if (act === 'move') { e.x += pos[0]; e.y += pos[1]; e.z += pos[2]; }
+        else if (act === 'push') { e.vx = pos[0]; e.vy = pos[1]; e.vz = pos[2]; e.kb = 0.35; e.onGround = false; }
+      } else if (k === 'vil') {
+        if (villagers.indexOf(e) < 0) continue;
+        if (act === 'kill') villagerDie(e);
+        else if (act === 'remove') villagers.splice(villagers.indexOf(e), 1);
+        else if (act === 'damage') { e.hp -= val; e.flash = 0.25; if (e.hp <= 0) villagerDie(e); }
+        else if (act === 'heal') e.hp = Math.min(500, e.hp + val);
+        else if (act === 'hp') e.hp = Math.max(1, val);
+        else if (act === 'tp') { e.x = pos[0]; e.y = pos[1]; e.z = pos[2]; e.vx = e.vy = e.vz = 0; e.homeX = e.x; e.homeZ = e.z; }
+        else if (act === 'move') { e.x += pos[0]; e.y += pos[1]; e.z += pos[2]; e.homeX = e.x; e.homeZ = e.z; }
+        else if (act === 'push') { e.vx = pos[0]; e.vy = pos[1]; e.vz = pos[2]; e.kb = 0.35; }
+        else continue;
+      } else if (k === 'item') {
+        const di = drops.indexOf(e); if (di < 0) continue;
+        if (act === 'kill' || act === 'remove') drops.splice(di, 1);
+        else if (act === 'tp') { e.x = pos[0]; e.y = pos[1]; e.z = pos[2]; }
+        else if (act === 'move') { e.x += pos[0]; e.y += pos[1]; e.z += pos[2]; }
+        else continue;
+      } else {   // carts and boats go through the same paths as breaking or pushing one, so everyone sees it
+        if (minecarts.indexOf(e) < 0) continue;
+        if (act === 'kill') removeCart(e);
+        else if (act === 'remove') { cartRemoved(e); cartDropSilent(e); }
+        else if (act === 'push') { claimCart(e); e.vx = pos[0]; e.vz = pos[2]; }
+        else if (act === 'tp') { claimCart(e); e.x = pos[0]; e.y = pos[1]; e.z = pos[2]; e.vx = e.vz = 0; }
+        else continue;
+      }
+      n++;
+    }
+    const verb = { kill: 'Killed', remove: 'Removed', damage: 'Damaged', tp: 'Moved', move: 'Moved', push: 'Pushed' }[act] || 'Changed';
+    return verb + ' ' + n + '.';
+  }
+  if (cmd === 'sayas') {   // a message under another name, shown in brackets so it can't pass for a real player
+    const nm = String(parts[0] || '').replace(/[^A-Za-z0-9_\-]/g, '').slice(0, 16), t = parts.slice(1).join(' ').slice(0, 120);
+    if (!nm || !t) return 'Usage: /sayas <name> <text>';
+    if (MP.role === 'client' || (isCloud() && currentWorld.cloudRole !== 'owner')) return 'Only the host or the world owner can send messages under another name.';
+    broadcastChat(t, '[' + nm + ']');
+    return '';
+  }
+  if (cmd === 'toast') { const t = parts.join(' ').slice(0, 120); if (!t) return 'Usage: /toast <text>'; mpToast(t); return ''; }
+  if (cmd === 'title') {
+    const t = parts.join(' ').slice(0, 160);
+    if (!t) return 'Usage: /title <text> [| smaller text]   or   /title clear';
+    if (t.toLowerCase() === 'clear') { modTitleT = 0.0001; return ''; }
+    const [a, b] = t.split('|');
+    modTitleShow(a.trim().slice(0, 60), (b || '').trim().slice(0, 90), 3.5);
+    return '';
+  }
+  if (cmd === 'hud') {   // /hud <1-5> <text>   /hud <1-5> clear   /hud clear
+    if ((parts[0] || '').toLowerCase() === 'clear') { for (let i = 0; i < modHudLines.length; i++) modHudLines[i] = ''; modHudT = 0; return ''; }
+    const slot = Math.floor(Number(parts[0]));
+    if (!(slot >= 1 && slot <= 5) || !parts[1]) return 'Usage: /hud <1-5> <text>   (use $variables and {placeholders}; /hud <1-5> clear removes a line)';
+    const t = parts.slice(1).join(' ');
+    modHudLines[slot - 1] = t.toLowerCase() === 'clear' ? '' : t.slice(0, 80);
+    modHudT = 0;
+    return '';
+  }
+  if (cmd === 'xp') {   // /xp add <n>   /xp levels <n>   /xp set <n>
+    const how = (parts[0] || '').toLowerCase(), v = Math.round(Number(parts[1]));
+    if (!['add', 'levels', 'set'].includes(how) || !Number.isFinite(v)) return 'Usage: /xp add <points>   /xp levels <levels>   /xp set <points>';
+    if (!xpOn()) return 'There is no XP in this game mode.';
+    if (how === 'set') xpTotal = xpLoad(v);
+    else if (how === 'add') { if (v > 0) giveXp(v); else xpTotal = xpLoad(xpTotal + v); }
+    else { const l = xpLevel(xpTotal).lvl; if (v > 0) giveXp(xpAt(Math.min(1000, l + v)) - xpAt(l)); else spendLevels(-v); }
+    renderHearts();
+    return 'XP is now level ' + xpLevel(xpTotal).lvl + '.';
+  }
+  if (cmd === 'hunger') { const v = Math.round(Number(parts[0])); if (!Number.isFinite(v)) return 'Usage: /hunger <0-20>'; hunger = Math.max(0, Math.min(20, v)); renderHearts(); return 'Hunger set to ' + hunger + '.'; }
+  if (cmd === 'health') { const v = Math.round(Number(parts[0])); if (!Number.isFinite(v)) return 'Usage: /health <1-' + maxHp + '>'; if (deadTimer > 0) return 'You are dead.'; hp = Math.max(1, Math.min(maxHp, v)); renderHearts(); return 'Health set to ' + hp + '.'; }
+  if (cmd === 'effect') {   // /effect <speed|jump|slow|regen> <seconds>   /effect clear
+    const k = (parts[0] || '').toLowerCase();
+    if (k === 'clear') { modFx = {}; return 'Effects cleared.'; }
+    const sec = Number(parts[1]);
+    if (!MOD_FX.includes(k) || !Number.isFinite(sec)) return 'Usage: /effect <' + MOD_FX.join('|') + '> <seconds>   or   /effect clear';
+    modFx[k] = performance.now() / 1000 + Math.max(1, Math.min(600, sec));
+    return 'Effect ' + k + ' for ' + Math.round(Math.max(1, Math.min(600, sec))) + ' s.';
+  }
+  if (cmd === 'clear') {   // /clear [item] [count]: takes items out of your inventory
+    let cnt = Infinity; const a = parts.slice();
+    if (a.length > 1 && /^\d+$/.test(a[a.length - 1])) cnt = +a.pop();
+    const id = a.length ? cmdFindItem(a.join(' ')) : 0;
+    if (a.length && !id) return 'No item called "' + a.join(' ') + '".';
+    let n = 0;
+    for (let i = 0; i < inv.length && n < cnt; i++) {
+      const sl = inv[i]; if (!sl.id || (id && sl.id !== id)) continue;
+      const take = Math.min(sl.count, cnt - n); n += take; sl.count -= take;
+      if (sl.count <= 0) inv[i] = emptySlot();
+    }
+    renderHotbar(); try { if (screen === 'inv') renderInv(); } catch (e) {}
+    return 'Cleared ' + n + ' item' + (n === 1 ? '' : 's') + '.';
+  }
+  if (MODEV.command.has(cmd)) {   // a mod's own command, run by a command block or another mod
+    modCmdRun(cmd, parts.join(' '), { x: Math.floor(ox), y: Math.floor(oy), z: Math.floor(oz), ev: ctx.ev ? { player: ctx.ev.player } : {} });
+    return '';
+  }
   return 'Unknown command "/' + cmd + '". Try /help';
 }
 function chunkLoadedAt(x, z) { return getBlock(x, 1, z) !== undefined && Number.isFinite(getBlock(x, 1, z)); }
@@ -7625,13 +8212,20 @@ function chatSend() {
   chatLast = Date.now();
   if (msg[0] === '/') {
     $('chatIn').value = '';
+    const mc = msg.slice(1).trim().split(/\s+/);
+    if (MODEV.command.has((mc[0] || '').toLowerCase())) { modCmdRun(mc[0].toLowerCase(), mc.slice(1).join(' ')); return; }   // v7.9.0: mod commands work for everyone
     const out = cmdAllowedHere() || msg.toLowerCase().startsWith('/help') ? cmdExec(msg) : 'Commands need creative mode, or you must be the world owner.';
     if (out) chatPost('Server', out);
     return;
   }
+  if (modChatOut(msg)) { $('chatIn').value = ''; return; }   // v7.9.0: a mod's "chat" event stopped it
+  if (modListensChat() && !isCloud() && !(MP.role === 'host' && MP.conns.size) && !(MP.role === 'client' && MP.hostConn)) {   // nobody else here, but a chat mod hears you
+    $('chatIn').value = ''; chatPost(myName(), msg); modChatHeard(myName(), msg); return;
+  }
   if (!isCloud() && MP.role === 'none') { chatPost('Server', 'Nobody else is here to hear that. Type /help for commands.'); $('chatIn').value = ''; return; }
   chatUpPush(msg);
   if (MP.role === 'host' && MP.conns.size) {
+    if (modChatHeard(myName(), msg)) { $('chatIn').value = ''; return; }
     chatPost(myName(), msg);
     const out = { t: 'chat', n: myName(), m: msg };
     for (const c of MP.conns.values()) { try { c.send(out); } catch (e) {} }
@@ -7641,6 +8235,7 @@ function chatSend() {
   } else if (isCloud() && currentWorld.cloudRole !== 'visitor') {
     chatPost(myName(), msg);
     cloudReq(CLOUD_API, '/api/worlds/' + currentWorld.cid + '/signs', 'POST', { signs: [{ coords: '~c_' + settings.pid, value: JSON.stringify({ n: myName(), m: msg, t: Date.now() }) }] }, currentWorld.ownerToken || currentWorld.cloudToken).catch(() => mpToast('Message could not be sent'));
+    modChatHeard(myName(), msg);
   } else { mpToast("Nobody else is connected, so nobody would see that."); }
   // stay open for the next message: clear the box and keep typing until the player clicks elsewhere
   $('chatIn').value = '';
@@ -7653,6 +8248,7 @@ function cloudChat(pid, v) {
   cloudChatSeen.set(pid, v.t);
   if (v.t < chatJoinAt - 2000 || Date.now() - v.t > 60000) return;
   chatPost(String(v.n || 'Player').slice(0, 16), String(v.m).slice(0, 120));
+  modChatHeard(String(v.n || 'Player').slice(0, 16), String(v.m).slice(0, 120));   // v7.9.0 (cloud: it was already delivered, so it can't be stopped)
 }
 $('chatIn').addEventListener('keydown', (e) => { if ($('chatIn').readOnly) return; e.stopPropagation(); if (e.key === 'Enter') chatSend(); else if (e.key === 'Escape') closeScreen(); });
 $('chatIn').addEventListener('keyup', (e) => { if (!$('chatIn').readOnly) e.stopPropagation(); });
@@ -7794,7 +8390,7 @@ function mpHostDrop(conn) {
   MP.conns.delete(conn.peer);
   const p = MP.players.get(conn.peer);
   MP.players.delete(conn.peer);
-  if (p) mpToast(p.name + ' left');
+  if (p) { mpToast(p.name + ' left'); modEmit('player_leave', modPlayerCtx({ player: p.name })); }
 }
 
 function mpHostMsg(conn, m) {
@@ -7832,6 +8428,7 @@ function mpHostMsg(conn, m) {
     if (settings.mode === 'parkour') { try { conn.send(pkMsg()); } catch (e) {} }
     if (settings.mode === 'buildbattle') { bbAssign(); try { conn.send(bbMsg()); } catch (e) {} }
     mpToast(name + ' joined');
+    setTimeout(() => modEmit('player_join', modPlayerCtx({ player: name })), 1500);   // v7.9.0: after their world has arrived
   } else if (m.t === 'pos') {
     const p = MP.players.get(conn.peer);
     if (p) { p.x = num(m.x); p.y = num(m.y); p.z = num(m.z); p.yaw = num(m.yaw); p.pitch = num(m.pitch); p.dim = m.d === 1 ? 1 : 0; p.held = num(m.h) | 0; p.cart = m.c === 3 ? 3 : m.c === 2 ? 2 : m.c === 1 ? 1 : 0; p.sleep = m.s === 1; p.armor = armorClean(m.a); p.look = lookClean(m.lk); }
@@ -7859,6 +8456,7 @@ function mpHostMsg(conn, m) {
     const p = MP.players.get(conn.peer);
     const msg = String(m.m || '').slice(0, 120);
     if (!p || !msg) return;
+    if (modChatHeard(p.name, msg)) return;   // v7.9.0: the host's mod stopped it, so it isn't passed on
     chatPost(p.name, msg);
     const out = { t: 'chat', n: p.name, m: msg };
     for (const [id, c] of MP.conns) if (id !== conn.peer) { try { c.send(out); } catch (e) {} }
@@ -8580,7 +9178,7 @@ function mpFinishJoin() {
     settings.keepInv = wl.ki === true;
   }
   cavesOn = wl.caves === true;
-  if (!isCloud()) modsApply(wl.mods, wl.modIds);
+  if (!isCloud()) { modsApply(wl.mods, wl.modIds); setTimeout(() => { if (inGame && MP.role === 'client') modEmit('start', modPlayerCtx()); }, 1500); }
   hsVar = Number.isFinite(wl.hv) ? wl.hv | 0 : 0; hsRandom = false;
   hsMap = settings.mode === 'hideandseek' && HS_MAPS[Number(wl.hs) | 0] ? Number(wl.hs) | 0 : 0;
   pkRandom = false; PK.phase = 'lobby'; PK.shown = 'lobby';
@@ -11152,6 +11750,7 @@ function touchingCactus() {
 // What last hurt you, so the death screen can say how you died
 let deathCause = { text: '', t: 0 };
 function mobCause(m) {
+  if (m && m.modName) return 'were killed by a ' + m.modName;   // v7.9.0
   const k = (m && (m.skin || m.type)) || 'monster';
   if (k === 'skeleton' || k === 'archer') return 'were shot by a skeleton';
   if (k === 'creeper' || k === 'bomber') return 'were blown up by a creeper';
@@ -11181,6 +11780,7 @@ function damagePlayer(amount, ignoreArmor, cause, kind) {
   f.style.opacity = 1;
   setTimeout(() => { f.style.opacity = 0; }, 120);
   renderHearts();
+  if (modHasEv && MODEV.hurt.length) modEmit('hurt', modPlayerCtx({ damage: String(amount) }));   // v7.9.0 (a mod may heal you here)
   if (hp <= 0) die();
 }
 let deathOutcome = 'respawn', pendingReset = false;
@@ -11189,6 +11789,7 @@ function die() {
   deadTimer = 3;
   const howLine = deathCause.text && performance.now() - deathCause.t < 8000 ? 'You ' + deathCause.text + '. ' : '';
   deathCause = { text: '', t: 0 };
+  if (modHasEv && MODEV.death.length) modEmit('death', modPlayerCtx({ message: howLine.trim() }));   // v7.9.0
   if (ridingCart) dismountCart();
   mouseHeld = false;
   resetMining();
@@ -11268,6 +11869,7 @@ function respawn() {
   document.getElementById('death').style.display = 'none';
   renderHearts();
   saveWorld();
+  if (modHasEv && MODEV.respawn.length) modEmit('respawn', modPlayerCtx());   // v7.9.0
 }
 function updateSurvival(dt) {
   if (deadTimer > 0) {
@@ -11563,6 +12165,7 @@ const MOB_KINDS = {
   wolf:    { kind: 'neutral', hp: 10, hw: 0.3,  hh: 0.85, speed: 3.6, dmg: 4 }
 };
 function makeMobOfType(t, x, y, z) {
+  if (MOD_MOBS[t]) return modMakeMob(t, x, y, z);   // v7.9.0
   const m = makeZombie(x, y, z);
   if (MOB_KINDS[t]) { Object.assign(m, MOB_KINDS[t]); m.type = t; return m; }
   m.kind = 'hostile';
@@ -11614,6 +12217,7 @@ function attackMob(m, arrowDmg, arrow) {
   m.flash = 0.25;
   const dx = m.x - player.x, dz = m.z - player.z, d = Math.hypot(dx, dz) || 1;
   m.vx = dx / d * 6 * kbm; m.vz = dz / d * 6 * kbm; m.vy = 4.5; m.kb = 0.35;
+  if (modHasEv && MODEV.mob_hurt.length) { const nm = mobName(m); modEmit('mob_hurt', modCtx(m.x, m.y, m.z, { mob: nm, damage: String(arrowDmg || dmg) }), modMobTest(nm)); }   // v7.9.0
   if (m.hp <= 0) killMob(m);
 }
 // ----- TNT: lit with Flint and Steel, by redstone power, or by another blast. 4 second fuse, then a sphere of destroyed blocks -----
@@ -11736,15 +12340,22 @@ function updateTnts(dt) {
   }
 }
 function killMob(m) {
+  if (m.dead) return;   // v7.9.0: a mob only dies once (a mod may have removed it already)
+  m.dead = true;
   achKill(m);
   if (m.pHit && performance.now() - m.pHit < 8000) giveXp(mobXp(m));   // v7.7.0: XP when you killed it (or it died soon after you hit it)
   const lootL = Math.max(0, Math.min(3, m.loot | 0));
   const i = mobs.indexOf(m);
   if (i >= 0) mobs.splice(i, 1);
+  if (modHasEv && (MODEV.mob_death.length || MODEV.kill.length)) {   // v7.9.0
+    const nm = mobName(m), t = modMobTest(nm);
+    modEmit('mob_death', modCtx(m.x, m.y, m.z, { mob: nm }), t);
+    if (m.pHit && performance.now() - m.pHit < 8000) modEmit('kill', modCtx(m.x, m.y, m.z, { mob: nm }), t);
+  }
   if (m.type === 'dragon') { endWin(); return; }
   if (arenaWorld) { if (m.isBot) arenaBotKill(m); return; }
   if (brawlWorld) { brawlKill(m); return; }
-  const DR = MOB_DROPS[m.skin || m.type];
+  const DR = m.modDrops || MOB_DROPS[m.skin || m.type];
   if (DR) {
     if (isSurvival()) for (const [id, lo, hi, ch] of DR) if (Math.random() < Math.min(1, ch + 0.05 * lootL)) spawnDrop(m.x, m.y + 0.6, m.z, Array.isArray(id) ? id[Math.floor(Math.random() * id.length)] : id, lo + Math.floor(Math.random() * (hi + lootL - lo + 1)));
     return;
@@ -11845,7 +12456,7 @@ function updateMobs(dt) {
     m.kb -= dt;
 
     // Every hostile mob (zombies, skeletons, creepers, spiders) dies at dawn, in the shade or not
-    if (!netherMode && !brawlWorld && !m.end && !m.egg && (!m.kind || m.kind === 'hostile') && dayL > 0.5) {
+    if (!netherMode && !brawlWorld && !m.end && !m.egg && !m.noBurn && (!m.kind || m.kind === 'hostile') && dayL > 0.5) {
       m.burn += dt;
       if (m.burn >= 1) {
         m.burn = 0; m.hp -= 4; m.flash = 0.25;
@@ -12054,8 +12665,9 @@ function eggPackHere() {
 function eggUnpack(list) {
   if (!Array.isArray(list)) return;
   for (const q of list.slice(0, 300)) {
-    if (!Array.isArray(q) || !SPAWN_EGGS.some(e => e[0] === q[0]) || !q.slice(1, 4).every(Number.isFinite)) continue;
-    if (settings.difficulty === 'peaceful' && !MOB_KINDS[q[0]] && q[0] !== 'villager' && q[0] !== 'golem') continue;
+    const md = MOD_MOBS[q && q[0]];   // v7.9.0: a mod's mob with "keep": true is saved the same way
+    if (!Array.isArray(q) || !(SPAWN_EGGS.some(e => e[0] === q[0]) || md) || !q.slice(1, 4).every(Number.isFinite)) continue;
+    if (settings.difficulty === 'peaceful' && (md ? (md.behavior || (MOB_KINDS[md.base] || md.base === 'golem' ? 'passive' : 'hostile')) === 'hostile' : !MOB_KINDS[q[0]] && q[0] !== 'villager' && q[0] !== 'golem')) continue;
     if (q[0] === 'villager' && netherMode) continue;
     if (!settings.mobs && q[0] !== 'villager') continue;
     eggSpawn(q[0], q[1], q[2], q[3], +q[4] || 0);
