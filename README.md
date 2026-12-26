@@ -6,6 +6,13 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v7.4.0
+- **Pistons and Sticky Pistons.** Power one with redstone (a lever, redstone dust, a button, a pressure plate or a power block) and it pushes up to 12 blocks in a line. When the power stops it pulls back. A Sticky Piston also pulls the block in front of it back with it.
+- A piston faces the way you look when you place it (up, down or any side), so it pushes away from you.
+- Obsidian, chests, furnaces, crafting tables, command blocks, beds, portals and extended pistons can't be pushed. Torches, redstone dust, levers, doors, signs, crops and other thin blocks pop off when pushed (in Survival they drop as items). Water and lava in the way get replaced.
+- Craft a **Piston** on a Crafting Table from 3 planks on top, cobblestone with an iron ingot in the middle row, and cobblestone with redstone dust in the bottom middle. Put clay on top of a piston to make a **Sticky Piston**. Both are in the Creative inventory too.
+- Pistons save with your world and work in multiplayer and cloud worlds. Breaking either part of a piston drops the piston.
+
 ### v7.3.2
 - Hide & Seek: seekers can no longer tag hiders through walls. The host checks this too.
 - Hide & Seek: on a fixed map, everyone now starts a round at the map's spawn, not just the host.

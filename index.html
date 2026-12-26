@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v7.3.2</title>
+<title>MinecraftZ v7.4.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -671,6 +671,10 @@ Object.assign(TILE, {   // v6.0.0: farming (rows 38-41)
   SEEDS: 319, WHEAT_I: 320, BREAD: 321, CARROT_I: 322, POTATO_I: 323, BAKED_POTATO: 324,
   END_STONE: 329, ENDER_EYE: 330, GOLEM_SKIN: 331, GOLEM_FACE: 332, DRAGON_SKIN: 333, DRAGON_FACE: 334, DRAGON_WING: 335, BOW: 336, ARROW_I: 337, EGG0: 338,
   HOE_W: 325, HOE_S: 326, HOE_I: 327, HOE_D: 328
+});
+Object.assign(TILE, {   // v7.4.0: pistons (row 43-44)
+  PST_FRONT: 349, PST_STICKY: 350, PST_BACK: 351, PST_INNER: 352,
+  PST_SIDE_U: 353, PST_SIDE_D: 354, PST_SIDE_L: 355, PST_SIDE_R: 356, PST_SIDE_X: 357, PST_STICKY_ICON: 358
 });
 // Fluids: 90 water source, 91-97 flowing water (distance from the source), 98 falling water;
 // 100 lava source, 101-103 flowing lava, 104 falling lava
@@ -1441,6 +1445,27 @@ atlasCanvas.height = ROWS * T;
     return flintPal[c] || [0, 0, 0, 0];
   });
 
+  // ---- v7.4.0: pistons ----
+  // A side tile has the wooden band on the edge next to the pushing face (u/d/l/r), so the band sits at the front whichever way it faces
+  const pstSide = (tile, edge, band) => paint(tile, (x, y) => {
+    const t = edge === 'u' ? y : edge === 'd' ? 15 - y : edge === 'l' ? x : edge === 'r' ? 15 - x : 99;
+    if (t < 4) return band(t);
+    const n = jit(9), sp = rnd() < 0.12 ? -26 : 0, rim = (x === 0 || y === 0 || x === 15 || y === 15) ? -30 : 0;
+    const v = 122 + n + sp + rim; return [v, v, v + 4];
+  });
+  const pstWood = (t) => { const n = jit(7); return t === 3 ? [112 + n, 84 + n, 46 + n] : [178 + n, 142 + n, 88 + n * 0.8]; };
+  const pstSlime = (t) => { const n = jit(10); return t === 3 ? [70 + n, 120 + n, 52 + n] : [116 + n, 186 + n, 92 + n]; };
+  pstSide(TILE.PST_SIDE_U, 'u', pstWood);
+  pstSide(TILE.PST_SIDE_D, 'd', pstWood);
+  pstSide(TILE.PST_SIDE_L, 'l', pstWood);
+  pstSide(TILE.PST_SIDE_R, 'r', pstWood);
+  pstSide(TILE.PST_SIDE_X, '-', pstWood);
+  pstSide(TILE.PST_STICKY_ICON, 'u', pstSlime);
+  paint(TILE.PST_FRONT, (x, y) => { const n = jit(7); if (x === 0 || y === 0 || x === 15 || y === 15) return [110 + n, 82 + n, 44 + n]; if (y % 5 === 4) return [132 + n, 100 + n, 58 + n]; return [178 + n, 142 + n, 88 + n * 0.8]; });
+  paint(TILE.PST_STICKY, (x, y) => { const n = jit(8); if (x <= 1 || y <= 1 || x >= 14 || y >= 14) return [150 + n, 116 + n, 70 + n]; const sp = (x * 5 + y * 3) % 7 === 0 ? 26 : 0; return [96 + n + sp, 168 + n + sp, 80 + n + sp]; });
+  paint(TILE.PST_BACK, (x, y) => { const n = jit(8); if (x === 0 || y === 0 || x === 15 || y === 15) return [80 + n, 80 + n, 84 + n]; if (x >= 5 && x <= 10 && y >= 5 && y <= 10) return (x === 5 || x === 10 || y === 5 || y === 10) ? [70 + n, 70 + n, 74 + n] : [104 + n, 104 + n, 108 + n]; return [124 + n, 124 + n, 128 + n]; });
+  paint(TILE.PST_INNER, (x, y) => { const n = jit(8); if (x >= 6 && x <= 9 && y >= 6 && y <= 9) return [172 + n, 138 + n, 84 + n]; if (x === 0 || y === 0 || x === 15 || y === 15) return [70 + n, 70 + n, 74 + n]; return [96 + n, 96 + n, 100 + n]; });
+
   ctx.putImageData(img, 0, 0);
 })();
 
@@ -1580,8 +1605,9 @@ const chestKeyOk = (k) => typeof k === 'string' && /^-?\d+,\d+,-?\d+$/.test(k);
 const isLever = (id) => id >= 152 && id <= 161;
 const isDust = (id) => id >= 170 && id <= 185;
 const isLamp = (id) => id === 186 || id === 187;
-const isRsConsumer = (id) => isDoor(id) || isTrap(id) || isLamp(id) || id === 165 || id === 252 || id === 253;
-const rsConn = (id) => isDust(id) || isLever(id) || isLamp(id) || isDoor(id) || isTrap(id) || isModSrc(id);
+const PST = 251, PST_ITEM = 274, PST_STICKY_ITEM = 275;   // v7.4.0: piston block (every part) and the two piston items
+const isRsConsumer = (id) => isDoor(id) || isTrap(id) || isLamp(id) || id === 165 || id === 252 || id === 253 || id === PST;
+const rsConn = (id) => isDust(id) || isLever(id) || isLamp(id) || isDoor(id) || isTrap(id) || isModSrc(id) || id === PST;
 BLOCK_MAP[151] = { id: 151, name: 'Lever', top: TILE.LOG_SIDE, side: TILE.LOG_SIDE, bot: TILE.LOG_SIDE, icon: TILE.LEVER_ICON, solid: false, transparent: true, hidden: true };
 BLOCK_MAP[188] = { id: 188, name: 'Redstone Dust', top: TILE.DUST_ON, side: TILE.DUST_ON, bot: TILE.DUST_ON, icon: TILE.DUST_ICON, solid: false, transparent: true, hidden: true };
 for (let i = 152; i <= 161; i++) BLOCK_MAP[i] = Object.assign({}, BLOCK_MAP[151], { id: i });
@@ -1618,6 +1644,7 @@ function rsEval(a, b, c) {
   const id = getBlock(a, b, c);
   if (id === 186 || id === 187) { const P = rsPowered(a, b, c); if (P && id === 186) setBlock(a, b, c, 187); else if (!P && id === 187) setBlock(a, b, c, 186); }
   else if (id === 165) { if (rsPowered(a, b, c)) igniteTnt(a, b, c); }
+  else if (id === PST) pistonEval(a, b, c);
   else if (id === 252 || id === 253) {   // command block: runs its command each time it gets power
     const P = rsPowered(a, b, c);
     if (P && id === 252) { setBlock(a, b, c, 253); cmdBlockRun(a, b, c); } else if (!P && id === 253) setBlock(a, b, c, 252);
@@ -1656,6 +1683,217 @@ function rsUpdate(x, y, z) {
   } finally { rsBusy = false; }
 }
 
+// ====================== PISTONS (v7.4.0) ======================
+// Every piston part is block 251. Which way it pushes, whether it is sticky, and whether the cell is the base or the head
+// are kept in the same per-block store as sign text ("#pst N", N = facing*4 + sticky*2 + head), so a piston saves, loads,
+// syncs in multiplayer and goes to cloud worlds exactly like a sign. Facing follows RS_D6: 0 +x, 1 -x, 2 up, 3 down, 4 +z, 5 -z.
+// A base is extended when the cell in front of it holds its head. Power is checked like a lamp's (rsPowered).
+BLOCK_MAP[PST] = { id: PST, name: 'Piston', top: TILE.PST_SIDE_X, side: TILE.PST_SIDE_X, bot: TILE.PST_SIDE_X, icon: TILE.PST_SIDE_U, solid: true, transparent: true, hidden: true };
+const PST_PUSH_MAX = 12;
+function pstGet(x, y, z) {
+  const s = signs.get(x + ',' + y + ',' + z);
+  if (!s || typeof s.text !== 'string' || !s.text.startsWith('#pst ')) return null;
+  const c = parseInt(s.text.slice(5), 10);
+  if (!(c >= 0 && c < 24)) return null;
+  return { f: c >> 2, sticky: (c >> 1) & 1, head: c & 1 };
+}
+function pstSet(x, y, z, f, sticky, head) {
+  signs.set(x + ',' + y + ',' + z, { text: '#pst ' + (f * 4 + (sticky ? 2 : 0) + (head ? 1 : 0)), face: 0 });
+  mpSendSign(x, y, z);
+  markChunkDirty(Math.floor(x / CHUNK_SIZE), Math.floor(z / CHUNK_SIZE));
+  worldDirty = true;
+}
+function pstHeadAt(x, y, z, f) {
+  if (getBlock(x, y, z) !== PST) return false;
+  const m = pstGet(x, y, z);
+  return !!m && m.head === 1 && m.f === f;
+}
+function pstIsExt(x, y, z, f) { const d = RS_D6[f]; return pstHeadAt(x + d[0], y + d[1], z + d[2], f); }
+const pstCanEdit = (x, y, z) => !(bbWorld && !BB.bypass && !bbCanEdit(x, y, z));
+// what a push does to the block in a cell: 'air' (room to move into), 'move', 'break' (it pops off, like torches and dust) or 'stop'
+function pstKind(x, y, z) {
+  if (y < 1 || y >= CHUNK_HEIGHT) return 'stop';
+  const id = getBlock(x, y, z);
+  if (id === 0) return 'air';
+  if (isFluid(id)) return 'break';
+  if (id === PST) { const m = pstGet(x, y, z); return !m || m.head || pstIsExt(x, y, z, m.f) ? 'stop' : 'move'; }
+  if (id === 53 || id === 113 || isChestLike(id) || isCmdBlk(id) || isBed(id) || id === CRAFT_TABLE) return 'stop';
+  if (id >= MOD_ID_LO && MODB[id]) { const k = MODB[id].kind; if (k === 'table') return 'stop'; if (k === 'plate' || k === 'button') return 'break'; }
+  const b = BLOCK_MAP[id];
+  if (!b) return 'stop';
+  if (!b.solid || isDoor(id) || isTrap(id) || id === 14 || id === 12) return 'break';
+  return 'move';
+}
+function pstBreak(x, y, z) {
+  const id = getBlock(x, y, z);
+  if (isDoor(id)) { const oy = id >= 129 ? y - 1 : y + 1; if (isDoor(getBlock(x, oy, z))) setBlock(x, oy, z, 0); }
+  setBlock(x, y, z, 0);
+  if (!isSurvival() || isFluid(id)) return;
+  if (isCrop(id)) { farmHarvest(id, x, y, z); return; }
+  if (DROP_OF[id]) spawnDrop(x + 0.5, y + 0.35, z + 0.5, DROP_OF[id], 1);
+}
+let pstMoving = false;
+// make the changes with redstone held, then update redstone once around every cell that changed
+function pstMove(fn, cells) {
+  rsBusy = true; pstMoving = true;
+  try { fn(); } finally { rsBusy = false; pstMoving = false; }
+  for (const c of cells) rsUpdate(c[0], c[1], c[2]);
+}
+function pstSound(x, y, z) {
+  if (Math.hypot(x + 0.5 - player.x, y + 0.5 - player.y, z + 0.5 - player.z) > 20) return;
+  try { playRustle(0.12, 800, 0.14, 3); } catch (e) {}
+}
+// a block (or the head) moving into the player's cell shoves them along with it
+function pstShovePlayer(cells, d) {
+  const hit = () => cells.some((c) => player.x + 0.3 > c[0] && player.x - 0.3 < c[0] + 1 && player.z + 0.3 > c[2] && player.z - 0.3 < c[2] + 1 && player.y < c[1] + 1 && player.y + 1.75 > c[1]);
+  for (let i = 0; i <= cells.length && hit(); i++) { player.x += d[0]; player.y += d[1]; player.z += d[2]; }
+  if (d[1] > 0 && player.vy < 0) player.vy = 0;
+}
+function pistonExtend(x, y, z, m) {
+  const d = RS_D6[m.f], line = [];
+  let bx = x + d[0], by = y + d[1], bz = z + d[2], brk = null;
+  for (;;) {
+    const k = pstKind(bx, by, bz);
+    if (k === 'stop') return false;
+    if (k === 'air') break;
+    if (k === 'break') { brk = [bx, by, bz]; break; }
+    if (line.length >= PST_PUSH_MAX) return false;   // more than 12 blocks: too heavy
+    line.push([bx, by, bz, getBlock(bx, by, bz), pstGet(bx, by, bz)]);
+    bx += d[0]; by += d[1]; bz += d[2];
+  }
+  if (!pstCanEdit(x + d[0], y + d[1], z + d[2]) || line.some((q) => !pstCanEdit(q[0] + d[0], q[1] + d[1], q[2] + d[2]))) return false;
+  const cells = [[x, y, z], [x + d[0], y + d[1], z + d[2]]];
+  pstMove(() => {
+    if (brk) pstBreak(brk[0], brk[1], brk[2]);
+    for (let i = line.length - 1; i >= 0; i--) {   // the far end moves first
+      const q = line[i], tx = q[0] + d[0], ty = q[1] + d[1], tz = q[2] + d[2];
+      setBlock(tx, ty, tz, q[3]);
+      if (q[3] === PST && q[4]) pstSet(tx, ty, tz, q[4].f, q[4].sticky, 0);
+      cells.push([tx, ty, tz]);
+    }
+    setBlock(x + d[0], y + d[1], z + d[2], PST);
+    pstSet(x + d[0], y + d[1], z + d[2], m.f, m.sticky, 1);
+  }, cells);
+  pstShovePlayer(cells.slice(1), d);
+  pstSound(x, y, z);
+  return true;
+}
+function pistonRetract(x, y, z, m) {
+  const d = RS_D6[m.f], hx = x + d[0], hy = y + d[1], hz = z + d[2], px = hx + d[0], py = hy + d[1], pz = hz + d[2];
+  const pull = !!m.sticky && pstKind(px, py, pz) === 'move' && pstCanEdit(px, py, pz);
+  if (!pstCanEdit(hx, hy, hz)) return false;
+  const cells = [[x, y, z], [hx, hy, hz]];
+  if (pull) cells.push([px, py, pz]);
+  pstMove(() => {
+    if (pull) {
+      const id = getBlock(px, py, pz), pm = pstGet(px, py, pz);
+      setBlock(hx, hy, hz, id);
+      if (id === PST && pm) pstSet(hx, hy, hz, pm.f, pm.sticky, 0);
+      setBlock(px, py, pz, 0);
+    } else setBlock(hx, hy, hz, 0);
+  }, cells);
+  pstSound(x, y, z);
+  return true;
+}
+// redstone changed next to a piston: look again a moment later (about two Minecraft ticks), so one change can't loop in a single frame
+const pstQ = new Map(), pstOrphans = [];
+let pstClock = 0;
+function pistonEval(x, y, z) { const k = x + ',' + y + ',' + z; if (!pstQ.has(k)) pstQ.set(k, pstClock + 0.1); }
+function pistonStep(x, y, z) {
+  if (getBlock(x, y, z) !== PST) return;
+  const m = pstGet(x, y, z);
+  if (!m || m.head) return;
+  const P = rsPowered(x, y, z), E = pstIsExt(x, y, z, m.f);
+  if (P && !E) pistonExtend(x, y, z, m); else if (!P && E) pistonRetract(x, y, z, m);
+}
+// a piston part was removed some other way (TNT, a command, a pushed block): tidy up the other half
+function pstCleanOrphan(o) {
+  const [x, y, z, f, head] = o, d = RS_D6[f];
+  if (head) { const bx = x - d[0], by = y - d[1], bz = z - d[2]; if (getBlock(bx, by, bz) === PST) pistonEval(bx, by, bz); return; }
+  const hx = x + d[0], hy = y + d[1], hz = z + d[2];
+  if (!pstHeadAt(hx, hy, hz, f)) return;
+  const bm = getBlock(x, y, z) === PST ? pstGet(x, y, z) : null;
+  if (bm && !bm.head && bm.f === f) return;
+  setBlock(hx, hy, hz, 0);
+}
+function pistonTick(dt) {
+  pstClock += dt;
+  if (pstOrphans.length) for (const o of pstOrphans.splice(0, 64)) pstCleanOrphan(o);
+  if (!pstQ.size) return;
+  let n = 0;
+  for (const [k, due] of pstQ) {
+    if (due > pstClock) continue;
+    pstQ.delete(k);
+    const p = k.split(',').map(Number);
+    pistonStep(p[0], p[1], p[2]);
+    if (++n >= 32) break;
+  }
+}
+// placed facing the way you look (up, down or one of the four sides), so it pushes away from you
+function pistonPlace(sticky, target) {
+  if (!target || target.type !== 'block' || brawlWorld) return;
+  const { px, py, pz } = target;
+  if (py < 1 || py >= CHUNK_HEIGHT) return;
+  const cell = getBlock(px, py, pz);
+  if (cell !== 0 && !isFluid(cell)) return;
+  if (px + 1 > player.x - 0.3 && px < player.x + 0.3 && py + 1 > player.y && py < player.y + 1.75 && pz + 1 > player.z - 0.3 && pz < player.z + 0.3) return;
+  const lk = getLookDir(), ax = Math.abs(lk.x), ay = Math.abs(lk.y), az = Math.abs(lk.z);
+  const f = ay > ax && ay > az ? (lk.y > 0 ? 2 : 3) : ax > az ? (lk.x > 0 ? 0 : 1) : (lk.z > 0 ? 4 : 5);
+  setBlock(px, py, pz, PST);
+  if (getBlock(px, py, pz) !== PST) return;   // Build Battle: not your plot
+  pstSet(px, py, pz, f, sticky ? 1 : 0, 0);
+  consumeHeld();
+}
+// breaking either part removes the whole piston and drops the piston once
+function pistonBroken(x, y, z) {
+  const m = pstGet(x, y, z) || { f: 2, sticky: 0, head: 0 }, d = RS_D6[m.f];
+  let bx = x, by = y, bz = z, bm = m;
+  if (m.head) { bx = x - d[0]; by = y - d[1]; bz = z - d[2]; bm = getBlock(bx, by, bz) === PST ? pstGet(bx, by, bz) : null; if (bm && (bm.head || bm.f !== m.f)) bm = null; }
+  setBlock(x, y, z, 0);
+  if (m.head) { if (bm) setBlock(bx, by, bz, 0); }
+  else if (pstHeadAt(x + d[0], y + d[1], z + d[2], m.f)) setBlock(x + d[0], y + d[1], z + d[2], 0);
+  if (isSurvival() && bm) spawnDrop(bx + 0.5, by + 0.35, bz + 0.5, bm.sticky ? PST_STICKY_ITEM : PST_ITEM, 1);
+}
+// ---- drawing: base (full, or 3/4 deep with the inner face when extended) and head (a plate on an arm) ----
+const PST_FACE_N = [[0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1], [1, 0, 0], [-1, 0, 0]];
+// which way the top, bottom, left and right edges of a texture point on each face (from pushFace's UVs)
+const PST_FACE_EDGES = [
+  [[0, 0, 1], [0, 0, -1], [-1, 0, 0], [1, 0, 0]],
+  [[0, 0, -1], [0, 0, 1], [-1, 0, 0], [1, 0, 0]],
+  [[0, 1, 0], [0, -1, 0], [-1, 0, 0], [1, 0, 0]],
+  [[0, 1, 0], [0, -1, 0], [1, 0, 0], [-1, 0, 0]],
+  [[0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]],
+  [[0, 1, 0], [0, -1, 0], [0, 0, -1], [0, 0, 1]]
+];
+const PST_SIDE_T = [TILE.PST_SIDE_U, TILE.PST_SIDE_D, TILE.PST_SIDE_L, TILE.PST_SIDE_R];
+const PST_SIDE_FOR = RS_D6.map((d) => PST_FACE_EDGES.map((es) => { const i = es.findIndex((e) => e[0] === d[0] && e[1] === d[1] && e[2] === d[2]); return i < 0 ? TILE.PST_SIDE_X : PST_SIDE_T[i]; }));
+const pstSame = (a, b, k) => a[0] === k * b[0] && a[1] === k * b[1] && a[2] === k * b[2];
+// a box in the cell, a0..a1 along the facing (1 = front), c0..c1 across it
+function pstBox(verts, x, y, z, f, a0, a1, c0, c1, tFront, tBack, tSide, lit, cull) {
+  const d = RS_D6[f], ax = f >> 1, neg = f & 1, o = [x, y, z];
+  const lo = [x + c0, y + c0, z + c0], hi = [x + c1, y + c1, z + c1];
+  lo[ax] = o[ax] + (neg ? 1 - a1 : a0); hi[ax] = o[ax] + (neg ? 1 - a0 : a1);
+  for (let fc = 0; fc < 6; fc++) {
+    if (cull && cull(fc)) continue;
+    const n = PST_FACE_N[fc];
+    const t = pstSame(n, d, 1) ? tFront : pstSame(n, d, -1) ? tBack : (typeof tSide === 'number' ? tSide : tSide[fc]);
+    pushFace(verts, fc, lo[0], lo[1], lo[2], hi[0], hi[1], hi[2], t, lit(fc));
+  }
+}
+function pushPiston(verts, x, y, z, wx, wz, lightF, opaque) {
+  const m = pstGet(wx, y, wz) || { f: 2, sticky: 0, head: 0 }, f = m.f, d = RS_D6[f];
+  const face = m.sticky ? TILE.PST_STICKY : TILE.PST_FRONT;
+  const litN = (fc) => { const n = PST_FACE_N[fc]; return lightF(wx + n[0], y + n[1], wz + n[2]); };
+  const hidden = (fc) => { const n = PST_FACE_N[fc]; return opaque(getBlock(wx + n[0], y + n[1], wz + n[2])); };
+  if (m.head) {
+    const lc = lightF(wx, y, wz), lit = () => lc;
+    pstBox(verts, x, y, z, f, 0.75, 1, 0, 1, face, TILE.PLANKS, TILE.PLANKS, lit, null);
+    pstBox(verts, x, y, z, f, -0.25, 0.75, 0.375, 0.625, TILE.PLANKS, TILE.PLANKS, TILE.LOG_SIDE, lit, null);
+  } else if (pstIsExt(wx, y, wz, f)) {
+    pstBox(verts, x, y, z, f, 0, 0.75, 0, 1, TILE.PST_INNER, TILE.PST_BACK, TILE.PST_SIDE_X, litN, (fc) => !pstSame(PST_FACE_N[fc], d, 1) && hidden(fc));
+  } else pstBox(verts, x, y, z, f, 0, 1, 0, 1, face, TILE.PST_BACK, PST_SIDE_FOR[f], litN, hidden);
+}
+
 // ====================== MODS (data only) ======================
 // A mod is plain data (JSON): textures, blocks, items and recipes. It never runs code, so it cannot touch your account or saves.
 // A world stores the full data of the mods it was created with, so everyone who joins gets the same mods. Mod blocks and items use
@@ -1663,7 +1901,7 @@ function rsUpdate(x, y, z) {
 const MOD_ID_LO = 191, MOD_ID_HI = 235, MOD_TILE_LO = 160, MOD_TILE_N = 32;
 const MOD_MAX_MODS = 6, MOD_MAX_BYTES = 30000;
 const MOD_SPAN = { cube: 1, table: 1, plate: 2, button: 11 };   // ids a block needs: the item itself plus its states
-const MOD_GAME_NAMES = { dirt: 2, glass: 3, log: 4, planks: 5, stone: 6, sand: 13, torch: 11, stick: 20, iron_ingot: 26, gold_ingot: 27, diamond: 28, obsidian: 53, copper_ingot: 62, leather: 63, charcoal: 87, apple: 88, lever: 151, lamp: 186, redstone: 188 };
+const MOD_GAME_NAMES = { dirt: 2, glass: 3, log: 4, planks: 5, stone: 6, sand: 13, torch: 11, stick: 20, iron_ingot: 26, gold_ingot: 27, diamond: 28, obsidian: 53, copper_ingot: 62, leather: 63, charcoal: 87, apple: 88, lever: 151, lamp: 186, redstone: 188, piston: 274, sticky_piston: 275 };
 let MODB = {};                                         // id -> { mod, key, kind: cube|plate|button, rs, on, ori, secs, off, onId }
 const modState = { mods: [], ids: {}, reg: [], warn: [], painted: false };
 const modActive = new Map();                           // "x,y,z" -> { x, y, z, until, occ, local }: pressed plates and buttons waiting to release
@@ -2350,7 +2588,9 @@ const ITEM_DEFS = {
   289: { id: 289, name: 'Diamond Hoe', icon: TILE.HOE_D, tool: 'hoe' },
   290: { id: 290, name: 'Eye of Ender', icon: TILE.ENDER_EYE },
   291: { id: 291, name: 'Bow', icon: TILE.BOW, tool: 'bow' },
-  292: { id: 292, name: 'Arrow', icon: TILE.ARROW_I }
+  292: { id: 292, name: 'Arrow', icon: TILE.ARROW_I },
+  274: { id: 274, name: 'Piston', icon: TILE.PST_SIDE_U },           // v7.4.0: item-only ids; placed, they become block 251
+  275: { id: 275, name: 'Sticky Piston', icon: TILE.PST_STICKY_ICON }
 };
 // v5.59.0: leggings (258-265) and boots (266-273), one of each per armor material
 const LEG_POINTS = [1, 1, 2, 3, 2, 3, 4, 4], BOOT_POINTS = [1, 1, 1, 1, 1, 2, 2, 2];
@@ -2359,7 +2599,7 @@ ARMOR_NAMES.forEach((n, i) => {
   ITEM_DEFS[266 + i] = { id: 266 + i, name: n + ' Boots', icon: ARMOR_BOOT_TILE0 + i, armor: 'feet', points: BOOT_POINTS[i] };
 });
 const ALL_ITEM_IDS = [...ITEMS.map(i => i.id), 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 105, 106, 107, 108, 109, 110, 111, 112, 115, 116, 117, 118, 280, 281, 282, 283, 284, 285, 286, 287, 288, 289];
-ALL_ITEM_IDS.push(290, 291, 292);
+ALL_ITEM_IDS.push(290, 291, 292, 274, 275);
 SPAWN_EGGS.forEach((e, i) => { ITEM_DEFS[EGG_ID + i] = { id: EGG_ID + i, name: e[1] + ' Spawn Egg', icon: TILE.EGG0 + i }; ALL_ITEM_IDS.push(EGG_ID + i); });
 ALL_ITEM_IDS.push(120, 137, 146, 151, 186, 188, 190, 162, 163, 164, 166, 189, 254, 255, 256, 257, 252);
 for (let i = 258; i <= 273; i++) ALL_ITEM_IDS.push(i);
@@ -3428,7 +3668,8 @@ function setBlock(wx, wy, wz, id) {
   ch.data[cidx] = id;
   ch.em = undefined;
   const tkey = wx + ',' + wy + ',' + wz;
-  if ((oldId === 14 && id !== 14) || (isCmdBlk(oldId) && !isCmdBlk(id))) signs.delete(tkey);
+  if (oldId === PST && id !== PST && !pstMoving && !mpApplying && !cloudApplying) { const pm = pstGet(wx, wy, wz); if (pm) pstOrphans.push([wx, wy, wz, pm.f, pm.head]); }
+  if ((oldId === 14 && id !== 14) || (isCmdBlk(oldId) && !isCmdBlk(id)) || (oldId === PST && id !== PST)) signs.delete(tkey);
   if (isChestLike(oldId) && !isChestLike(id) && chests.has(tkey)) { chests.delete(tkey); if (!cloudApplying && isCloud()) cloudQueueChest(tkey, null); }
   if (oldId === 11 || oldId === 187) torches.delete(tkey);
   if (id === 11 || id === 187) torches.set(tkey, [wx, wy, wz]);
@@ -3455,7 +3696,7 @@ function setBlock(wx, wy, wz, id) {
   if (lz === CHUNK_SIZE - 1) markChunkDirty(cx, cz + 1);
   const fluidDerived = (isFluid(id) && !isFluidSource(id)) || (id === 0 && isFluid(oldId) && !isFluidSource(oldId));
   if (!mpApplying && MP.role !== 'none' && !fluidDerived) mpSendBlock(wx, wy, wz, id);
-  if (!cloudApplying && isCloud() && !fluidDerived) { cloudQueueBlock(wx, wy, wz, id); if ((oldId === 14 && id !== 14) || (isCmdBlk(oldId) && !isCmdBlk(id))) cloudQueueSign(tkey, null); }
+  if (!cloudApplying && isCloud() && !fluidDerived) { cloudQueueBlock(wx, wy, wz, id); if ((oldId === 14 && id !== 14) || (isCmdBlk(oldId) && !isCmdBlk(id)) || (oldId === PST && id !== PST)) cloudQueueSign(tkey, null); }
   if (modHasEv || oldId >= MOD_ID_LO || id >= MOD_ID_LO) modOnSet(wx, wy, wz, oldId, id);
   if (!rsBusy && !mpApplying && !cloudApplying && rsRelevant(oldId, id)) rsUpdate(wx, wy, wz);
 }
@@ -3950,6 +4191,8 @@ function buildChunkMesh(ch) {
           for (let fc = 0; fc < 6; fc++) pushFace(verts, fc, x0, y0, z0, x1, y1, z1, fc === fr ? TILE.CHEST_FRONT : fc < 2 ? TILE.CHEST_TOP : TILE.CHEST_SIDE, lb);
           continue;
         }
+
+        if (id === PST) { pushPiston(verts, x, y, z, wx, wz, lightAtU, isOpaque); continue; }
 
         if (id === 12) {
           // Cactus: slightly inset like the real thing
@@ -4845,6 +5088,8 @@ shaped(137, 2, ['PPP', 'PPP'], { P: 5 });
 shaped(146, 1, ['PPP', 'P.P', 'PPP'], { P: 5 });
 shaped(151, 1, ['S', 'C'], { S: 20, C: 6 });
 shaped(186, 1, ['.R.', 'RGR', '.R.'], { R: 188, G: 3 });   // Redstone Lamp: redstone around glass
+shaped(274, 1, ['PPP', 'CIC', 'CRC'], { P: 5, C: 48, I: 26, R: 188 });   // Piston: planks, cobblestone, an iron ingot and redstone
+shaped(275, 1, ['S', 'P'], { S: 51, P: 274 });   // Sticky Piston: clay on top of a piston
 shapeless(48, 1, [6]);
 shaped(49, 1, ['CC', 'CC'], { C: 51 });   // Bricks: 4 clay
 shapeless(50, 2, [6, 13]);
@@ -8501,7 +8746,7 @@ function mpSendSign(x, y, z) {
 }
 function mpApplySign(m) {
   const x = m.x | 0, y = m.y | 0, z = m.z | 0;
-  if (getBlock(x, y, z) !== 14 && !isCmdBlk(getBlock(x, y, z))) return;
+  if (getBlock(x, y, z) !== 14 && !isCmdBlk(getBlock(x, y, z)) && getBlock(x, y, z) !== PST) return;
   signs.set(x + ',' + y + ',' + z, { text: cleanSign(m.text), face: m.face === 1 ? 1 : 0 });
   markChunkDirty(Math.floor(x / CHUNK_SIZE), Math.floor(z / CHUNK_SIZE));
 }
@@ -8562,7 +8807,7 @@ function updateSignMesh(px, pz) {
   signBuiltAt = now;
   const near = [];
   for (const [k, s] of signs) {
-    if (!s.text.trim()) continue;
+    if (!s.text.trim() || s.text.startsWith('#pst ')) continue;   // a piston's facing, not text
     const q = k.split(',').map(Number);
     const d = Math.hypot(q[0] + 0.5 - px, q[2] + 0.5 - pz);
     if (d < 48) near.push([d, k, s, q]);
@@ -9198,6 +9443,7 @@ function handleUseOrPlace(viaKey, targetOverride) {
   }
 
   if (farmUse(item, target)) return;
+  if (item.id === PST_ITEM || item.id === PST_STICKY_ITEM) { pistonPlace(item.id === PST_STICKY_ITEM, target); return; }
   if (item.food) {
     if (isSurvival() && canEat()) startEating(item);
     return;
@@ -9363,7 +9609,7 @@ for (let i = 138; i <= 145; i++) DROP_OF[i] = 137;
 for (let i = 147; i <= 150; i++) DROP_OF[i] = 146;
 for (const i of BED_FOOT.concat(BED_HEAD)) DROP_OF[i] = 189;   // breaking either half gives one bed (the other half just disappears)
 // Seconds to break by hand
-const HARDNESS = { 236: 0.5, 237: 0.5, 238: 0.05, 239: 0.05, 240: 0.05, 241: 0.05, 242: 0.05, 243: 0.05, 244: 0.05, 245: 0.05, 246: 0.05, 247: 0.05, 248: 0.05, 249: 0.05, 254: 3.0, 255: 1.5, 1: 0.6, 2: 0.5, 3: 0.4, 4: 2.0, 5: 1.5, 6: 4.0, 7: 0.4, 45: 0.4, 46: 0.4, 47: 0.4, 8: 0.3, 10: 0.25, 11: 0.1, 12: 0.5, 13: 0.5, 14: 0.5, 15: 6.0, 16: 7.0, 17: 9.0, 61: 5.0, 48: 3.0, 49: 3.0, 50: 0.7, 51: 0.7, 52: 0.3, 53: 15.0, 54: 1.2, 55: 0.5, 56: 0.5, 57: 0.5, 58: 0.5, 59: 1.5, 60: 0.5, 114: 0.5 };
+const HARDNESS = { 251: 0.6, 236: 0.5, 237: 0.5, 238: 0.05, 239: 0.05, 240: 0.05, 241: 0.05, 242: 0.05, 243: 0.05, 244: 0.05, 245: 0.05, 246: 0.05, 247: 0.05, 248: 0.05, 249: 0.05, 254: 3.0, 255: 1.5, 1: 0.6, 2: 0.5, 3: 0.4, 4: 2.0, 5: 1.5, 6: 4.0, 7: 0.4, 45: 0.4, 46: 0.4, 47: 0.4, 8: 0.3, 10: 0.25, 11: 0.1, 12: 0.5, 13: 0.5, 14: 0.5, 15: 6.0, 16: 7.0, 17: 9.0, 61: 5.0, 48: 3.0, 49: 3.0, 50: 0.7, 51: 0.7, 52: 0.3, 53: 15.0, 54: 1.2, 55: 0.5, 56: 0.5, 57: 0.5, 58: 0.5, 59: 1.5, 60: 0.5, 114: 0.5 };
 for (let i = 121; i <= 145; i++) HARDNESS[i] = 1.0;
 for (let i = 147; i <= 150; i++) HARDNESS[i] = 1.5;
 for (let i = 152; i <= 161; i++) HARDNESS[i] = 0.4;
@@ -9485,6 +9731,7 @@ function breakBlock(bx, by, bz) {
   achBreak();
   if (isDoor(id)) { const oy = id >= 129 ? by - 1 : by + 1; if (isDoor(getBlock(bx, oy, bz))) setBlock(bx, oy, bz, 0); }
   if (isBed(id)) { const o = bedOther(bx, by, bz, id); if (isBed(getBlock(o[0], o[1], o[2]))) setBlock(o[0], o[1], o[2], 0); }
+  if (id === PST) { pistonBroken(bx, by, bz); return; }
   if (isChestLike(id)) { chestEnsure(bx + ',' + by + ',' + bz); const ct = chests.get(bx + ',' + by + ',' + bz); if (ct) for (const sl of ct) if (sl.id) spawnDrop(bx + 0.5, by + 0.35, bz + 0.5, sl.id, sl.count, false, sl.w); }
   setBlock(bx, by, bz, 0);
   if (isCrop(id)) { farmHarvest(id, bx, by, bz); return; }
@@ -12300,6 +12547,7 @@ function loop(now) {
     brawlTick(dt);
     arenaTick(dt);
     if (!brawlWorld) updateFluids(dt);
+    pistonTick(dt);
     updateFurnaces(dt);
     if ((settings.mode === 'hideandseek' || settings.mode === 'parkour') && player.noclip) { player.noclip = false; document.body.classList.remove('noclipping'); document.getElementById('mode').textContent = 'Walking'; }
     hsClampPlayer();
