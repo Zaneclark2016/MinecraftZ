@@ -6,6 +6,9 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v7.8.3
+- **Hearts work on iPhone and iPad.** Apple devices draw the heart symbol as a red emoji, which can't be recoloured, so the health bar always looked full even after you got hurt. The game now checks for this and draws the hearts as small pictures there, so empty and half hearts show properly. Hunger, armor and the XP bar were already pictures and were fine. Hearts on computers look the same as before.
+
 ### v7.8.2
 - **Mouse and keyboard on iPad (and anywhere the mouse can't be captured).** Safari on iPad can't capture the mouse, so with touch controls off the game used to stop with "Mouse capture is blocked". Now it switches to free mouse look instead: the pointer is hidden and moving the mouse turns the camera, so it plays like normal mouse look. Hold the pointer at a screen edge to keep turning that way. Left-click breaks, right-click places, the scroll wheel and number keys pick hotbar slots, and the keyboard works as usual.
 - Press **Esc** or **`** (the key left of 1, for iPad keyboards without Esc) to pause. The pointer comes back in the pause menu, the inventory, chat and every other screen, and closing the inventory or chat goes straight back to free mouse look.

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v7.8.2</title>
+<title>MinecraftZ v7.8.3</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -123,6 +123,8 @@
   #hearts .h.full { color: #e33; }
   #hearts .h.lost { color: #1c1c1c; opacity: 0.35; }
   #hearts .h.half { text-shadow: none; filter: drop-shadow(0 0 1px #000); background: linear-gradient(90deg, #e33 50%, #3a1a1a 50%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  #hearts img.h { width: 18px; height: 18px; margin: 1px 1px 1px 0; image-rendering: pixelated; filter: none; background: none; }   /* v7.8.3: drawn hearts where the heart character shows as a red emoji (iPhone, iPad) */
+  #hearts img.h.lost { opacity: 0.35; }
   #hungerRow { margin-left: auto; display: flex; }
   #hungerRow img { width: 18px; height: 18px; image-rendering: pixelated; }
   #armorRow { position: absolute; left: 0; bottom: 22px; display: flex; gap: 2px; }
@@ -3300,14 +3302,49 @@ function drumURL(level) {   // 9 x 9 drumstick: 0 empty, 1 half, 2 full
   }));
   return (drumCache[level] = c.toDataURL());
 }
+// v7.8.3: iPhone and iPad (and some other systems) draw the heart character as a red emoji, which ignores the CSS colour,
+// so every heart looked full whatever your health. Where that happens the hearts are drawn as small pictures instead.
+let heartEmojiTest = null;
+function heartIsEmoji() {
+  if (heartEmojiTest !== null) return heartEmojiTest;
+  heartEmojiTest = false;
+  try {
+    const c = document.createElement('canvas'); c.width = c.height = 32;
+    const x = c.getContext('2d', { willReadFrequently: true });
+    if (!x) return heartEmojiTest;
+    x.font = '24px system-ui, sans-serif'; x.textBaseline = 'top'; x.fillStyle = '#0000ff';
+    x.fillText('\u2665', 2, 2);
+    const d = x.getImageData(0, 0, 32, 32).data;
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 128 && (d[i] > d[i + 2] + 60 || d[i + 1] > d[i + 2] + 60)) { heartEmojiTest = true; break; }   // not our blue: the system drew its own colours
+  } catch (e) { heartEmojiTest = false; }
+  return heartEmojiTest;
+}
+const heartCache = [];
+function heartURL(level) {   // 9 x 9 heart: 0 empty, 1 half (left side red), 2 full
+  if (heartCache[level]) return heartCache[level];
+  const art = ['.kk...kk.', 'kmmk.kmmk', 'kmlmkmmmk', 'kmmmmmmmk', 'kmmmmmmmk', '.kmmmmmk.', '..kmmmk..', '...kmk...', '....k....'];
+  const c = document.createElement('canvas'); c.width = c.height = 9;
+  const x = c.getContext('2d');
+  art.forEach((r, j) => [...r].forEach((ch, i) => {
+    if (ch === '.') return;
+    const on = level === 2 || (level === 1 && i <= 4);
+    x.fillStyle = ch === 'k' ? '#160606' : !on ? '#3a1a1a' : ch === 'l' ? '#ff9a9a' : '#e33';
+    x.fillRect(i, j, 1, 1);
+  }));
+  return (heartCache[level] = c.toDataURL());
+}
+function heartHTML(level, lost) {   // level 0 empty, 1 half, 2 full
+  if (heartIsEmoji()) return `<img class="h${lost ? ' lost' : ''}" src="${heartURL(lost ? 0 : level)}" alt="">`;
+  return `<span class="h ${lost ? 'lost' : level === 2 ? 'full' : level === 1 ? 'half' : ''}">&#9829;&#xFE0E;</span>`;   // FE0E asks for the plain (colourable) heart, not the emoji
+}
 function renderHearts() {
   heartsEl.style.display = isSurvival() ? 'flex' : 'none';
   if (!isSurvival()) return;
   let html = '';
   for (let i = 0; i < Math.max(10, Math.ceil(maxHp / 2)); i++) {
-    if (i * 2 >= maxHp) { html += '<span class="h lost">&#9829;</span>'; continue; }
+    if (i * 2 >= maxHp) { html += heartHTML(0, true); continue; }
     const v = hp - i * 2;
-    html += `<span class="h ${v >= 2 ? 'full' : v === 1 ? 'half' : ''}">&#9829;</span>`;
+    html += heartHTML(v >= 2 ? 2 : v === 1 ? 1 : 0, false);
   }
   if (hungerOn()) {
     html += '<span id="hungerRow">';
