@@ -2,9 +2,15 @@
 
 A Minecraft-style voxel game that runs in one HTML file (WebGL2). Open `index.html` in a browser to play or visit the Github Pages website in the about section.
 
-Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates, buttons, power blocks), pistons, minecarts and rails, boats and fishing, XP and enchanting, nether portals, multiplayer and cloud worlds with accounts, a mod system (paste JSON mods on the Mods page), and a built-in Tic-Tac-Toe table.
+Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates, buttons, power blocks), pistons, minecarts and rails, boats and fishing, XP and enchanting, an inventory sorted into categories, nether portals, multiplayer and cloud worlds with accounts, a mod system (paste JSON mods on the Mods page), and a built-in Tic-Tac-Toe table.
 
 ## Changelog
+
+### v7.8.0
+- **Inventory categories in every mode.** Items are now grouped into Building, Natural, Functional, Redstone, Transport, Tools, Combat (weapons and armor), Food, Materials and Spawn Eggs. Items from mods get their own Mods group.
+- **Creative, Hide & Seek, Parkour and Build Battle:** the item list has a row of category tabs. "All" shows every item under a heading for each group, and a tab shows just that group. The search box now searches every item whatever tab you are on; picking a tab clears the search.
+- **Survival, Waves and the Arena:** a row of tabs above your inventory (only for groups you are carrying) fades out everything not in that group, so it's easy to spot. Tap the tab again or "All" to go back. A **Sort** button sorts the top three rows by group and merges part-full stacks; your hotbar stays as you set it. Chests get a **Sort chest** button too. Crafting, the Crafting Table, armor slots, furnaces, minecarts and the Enchanting Table work as before.
+- Phones: on narrow screens the tabs show only their icon (the open tab also shows its name), and the inventory grid shrinks to fit the screen.
 
 ### v7.7.0
 - **XP and levels.** In Survival you now collect XP: killing mobs (5 for monsters, 1 to 3 for animals, 10 for an iron golem, 500 for the Ender Dragon), mining ores (copper and iron 1, gold and redstone 2, diamonds 5) and catching fish (1 to 6). Your level shows in green above your hearts. You lose your XP when you die and drop your items. There is no XP in Creative or the minigames.

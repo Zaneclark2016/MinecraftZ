@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v7.7.0</title>
+<title>MinecraftZ v7.8.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -199,6 +199,25 @@
   .islot:hover { border-color: #ffd166; }
   .islot.sel { border-color: #ffd166; background: #5a5230; }
   .islot img { width: 30px; height: 30px; image-rendering: pixelated; pointer-events: none; }
+  /* v7.8.0: inventory categories */
+  .invcats { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 2px; }
+  .invcat { display: flex; align-items: center; gap: 4px; padding: 3px 7px 3px 4px; background: #333; border: 2px solid #555; border-radius: 6px; color: #ddd; font: 12px sans-serif; cursor: pointer; }
+  .invcat img { width: 20px; height: 20px; image-rendering: pixelated; pointer-events: none; }
+  .invcat:hover { border-color: #ffd166; }
+  .invcat.on { background: #5a5230; border-color: #ffd166; color: #fff; }
+  .invcat.sort { margin-left: auto; padding: 3px 10px; }
+  .invcathd { grid-column: 1 / -1; font-size: 12px; font-weight: bold; color: #ffd166; margin: 6px 0 1px; }
+  .islot.dimmed { opacity: 0.28; }
+  @media (max-width: 560px) {
+    .invcat { padding: 4px; }
+    .invcat span { display: none; }
+    .invcat.on span, .invcat.sort span { display: inline; }
+  }
+  @media (max-width: 470px) {
+    .invgrid { grid-template-columns: repeat(9, minmax(0, 1fr)); }
+    .invgrid .islot { width: auto; height: auto; aspect-ratio: 1 / 1; }
+    .invgrid .islot img, .invgrid .islot .glint { width: 70%; height: 70%; }
+  }
   .islot .cnt { position: absolute; right: 2px; bottom: 0; font-size: 12px; font-weight: bold; text-shadow: 1px 1px 0 #000; pointer-events: none; }
   /* v7.7.0: enchanting glint, XP bar and the Enchanting Table panel */
   .glint { pointer-events: none; background: linear-gradient(110deg, rgba(150,80,255,0) 38%, rgba(205,150,255,0.9) 50%, rgba(150,80,255,0) 62%); background-size: 300% 100%; animation: glint 2.6s linear infinite; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; mix-blend-mode: screen; }
@@ -567,6 +586,7 @@ if ("serviceWorker" in navigator) {
   <div class="panel" style="width:min(96vw,520px)">
     <h2 id="invTitle">Inventory</h2>
     <div id="armorSlots" style="display:flex;gap:6px;align-items:center;font-size:13px;color:#bbb"></div>
+    <div id="invCats" class="invcats"></div>
     <div id="invGrid" class="invgrid"></div>
     <div id="invExtra"></div>
     <div style="text-align:center;margin-top:10px"><button class="btn" id="invBook">Recipe Book (R)</button><button class="btn" id="invClose">Close (C)</button></div>
@@ -5458,6 +5478,7 @@ const invScreen = $('invScreen');
 const invGrid = $('invGrid');
 const invExtra = $('invExtra');
 const armorSlotsEl = $('armorSlots');
+const invCatsEl = $('invCats');
 const cursorImg = $('cursorItem');
 let cursor = { id: 0, count: 0 };
 
@@ -6013,10 +6034,18 @@ function renderChestUI(redraw) {
   const hd = document.createElement('h2');
   hd.style.cssText = 'font-size:16px;margin-top:10px';
   hd.textContent = 'Chest';
+  if (isSurvival()) {   // v7.8.0
+    hd.style.cssText += ';display:flex;align-items:center';
+    const sb = document.createElement('button');
+    sb.className = 'invcat sort'; sb.title = 'Sort this chest by category'; sb.innerHTML = '<span>Sort chest</span>';
+    sb.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); invSortRange(arr, 0, arr.length); chestChanged(); redraw(); });
+    hd.appendChild(sb);
+  }
   invExtra.appendChild(hd);
   const grid = document.createElement('div'); grid.className = 'invgrid';
   arr.forEach((sl, i) => {
     const d = slotEl(sl.id ? sl : null, false);
+    if (isSurvival()) catDim(d, sl);
     d.addEventListener('click', () => { slotClick(arr, i); chestChanged(); redraw(); });
     d.addEventListener('contextmenu', (e) => { e.preventDefault(); slotRight(arr, i); chestChanged(); redraw(); });
     grid.appendChild(d);
@@ -6099,6 +6128,108 @@ function updateCartInfo() {
   if (!el || !c) return;
   el.textContent = !isSurvival() ? 'Creative: no fuel needed' : (c.burn > 0 ? 'Burning ' + Math.ceil(c.burn) + 's' : 'No fire') + (c.cook > 0 ? ' | cooking ' + Math.round(c.cook / COOK_TIME * 100) + '%' : '');
 }
+// v7.8.0: inventory categories. Creative shows them as tabs; Survival (and Waves/Arena) uses them to filter the inventory and to sort it.
+const INV_CATS = [
+  { k: 'all', n: 'All', ic: 5 },
+  { k: 'build', n: 'Building', ic: 49 },
+  { k: 'nat', n: 'Natural', ic: 1 },
+  { k: 'use', n: 'Functional', ic: 255 },
+  { k: 'red', n: 'Redstone', ic: 188 },
+  { k: 'move', n: 'Transport', ic: 9 },
+  { k: 'tools', n: 'Tools', ic: 42 },
+  { k: 'combat', n: 'Combat', ic: 39 },
+  { k: 'food', n: 'Food', ic: 88 },
+  { k: 'mat', n: 'Materials', ic: 26 },
+  { k: 'eggs', n: 'Spawn Eggs', ic: EGG_ID },
+  { k: 'mods', n: 'Mods', ic: 0 }
+];
+const CAT_OF = {};
+[['build', [3, 4, 5, 6, 48, 49, 53, 55, 56, 57, 58, 59, 7, 120, 137]],
+ ['nat', [1, 2, 10, 12, 13, 50, 51, 52, 60, 114, 15, 16, 17, 61, 190, 90, 100, 280]],
+ ['use', [11, 14, 54, 146, 189, 254, 255, 311]],
+ ['red', [151, 186, 188, 274, 275, 165, 252]],
+ ['move', [8, 9, 85, 86, 310, 257]],
+ ['tools', [82, 83, 84, 115, 304]],
+ ['combat', [292]],
+ ['mat', [290, 116, 117, 118]]].forEach(([k, ids]) => ids.forEach((id) => { CAT_OF[id] = k; }));
+// Anything not listed above (new items, mod items) is sorted by what it is, so a later item never goes missing from the tabs.
+function catOf(id) {
+  const info = itemInfo(id) || {};
+  if (info.mod) return 'mods';
+  if (CAT_OF[id]) return CAT_OF[id];
+  if (isEgg(id)) return 'eggs';
+  if (info.food) return 'food';
+  if (info.armor) return 'combat';
+  if (info.tool === 'sword' || info.tool === 'bow') return 'combat';
+  if (info.tool === 'cartitem' || info.tool === 'boat') return 'move';
+  if (info.tool) return 'tools';
+  if (BLOCK_MAP[id]) return 'build';
+  return 'mat';
+}
+const catIdx = (k) => { const i = INV_CATS.findIndex((c) => c.k === k); return i < 0 ? INV_CATS.length : i; };
+const catName = (k) => (INV_CATS.find((c) => c.k === k) || {}).n || '';
+function catIcon(c) {
+  if (c.ic && itemInfo(c.ic)) return c.ic;
+  return ALL_ITEM_IDS.find((id) => catOf(id) === c.k) || 5;
+}
+function catTab(c, on, onClick) {
+  const b = document.createElement('button');
+  b.className = 'invcat' + (on ? ' on' : '');
+  b.title = c.n;
+  b.innerHTML = `<img src="${tileIconURL(itemInfo(catIcon(c)).icon)}" alt=""><span></span>`;
+  b.lastChild.textContent = c.n;
+  b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); b.blur(); onClick(); });
+  return b;
+}
+// Sort slots from..to-1 of a slot array by category, then by the Creative order; equal stacks are merged first.
+function invSortRange(arr, from, to) {
+  const order = new Map(ALL_ITEM_IDS.map((id, i) => [id, i]));
+  const piles = [], byKey = new Map();
+  for (let i = from; i < to; i++) {
+    const s = arr[i];
+    if (!s || !s.id || !(s.count > 0)) continue;
+    const w = s.w || 0, max = stackMax(s.id);
+    if (max > 1) {
+      const key = s.id + ':' + w;
+      if (byKey.has(key)) { byKey.get(key).count += s.count; continue; }
+      const p = { id: s.id, count: s.count, w };
+      byKey.set(key, p); piles.push(p);
+    } else piles.push({ id: s.id, count: s.count, w });
+  }
+  const stacks = [];
+  for (const p of piles) {
+    const max = Math.max(stackMax(p.id), 1);
+    let left = p.count;
+    if (max === 1) { stacks.push(p); continue; }
+    while (left > 0) { const n = Math.min(max, left); stacks.push({ id: p.id, count: n, w: p.w }); left -= n; }
+  }
+  const rank = (id) => order.has(id) ? order.get(id) : 100000 + id;
+  stacks.sort((a, b) => catIdx(catOf(a.id)) - catIdx(catOf(b.id)) || rank(a.id) - rank(b.id) || b.count - a.count || a.w - b.w);
+  for (let i = from; i < to; i++) {
+    const t = stacks[i - from], s = arr[i];
+    if (t) { s.id = t.id; s.count = t.count; s.w = t.w; } else { s.id = 0; s.count = 0; s.w = 0; }
+  }
+}
+let creativeCat = 'all', invFilter = 'all';
+const catDim = (d, s) => { if (invFilter !== 'all' && !(s && s.id && catOf(s.id) === invFilter)) d.classList.add('dimmed'); };
+// Survival: filter tabs (only the groups you are carrying) and a Sort button for the top three rows
+function renderInvCats(redraw) {
+  invCatsEl.innerHTML = '';
+  const have = new Set();
+  for (const s of inv) if (s && s.id) have.add(catOf(s.id));
+  const ca = guiChest && chests.get(guiChest);
+  if (ca) for (const s of ca) if (s && s.id) have.add(catOf(s.id));
+  for (const c of INV_CATS) {
+    if (c.k !== 'all' && !have.has(c.k) && invFilter !== c.k) continue;
+    invCatsEl.appendChild(catTab(c, invFilter === c.k, () => { invFilter = invFilter === c.k ? 'all' : c.k; redraw(); }));
+  }
+  const sb = document.createElement('button');
+  sb.className = 'invcat sort';
+  sb.title = 'Sort the top three rows by category. Your hotbar stays as it is.';
+  sb.innerHTML = '<span>Sort</span>';
+  sb.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); invSortRange(inv, 9, 36); redraw(); });
+  invCatsEl.appendChild(sb);
+}
 let creativeQuery = '';
 function renderInv() {
   $('invTitle').textContent = isSurvival() ? (guiEnch ? 'Enchanting Table' : craftTable ? 'Crafting Table' : 'Inventory & Crafting') : 'Creative Inventory';
@@ -6109,7 +6240,10 @@ function renderInv() {
   if (guiCart) renderCartUI(redraw);
   if (guiChest) renderChestUI(redraw);
 
+  invCatsEl.innerHTML = '';
+  invCatsEl.style.display = isSurvival() ? 'flex' : 'none';
   if (isSurvival()) {
+    renderInvCats(redraw);
     armorSlotsEl.style.display = 'flex';
     armorSlotsEl.append('Armor:');
     for (const k of ARMOR_KEYS) {
@@ -6123,6 +6257,7 @@ function renderInv() {
     for (let i = 0; i < 9; i++) order.push(i);
     order.forEach((i) => {
       const d = slotEl(inv[i], i === selectedSlot);
+      catDim(d, inv[i]);
       d.addEventListener('mousedown', (e) => slotDown(e, inv, i));
       d.addEventListener('mouseenter', () => slotEnter(inv, i, redraw));
       d.addEventListener('click', () => { if (performance.now() < suppressClickUntil) return; slotClick(inv, i); redraw(); });
@@ -6141,32 +6276,50 @@ function renderInv() {
     h.style.cssText = 'font-size:13px;color:#bbb;margin-top:8px';
     h.textContent = 'Click an item to put it in the selected hotbar slot:';
     invExtra.appendChild(h);
+    const cats = INV_CATS.filter((c) => c.k === 'all' || ALL_ITEM_IDS.some((id) => catOf(id) === c.k));
+    if (!cats.some((c) => c.k === creativeCat)) creativeCat = 'all';
+    const tabs = document.createElement('div'); tabs.className = 'invcats';
+    const markTabs = () => { [...tabs.children].forEach((b, i) => b.classList.toggle('on', !creativeQuery.trim() && cats[i].k === creativeCat)); };
+    cats.forEach((c) => tabs.appendChild(catTab(c, false, () => { creativeCat = c.k; creativeQuery = ''; sb.value = ''; markTabs(); fillPal(); })));
+    invExtra.appendChild(tabs);
     const sb = document.createElement('input');
-    sb.type = 'text'; sb.placeholder = 'Search items...'; sb.value = creativeQuery; sb.maxLength = 30;
+    sb.type = 'text'; sb.placeholder = 'Search all items...'; sb.value = creativeQuery; sb.maxLength = 30;
     sb.style.cssText = 'width:100%;box-sizing:border-box;margin:6px 0;padding:7px 9px;font:14px sans-serif;background:#1d1d1d;color:#eee;border:2px solid #555;border-radius:6px';
-    sb.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); if (sb.value) { sb.value = ''; creativeQuery = ''; fillPal(); } else closeScreen(); } });
+    sb.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); if (sb.value) { sb.value = ''; creativeQuery = ''; markTabs(); fillPal(); } else closeScreen(); } });
     invExtra.appendChild(sb);
     const pal = document.createElement('div');
     pal.className = 'invgrid';
+    const addHead = (k) => { const hd = document.createElement('div'); hd.className = 'invcathd'; hd.textContent = catName(k); pal.appendChild(hd); };
+    const addItemEl = (id) => {
+      const d = slotEl({ id, count: 1 }, false);
+      d.title = (itemInfo(id) || {}).name || '';
+      d.addEventListener('click', () => {
+        const ca = guiChest && chests.get(guiChest);
+        if (ca) { const e = ca.find((q) => !q.id); if (e) { e.id = id; e.count = stackMax(id); e.w = 0; chestChanged(); } redraw(); return; }
+        creativeBar[selectedSlot] = { id, count: 1 }; redraw();
+      });
+      pal.appendChild(d);
+    };
     const fillPal = () => {
       pal.textContent = '';
       const words = creativeQuery.toLowerCase().split(/\s+/).filter(Boolean);
-      let shown = 0;
-      ALL_ITEM_IDS.forEach((id) => {
-        if (words.length) { const nm = String((itemInfo(id) || {}).name || '').toLowerCase(); if (!words.every((w) => nm.includes(w))) return; }
-        shown++;
-        const d = slotEl({ id, count: 1 }, false);
-        d.title = (itemInfo(id) || {}).name || '';
-        d.addEventListener('click', () => {
-          const ca = guiChest && chests.get(guiChest);
-          if (ca) { const e = ca.find((q) => !q.id); if (e) { e.id = id; e.count = stackMax(id); e.w = 0; chestChanged(); } redraw(); return; }
-          creativeBar[selectedSlot] = { id, count: 1 }; redraw();
-        });
-        pal.appendChild(d);
-      });
-      if (!shown) { const n = document.createElement('div'); n.style.cssText = 'font-size:13px;color:#bbb;padding:8px'; n.textContent = 'No items match "' + creativeQuery + '".'; pal.appendChild(n); }
+      const ids = ALL_ITEM_IDS.filter((id) => itemInfo(id));
+      if (words.length) {   // the search looks through every category
+        let shown = 0;
+        ids.forEach((id) => { const nm = String(itemInfo(id).name || '').toLowerCase(); if (words.every((w) => nm.includes(w))) { shown++; addItemEl(id); } });
+        if (!shown) { const n = document.createElement('div'); n.style.cssText = 'font-size:13px;color:#bbb;padding:8px;grid-column:1/-1'; n.textContent = 'No items match "' + creativeQuery + '".'; pal.appendChild(n); }
+        return;
+      }
+      for (const c of cats) {
+        if (c.k === 'all' || (creativeCat !== 'all' && creativeCat !== c.k)) continue;
+        const list = ids.filter((id) => catOf(id) === c.k);
+        if (!list.length) continue;
+        addHead(c.k);
+        list.forEach(addItemEl);
+      }
     };
-    sb.addEventListener('input', () => { creativeQuery = sb.value; fillPal(); });
+    markTabs();
+    sb.addEventListener('input', () => { creativeQuery = sb.value; markTabs(); fillPal(); });
     fillPal();
     invExtra.appendChild(pal);
   }
