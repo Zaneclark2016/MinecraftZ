@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v7.10.0</title>
+<title>MinecraftZ v7.11.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -118,7 +118,10 @@
   #sleepTxt { color: #fff; font: bold 18px system-ui, sans-serif; text-shadow: 0 2px 6px #000; text-align: center; }
   #sleepLeave { pointer-events: auto; }
   #airBar { position: fixed; bottom: 124px; left: 50%; transform: translateX(-50%); width: 400px; text-align: right; color: #8cd4ff; font-size: 16px; letter-spacing: 1px; pointer-events: none; text-shadow: 0 0 2px #000; }
-  #hearts { position: fixed; bottom: 100px; left: 50%; transform: translateX(-50%); display: none; gap: 1px; align-items: center; pointer-events: none; width: 400px; }
+  #hearts { position: fixed; bottom: 100px; left: 50%; transform: translateX(-50%); display: none; gap: 1px; align-items: flex-end; pointer-events: none; width: 400px; }
+  #heartRows { display: flex; flex-direction: column-reverse; flex-shrink: 0; }
+  #heartRows .hrow { display: flex; gap: 1px; align-items: center; }
+  #heartRows .hrow + .hrow { margin-bottom: -6px; }   /* v7.11.0: extra rows of hearts overlap a little, like Minecraft */
   #hearts .h { font-size: 20px; line-height: 20px; color: #3a1a1a; text-shadow: 0 0 2px #000; }
   #hearts .h.full { color: #e33; }
   #hearts .h.lost { color: #1c1c1c; opacity: 0.35; }
@@ -2091,7 +2094,7 @@ const MOD_EV_HOSTONLY = new Set(['player_join', 'player_leave', 'chat_heard']); 
 const MOD_MOB_BASES = ['pig', 'cow', 'sheep', 'chicken', 'wolf', 'zombie', 'skeleton', 'creeper', 'spider', 'golem'];
 // names a mod command may not take, because the game already has a command by that name
 const MOD_CMD_RESERVED = new Set(['help', 'say', 'broadcast', 'repeat', 'random', 'call', 'time', 'weather', 'give', 'tp', 'setblock', 'summon', 'kick', 'ban', 'unban', 'banlist', 'if', 'unless', 'else', 'end', 'stop', 'every', 'set', 'add', 'show', 'after', 'heal',
-  'fill', 'structure', 'entity', 'kill', 'sayas', 'toast', 'title', 'hud', 'xp', 'hunger', 'health', 'effect', 'clear', 'mode', 'gamemode']);
+  'fill', 'structure', 'entity', 'kill', 'sayas', 'toast', 'title', 'hud', 'xp', 'hunger', 'health', 'effect', 'clear', 'mode', 'gamemode', 'maxhp', 'hp']);
 const MOD_NO_CMDS = new Set(['kick', 'ban', 'unban', 'banlist']);   // a mod never kicks or bans anyone
 const MOD_FX = ['speed', 'jump', 'slow', 'regen'];
 const modEvEmpty = () => ({ use_item: new Map(), use_block: new Map(), step: new Map(), break: new Map(), place: new Map(), timer: [],
@@ -3509,6 +3512,7 @@ const armor = { head: 0, chest: 0, legs: 0, feet: 0 };
 const creativeBar = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(id => ({ id, count: 1 }));
 let selectedSlot = 0;
 let hp = 20, maxHp = 20, deaths = 0;
+const MAX_HP_CAP = 200;   // v7.11.0: /maxhp goes up to 100 hearts
 // ===== v6.4.0: hunger. 20 points = 10 drumsticks. Only in normal Survival worlds, not the minigames =====
 let hunger = 20, hungerUsed = 0, starveT = 0, hungerPX = 0, hungerPZ = 0;
 const hungerOn = () => hpOn() && !brawlWorld && !bbWorld && !hsMap && !pkMap;
@@ -3630,12 +3634,15 @@ function heartHTML(level, lost) {   // level 0 empty, 1 half, 2 full
 function renderHearts() {
   heartsEl.style.display = hpOn() ? 'flex' : 'none';
   if (!hpOn()) return;
-  let html = '';
-  for (let i = 0; i < Math.max(10, Math.ceil(maxHp / 2)); i++) {
+  let html = '<span id="heartRows">';
+  const slots = Math.max(10, Math.ceil(maxHp / 2));
+  for (let i = 0; i < slots; i++) {
+    if (i % 10 === 0) html += (i ? '</span>' : '') + '<span class="hrow">';
     if (i * 2 >= maxHp) { html += heartHTML(0, true); continue; }
     const v = hp - i * 2;
     html += heartHTML(v >= 2 ? 2 : v === 1 ? 1 : 0, false);
   }
+  html += '</span></span>';   // v7.11.0: more than 10 hearts stack in rows of 10 going up
   if (hungerOn()) {
     html += '<span id="hungerRow">';
     for (let i = 9; i >= 0; i--) html += `<img src="${drumURL(hunger - i * 2 >= 2 ? 2 : hunger - i * 2 === 1 ? 1 : 0)}" alt="">`;   // empties from the left
@@ -6757,7 +6764,7 @@ function pstateSnap() {
     xp: xpTotal, es: enchSeed, aw: { head: armorW.head, chest: armorW.chest, legs: armorW.legs, feet: armorW.feet }, sl: survLite ? 1 : 0 };
 }
 function applyPState(st) {
-  maxHp = Math.max(2, Math.min(20, st.maxHp || 20)); deaths = st.deaths || 0; hp = Math.max(1, Math.min(maxHp, st.hp || maxHp)); hunger = hungerLoad(st.hunger);
+  maxHp = Math.max(1, Math.min(MAX_HP_CAP, st.maxHp || 20)); deaths = st.deaths || 0; hp = Math.max(1, Math.min(maxHp, st.hp || maxHp)); hunger = hungerLoad(st.hunger);
   for (let i = 0; i < 36; i++) inv[i] = { id: 0, count: 0 };
   (st.inv || []).forEach((q, i) => { if (i < 36 && Array.isArray(q) && q[0] && ITEMS_OK(q[0])) inv[i] = { id: q[0], count: Math.max(1, Math.min(64, q[1] | 0)), w: Math.max(0, q[2] | 0) }; });
   for (const k of ARMOR_KEYS) armor[k] = ITEMS_OK(st.armor && st.armor[k]) ? st.armor[k] : 0;
@@ -6877,7 +6884,7 @@ function loadSaveInto(entry) {
     rebuildTorches();
     Object.assign(player, { x: d.player.x, y: d.player.y, z: d.player.z, yaw: d.player.yaw || 0, pitch: d.player.pitch || 0 });
     player.vx = player.vy = player.vz = 0;
-    maxHp = Math.max(2, Math.min(20, d.maxHp || 20));
+    maxHp = Math.max(1, Math.min(MAX_HP_CAP, d.maxHp || 20));
     deaths = d.deaths || 0;
     hp = Math.max(1, Math.min(maxHp, d.hp || maxHp));
     hunger = hungerLoad(d.hunger);
@@ -7479,6 +7486,8 @@ const CMD_DOCS = [
   { u: '/every <seconds>', d: 'Put it on its own line: the block runs again every N seconds (1 to 3600) while it has power, as well as when power first arrives. Turn the power off to stop it. Repeating blocks run on the host/world owner, only near the player, 20 at most.', e: ['/every 10', '/summon zombie', '/say Wave incoming!'] },
   { u: '/after <seconds> /<command>', d: 'Runs a command later (0.5 to 3600 seconds). Up to 30 can be waiting at once.', e: ['/after 5 /say Five seconds later', '/after 60 /weather clear'] },
   { u: '/heal', d: 'Restores your health to full.', e: ['/heal'] },
+  { u: '/maxhp <hearts>', d: 'Sets your max health in hearts, from 0.5 to 100 (half hearts work). Raising it adds the new hearts full; lowering it takes hearts off the top. Over 10 hearts they stack in rows. /maxhp on its own shows it; /maxhp reset goes back to 10. Saved with the world.', e: ['/maxhp 20', '/maxhp 5', '/maxhp reset'] },
+  { u: '/hp <hearts>', d: 'Sets your health right now, in hearts, up to your max health. /hp on its own shows it; /hp max fills you up.', e: ['/hp 3', '/hp 7.5', '/hp max'] },
   { u: '/fill <x1> <y1> <z1> <x2> <y2> <z2> <block> [hollow|outline|keep|replace <block>]', d: 'Fills a box with a block (4096 blocks at most). hollow leaves the inside empty, outline only changes the shell, keep only fills air, replace only changes one kind of block.', e: ['/fill ~-2 ~ ~-2 ~2 ~3 ~2 glass hollow', '/fill ~ ~-1 ~ ~10 ~-1 ~10 stone replace grass'] },
   { u: '/structure <name> [x y z]', d: 'Places a structure that a mod in this world adds (the corner goes at x y z).', e: ['/structure camp ~ ~ ~'] },
   { u: '/entity <target> [radius] <action>', d: 'Finds and changes mobs, villagers, items, minecarts or boats near the block (or you; radius 16 unless you give one, 128 at most). Targets: a mob name, mobs, hostile, passive, neutral, villagers, items, carts, boats, all. Actions: count [variable], kill, remove, damage <n>, heal <n>, hp <n>, speed <n>, tp <x y z>, move <dx dy dz>, push <vx vy vz>, angry, calm, burn <seconds>. Mobs live in each player\'s own game.', e: ['/entity zombie 20 kill', '/entity mobs 10 count near', '/entity pig 8 push 0 12 0'] },
@@ -8007,6 +8016,27 @@ function cmdExec(line, ctx) {
     return 'Creative mode: hearts and hunger are off.';
   }
   if (cmd === 'heal') { hp = maxHp; hunger = 20; try { renderHearts(); } catch (e) {} return 'Healed.'; }
+  if (cmd === 'maxhp' || cmd === 'hp') {   // v7.11.0: /maxhp <hearts> sets your max health, /hp <hearts> your health now. Half hearts work (7.5).
+    const hs = (n) => { const h = n / 2; return h + (h === 1 ? ' heart' : ' hearts'); };
+    const note = hpOn() ? '' : ' (Hearts only show in Survival, or after /mode survival in a Creative world.)';
+    const arg = String(parts[0] || '').toLowerCase();
+    if (!arg) return cmd === 'maxhp' ? 'Your max health is ' + hs(maxHp) + '. Usage: /maxhp <1-' + MAX_HP_CAP / 2 + ' hearts>   (/maxhp reset for 10)' : 'You have ' + hs(hp) + ' of ' + hs(maxHp) + '. Usage: /hp <hearts>   (/hp max to fill up)';
+    if (deadTimer > 0) return 'You are dead.';
+    if (cmd === 'maxhp') {
+      const h = arg === 'reset' || arg === 'default' ? 10 : Number(arg);
+      if (!Number.isFinite(h) || h < 0.5 || h > MAX_HP_CAP / 2) return 'Usage: /maxhp <hearts>   (0.5 to ' + MAX_HP_CAP / 2 + ', half hearts work, e.g. /maxhp 20)';
+      const old = maxHp;
+      maxHp = Math.max(1, Math.min(MAX_HP_CAP, Math.round(h * 2)));
+      hp = maxHp > old ? Math.min(maxHp, hp + maxHp - old) : Math.min(hp, maxHp);   // raising it adds the new hearts full; lowering it cuts hearts off the top
+      try { renderHearts(); saveWorld(); } catch (e) {}
+      return 'Max health set to ' + hs(maxHp) + '.' + note;
+    }
+    const h = arg === 'max' || arg === 'full' ? maxHp / 2 : Number(arg);
+    if (!Number.isFinite(h)) return 'Usage: /hp <hearts>   (half hearts work, e.g. /hp 7.5; /hp max fills you up)';
+    hp = Math.max(1, Math.min(maxHp, Math.round(h * 2)));
+    try { renderHearts(); } catch (e) {}
+    return 'Health set to ' + hs(hp) + ' of ' + hs(maxHp) + '.' + note;
+  }
   // ---------------- v7.9.0 commands (chat, command blocks and mods) ----------------
   const bx0 = ctx.block ? ctx.block[0] : Math.floor(player.x), by0 = ctx.block ? ctx.block[1] : Math.floor(player.y), bz0 = ctx.block ? ctx.block[2] : Math.floor(player.z);
   if (cmd === 'fill') {
@@ -11859,7 +11889,7 @@ function die() {
     msg = 'Hard mode: your world, builds and inventory are being erased.';
   } else if (settings.difficulty === 'normal') {
     if (deaths <= 3) {
-      maxHp = [8, 4, 2][deaths - 1];
+      maxHp = deaths === 1 ? Math.max(2, Math.round(maxHp * 0.2) * 2) : Math.max(2, Math.round(maxHp / 4) * 2);   // v7.11.0: 20 -> 8 -> 4 -> 2, scaled if /maxhp changed it
       deathOutcome = 'respawn';
       const n = maxHp / 2;
       msg = `Death ${deaths} of 4. Your max health is now ${n} heart${n > 1 ? 's' : ''}. Respawning...`;
@@ -12211,7 +12241,7 @@ function makeMobOfType(t, x, y, z) {
   if (t === 'skeleton') { m.type = 'archer'; m.skin = 'skeleton'; m.hp = 10; m.speed = 2.1; m.dmg = 5; }
   else if (t === 'creeper') { m.type = 'bomber'; m.skin = 'creeper'; m.hp = 10; m.speed = 2.8; m.dmg = 9; m.burns = false; m.hw = 0.3; m.hh = 1.65; }
   else if (t === 'spider') { m.type = 'spider'; m.hp = 12; m.speed = 3.3; m.dmg = 3; m.burns = false; m.hw = 0.5; m.hh = 0.75; }
-  else if (t === 'golem') { m.type = 'golem'; m.hp = 30; m.speed = 2.2; m.dmg = 6; m.burns = false; m.hw = 0.55; m.hh = 2.45; }
+  else if (t === 'golem') { m.type = 'golem'; m.hp = m.maxHp = 60;   /* v7.11.0: 30 hearts (was 15) */ m.speed = 2.2; m.dmg = 6; m.burns = false; m.hw = 0.55; m.hh = 2.45; }
   else if (t === 'dragon') { m.type = 'dragon'; m.hp = m.maxHp = 160; m.dmg = 4; m.burns = false; m.hw = 1.5; m.hh = 2; m.poisonous = false; }
   return m;
 }
@@ -12255,7 +12285,7 @@ function attackMob(m, arrowDmg, arrow) {
   if (!arrowDmg) wearHeld(weaponWear());
   m.flash = 0.25;
   const dx = m.x - player.x, dz = m.z - player.z, d = Math.hypot(dx, dz) || 1;
-  m.vx = dx / d * 6 * kbm; m.vz = dz / d * 6 * kbm; m.vy = 4.5; m.kb = 0.35;
+  if (m.type !== 'golem') { m.vx = dx / d * 6 * kbm; m.vz = dz / d * 6 * kbm; m.vy = 4.5; m.kb = 0.35; }   // v7.11.0: iron golems take no knockback
   if (modHasEv && MODEV.mob_hurt.length) { const nm = mobName(m); modEmit('mob_hurt', modCtx(m.x, m.y, m.z, { mob: nm, damage: String(arrowDmg || dmg) }), modMobTest(nm)); }   // v7.9.0
   if (m.hp <= 0) killMob(m);
 }
@@ -12360,7 +12390,7 @@ function explodeTnt(q) {
     const k = 1 - d / R;
     m.hp -= Math.round(22 * k); m.flash = 0.3;
     const ex = m.x - cx, ez = m.z - cz, ed = Math.hypot(ex, ez) || 1;
-    m.kb = 0.4; m.vx = ex / ed * 10 * k; m.vz = ez / ed * 10 * k; m.vy = 4 + 4 * k;
+    if (m.type !== 'golem') { m.kb = 0.4; m.vx = ex / ed * 10 * k; m.vz = ez / ed * 10 * k; m.vy = 4 + 4 * k; }   // v7.11.0: golems aren't blown back either
     if (m.hp <= 0) killMob(m);
   }
 }

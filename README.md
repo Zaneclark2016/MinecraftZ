@@ -6,6 +6,13 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v7.11.0
+- **`/maxhp <hearts>`** sets your max health, from half a heart up to 100 hearts (half hearts work, like `/maxhp 12.5`). Raising it adds the new hearts full; lowering it takes hearts off the top. Over 10 hearts they stack in rows of 10, like Minecraft. `/maxhp` on its own shows it, `/maxhp reset` goes back to 10. It's saved with the world.
+- **`/hp <hearts>`** sets your health right now, up to your max (`/hp 3`, `/hp 7.5`, `/hp max`). `/hp` on its own shows it.
+- Both work in chat (Creative, or as the world owner), in command blocks and in mods. In a Creative world the hearts show after `/mode survival`.
+- On Normal, dying still costs max health in the same steps (10 → 4 → 2 → 1 hearts), now scaled from whatever your max is.
+- **Iron golems are tougher:** 30 hearts (was 15), and hitting them or blowing them up with TNT no longer knocks them back. This includes the 10 golems in the End fight.
+
 ### v7.10.0
 - **Survival health in Creative worlds.** In a Creative world, type `/mode survival` in chat (or `/mod survival` or `/gamemode survival`) to get hearts and the hunger bar. That is the only change: you keep all your Creative items, and flying, instant breaking, the full Creative inventory, no monsters and no Ender Dragon fight all stay as they were. You can now get hurt by falls, lava, fire, drowning, cactus, TNT, lightning and the void, you get hungry and can eat to fill the bar, and if you die you respawn with everything you had (no lost hearts, nothing erased, whatever the difficulty). Noclip still lets you pass through lava and water unhurt. `/mode creative` turns hearts and hunger off again. It's saved with the world, and it's only for you, not other players.
 - **Survival worlds stay Survival.** In a world that was started in Survival, `/mode creative` is refused. Hide and Seek, Parkour, Build Battle, Waves and Arena can't switch either.

@@ -141,6 +141,7 @@ New in v7.9.0 (these also work in chat and command blocks):
 | `/hud 1-5 text` | a line in the box on the right of your screen. It keeps updating, so `/hud 1 Coins: $coins` shows the current value. `/hud 2 clear` or `/hud clear` removes lines |
 | `/xp add n`, `/xp levels n`, `/xp set n` | changes your XP (Survival) |
 | `/hunger 0-20`, `/health n` | sets your hunger or health |
+| `/maxhp hearts`, `/hp hearts` | sets your max health or your health now, in hearts (half hearts work, max 100) |
 | `/effect speed\|jump\|slow\|regen seconds`, `/effect clear` | effects for up to 600 s |
 | `/clear [item] [count]` | takes items out of your inventory |
 
