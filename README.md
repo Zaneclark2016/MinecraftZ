@@ -6,6 +6,12 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v7.12.0
+- **`/mode survival` is now real Survival, without the big things.** In a Creative world, after `/mode survival`: night comes again, monsters spawn in the dark and chase, hit and shoot you (zombies, skeletons, creepers, spiders, and angry wolves), wind can push you, beds work, and you can't fly. Lava, fire and drowning hurt you now that you can't fly through them.
+- **Still off, like before:** the Ender Dragon fight (End monsters leave you alone too), losing hearts or your world when you die, XP, mob and block drops, trades and PvP. You keep all your Creative items and instant breaking, and dying never costs you anything.
+- `/mode creative` turns it all off again: hearts and hunger go, it's always noon, monsters ignore you and you can fly.
+- In multiplayer, if the host is in plain Creative, your own day and night still run for you.
+
 ### v7.11.0
 - **`/maxhp <hearts>`** sets your max health, from half a heart up to 100 hearts (half hearts work, like `/maxhp 12.5`). Raising it adds the new hearts full; lowering it takes hearts off the top. Over 10 hearts they stack in rows of 10, like Minecraft. `/maxhp` on its own shows it, `/maxhp reset` goes back to 10. It's saved with the world.
 - **`/hp <hearts>`** sets your health right now, up to your max (`/hp 3`, `/hp 7.5`, `/hp max`). `/hp` on its own shows it.

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v7.11.0</title>
+<title>MinecraftZ v7.12.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -3499,10 +3499,13 @@ class WSPeer {
   };
 })();
 const isSurvival = () => settings.mode === 'survival';
-// v7.10.0: /mode survival in a Creative world turns on hearts and hunger only. Everything else (items, flying, breaking, mobs, the End) stays Creative.
+// v7.10.0: /mode survival in a Creative world turns on hearts and hunger.
+// v7.12.0: it is now Survival without the big things: night comes, monsters spawn, chase, hit and shoot you, wind and beds work, no flying.
+// You keep your Creative items, death costs nothing, and the End fight, XP, drops, trades and PvP stay off.
 let survLite = false;
 const survLiteOn = () => survLite && settings.mode === 'creative' && !brawlWorld && !bbWorld && !hsMap && !pkMap && !arenaWorld;
 const hpOn = () => isSurvival() || survLiteOn();
+const mobsFight = () => isSurvival() || (survLiteOn() && !endHere);   // v7.12.0: monsters attack in /mode survival too, but never in the End
 const modeLabel = (mode = settings.mode, brawl = false, arenaFlag = false) => brawl ? (arenaFlag ? 'Arena' : 'Waves') : mode === 'survival' ? 'Survival' : mode === 'hideandseek' ? 'Hide & Seek' : mode === 'parkour' ? 'Parkour' : mode === 'buildbattle' ? 'Build Battle' : 'Creative';
 
 // ---------- Inventory ----------
@@ -5530,7 +5533,7 @@ let sleeping = null;            // { x, y, z, f, t } while you are lying in a be
 const cloudSleep = new Map();   // cloud worlds: player id -> the night they went to bed in
 function eyeHeightY() { return ridingCart ? ridingCart.y + 1.15 : sleeping ? player.y + 0.32 : player.y + 1.62; }
 const bedNight = () => worldTime >= 0.5 ? dayCount : dayCount - 1;   // which night it is (a night runs from dusk to the next dawn)
-const bedTimeOk = () => isSurvival() && !brawlWorld && !netherMode && !endHere && daylight() < 0.3;
+const bedTimeOk = () => hpOn() && !brawlWorld && !netherMode && !endHere && daylight() < 0.3;
 // where to draw a sleeper: feet toward the foot end, head on the pillow
 function bedLiePose(hx, hy, hz, f) {
   const d = BED_DIR[f];
@@ -5544,7 +5547,7 @@ function useBed(x, y, z, id) {
   const [hx, hy, hz, f] = bedHeadOf(x, y, z, id);
   if (netherMode) { mpToast("Beds don't work in the Nether"); return; }
   if (endHere) { mpToast("Beds don't work in the End"); return; }
-  if (!isSurvival() || brawlWorld) { mpToast('Beds only work in Survival'); return; }
+  if (!hpOn() || brawlWorld) { mpToast('Beds only work in Survival'); return; }
   if (!bedSpawn || bedSpawn.x !== hx || bedSpawn.y !== hy || bedSpawn.z !== hz) { bedSpawn = { x: hx, y: hy, z: hz }; worldDirty = true; mpToast('Respawn point set'); }
   if (!bedTimeOk()) { mpToast('You can only sleep at night'); return; }
   if (bedMonsters(hx + 0.5, hy, hz + 0.5)) { mpToast('You may not rest now, there are monsters nearby'); return; }
@@ -7463,7 +7466,7 @@ function openChat() {
 // ---------- Commands: typed in chat with "/", or run by a Command Block when it gets redstone power ----------
 const CMD_MOBS = ['pig', 'cow', 'sheep', 'chicken', 'wolf', 'zombie', 'skeleton', 'creeper', 'spider'];
 const CMD_DOCS = [
-  { u: '/mode survival|creative', d: 'In a Creative world, /mode survival gives you hearts and the hunger bar. You keep your Creative items and everything else stays Creative (flying, instant breaking, no monsters, no dragon fight). If you die you keep everything. /mode creative turns it off. A world started in Survival can never switch to Creative. Also works as /mod or /gamemode.', e: ['/mode survival', '/mode creative'] },
+  { u: '/mode survival|creative', d: 'In a Creative world, /mode survival turns on Survival without the big things: hearts, hunger, day and night, monsters that chase, hit and shoot you, wind, beds, and no flying. You keep your Creative items and instant breaking, dying costs nothing, and the End fight, XP, drops, trades and PvP stay off. /mode creative turns it off. A world started in Survival can never switch to Creative. Also works as /mod or /gamemode.', e: ['/mode survival', '/mode creative'] },
   { u: '/broadcast <text>', d: 'Sends a message to everyone in the world, shown as coming from "Server" instead of your name. (A guest in someone else\'s world sends it under their own name.)', e: ['/broadcast The arena opens in 10 seconds!'] },
   { u: '/repeat <1-50> /<command>', d: 'Runs a command several times in a row. Write #i in the command to get the loop number (1, 2, 3...). Limits still apply: 30 mobs and 300 blocks per run.', e: ['/repeat 5 /summon chicken', '/repeat 10 /setblock ~#i ~ ~ stone'] },
   { u: '/random <name> <min> <max>', d: 'Picks a whole number from min to max and stores it in a variable, ready for /if var and $name.', e: ['/random roll 1 6', '/if var roll = 6 /give diamond', '/say You rolled $roll'] },
@@ -7638,7 +7641,7 @@ function cmdCond(t, ctx) {
   if (k === 'time') {
     const w = (t[1] || '').toLowerCase();
     if (w !== 'day' && w !== 'night') return { err: 'Usage: time day|night' };
-    const night = isSurvival() && !brawlWorld && worldTime >= 0.54 && worldTime < 0.96;
+    const night = hpOn() && !brawlWorld && worldTime >= 0.54 && worldTime < 0.96;
     return { ok: w === 'night' ? night : !night };
   }
   if (k === 'weather') {
@@ -7831,7 +7834,7 @@ function cmdExec(line, ctx) {
     const named = { sunrise: 0, day: 1000, noon: 6000, sunset: 12000, night: 13000, midnight: 18000 };
     const v = parts[1].toLowerCase() in named ? named[parts[1].toLowerCase()] : Number(parts[1]);
     if (!Number.isFinite(v) || v < 0 || v > 24000) return 'Time must be day, noon, night, midnight or a number from 0 to 24000';
-    if (!isSurvival() || brawlWorld) return 'The time is always noon in this world.';
+    if (!hpOn() || brawlWorld) return 'The time is always noon in this world.';
     if (MP.role === 'client' || isCloud() && currentWorld.cloudRole === 'visitor') return 'Only the host can change the time.';
     worldTime = v / 24000;
     return 'Time set.';
@@ -7999,21 +8002,22 @@ function cmdExec(line, ctx) {
   if (cmd === 'mode' || cmd === 'mod' || cmd === 'gamemode') {   // v7.10.0
     const want = String(parts[0] || '').toLowerCase();
     const isS = ['survival', 's', '0'].includes(want), isC = ['creative', 'c', '1'].includes(want);
-    const now = isSurvival() ? 'Survival' : settings.mode === 'creative' ? (survLiteOn() ? 'Creative with Survival health' : 'Creative') : 'this game mode';
+    const now = isSurvival() ? 'Survival' : settings.mode === 'creative' ? (survLiteOn() ? 'Survival (from a Creative world)' : 'Creative') : 'this game mode';
     if (!isS && !isC) return 'You are in ' + now + '. Usage: /mode survival or /mode creative';
     if (ctx.block || ctx.mod) return 'Only a player can switch their own mode, by typing /mode in chat.';
     if (isSurvival()) return isS ? 'You are already in Survival.' : 'This world was started in Survival, so it can\'t switch to Creative.';
     if (settings.mode !== 'creative' || brawlWorld || arenaWorld) return 'You can only switch modes in a Creative world.';
     if (isS) {
-      if (survLite) return 'Survival health is already on. Type /mode creative to turn it off.';
+      if (survLite) return 'Survival is already on. Type /mode creative to turn it off.';
       survLite = true; hp = maxHp; hunger = 20; hungerUsed = 0; starveT = 0; lastHurt = 99; airLeft = 10; burning = 0;
+      if (player.noclip) { player.noclip = false; player.vy = 0; document.body.classList.remove('noclipping'); $('mode').textContent = 'Walking'; }
       try { renderHotbar(); saveWorld(); } catch (e) {}
-      return 'Survival mode: you now have hearts and a hunger bar. You keep your Creative items and everything else stays the same. Type /mode creative to go back.';
+      return 'Survival mode: hearts, hunger, night, and monsters that hurt you. No flying. You keep your Creative items, dying costs nothing, and the End fight stays off. Type /mode creative to go back.';
     }
     if (!survLite) return 'You are already in Creative.';
     survLite = false; hp = maxHp; hunger = 20; burning = 0; airLeft = 10; curePoison(false);
     try { renderHotbar(); saveWorld(); } catch (e) {}
-    return 'Creative mode: hearts and hunger are off.';
+    return 'Creative mode: hearts and hunger are off, monsters leave you alone, and you can fly again.';
   }
   if (cmd === 'heal') { hp = maxHp; hunger = 20; try { renderHearts(); } catch (e) {} return 'Healed.'; }
   if (cmd === 'maxhp' || cmd === 'hp') {   // v7.11.0: /maxhp <hearts> sets your max health, /hp <hearts> your health now. Half hearts work (7.5).
@@ -9109,7 +9113,7 @@ function mpHostTick() {
   if (MP.role !== 'host' || !MP.conns.size) return;
   const list = [{ id: MP.myId, name: myName(), x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch, dim: netherMode ? 1 : 0, h: heldId() || 0, c: ridePose(), s: sleeping ? 1 : 0 , a: armorList(), lk: ownLookKey() || '' }];
   for (const p of MP.players.values()) list.push({ id: p.id, name: p.name, x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, dim: p.dim === 1 ? 1 : 0, h: p.held | 0, c: p.cart | 0, a: p.armor || [0, 0, 0, 0], s: p.sleep ? 1 : 0, lk: p.look || '' });
-  const msg = { t: 'players', list, wt: worldTime, day: dayCount, dl: settings.dayLen };
+  const msg = { t: 'players', list, wt: worldTime, day: dayCount, dl: settings.dayLen, wr: hpOn() && !brawlWorld ? 1 : 0 };
   for (const c of MP.conns.values()) { try { c.send(msg); } catch (e) {} }
   mpCartsHostTick();
 }
@@ -9196,7 +9200,7 @@ function mpClientMsg(m) {
     }
     for (const [id, p] of [...MP.players]) if (!seen.has(id)) { MP.players.delete(id); mpToast(p.name + ' left'); }
     if (Number.isFinite(m.dl) && m.dl > 0 && !isCloud()) netDayLen = m.dl;
-    if (Number.isFinite(m.wt) && !isCloud()) {
+    if (Number.isFinite(m.wt) && !isCloud() && !(survLiteOn() && m.wr !== 1)) {   // v7.12.0: a host whose clock is stuck at noon doesn't stop your nights
       let d = m.wt - worldTime;
       d -= Math.round(d);               // shortest way around the clock
       if (Math.abs(d) > 0.004) worldTime = m.wt; else worldTime += d * 0.2;
@@ -10589,6 +10593,7 @@ function toggleNoclip() {
   if (settings.mode === 'hideandseek') { mpToast('Noclip is turned off in Hide & Seek.'); return; }
   if (settings.mode === 'parkour') { mpToast('Flying is turned off in Parkour.'); return; }
   if (isSurvival()) return;
+  if (survLiteOn()) { mpToast('No flying in Survival. Type /mode creative to fly again.'); return; }   // v7.12.0
   if (ridingCart) dismountCart();
   player.noclip = !player.noclip;
   player.vy = 0;
@@ -11685,7 +11690,7 @@ function skyInit() {
   gl.bindVertexArray(null);
 }
 let skyStarCount = 0;
-function skyShouldShow() { return isSurvival() && !brawlWorld && !netherMode && !endHere; }
+function skyShouldShow() { return hpOn() && !brawlWorld && !netherMode && !endHere; }
 function skyDraw(proj, view) {
   if (!skyShouldShow()) return;
   if (skyProg === null) skyInit();
@@ -11781,7 +11786,7 @@ function tickClock() {
   if (!inGame) return;
   if (!Number.isFinite(worldTime)) worldTime = 0.08;
   if (!Number.isFinite(dayCount)) dayCount = 1;
-  if (!isSurvival() || brawlWorld) { worldTime = 0.25; return; }
+  if (!hpOn() || brawlWorld) { worldTime = 0.25; return; }   // v7.12.0: /mode survival runs the day and night too
   if (isCloud()) {
     if (!Number.isFinite(currentWorld.epoch)) currentWorld.epoch = Date.now();   // a joined cloud world with no start time used to make the clock NaN and the screen black
     const t = (now - currentWorld.epoch + (currentWorld.skipMs || 0)) / (DAY_MIN * 60000) + 0.08;   // skipMs: nights everyone slept through (v5.40)
@@ -12473,7 +12478,7 @@ function spawnAnimals(dt) {
 function updateSpawning(dt) {
   if (brawlWorld || endHere) return;
   if (!netherMode) spawnAnimals(dt);
-  if (!isSurvival() || !settings.mobs || settings.difficulty === 'peaceful' || deadTimer > 0) return;
+  if (!mobsFight() || !settings.mobs || settings.difficulty === 'peaceful' || deadTimer > 0) return;
   spawnTimer -= dt;
   if (spawnTimer > 0) return;
   spawnTimer = settings.difficulty === 'hard' ? 1.5 : 3;
@@ -12541,7 +12546,7 @@ function updateMobs(dt) {
       else if (m.fireAcc >= 1) { m.fireAcc -= 1; m.hp -= 1; m.flash = 0.2; m.pHit = performance.now(); if (m.hp <= 0) { killMob(m); continue; } }
     }
     m.angry = Math.max(0, (m.angry || 0) - dt); m.panic = Math.max(0, (m.panic || 0) - dt); m.climbing = false;
-    let chase = isSurvival() && deadTimer <= 0 && (pd < 24 || brawlWorld || m.end);
+    let chase = mobsFight() && deadTimer <= 0 && !player.noclip && (pd < 24 || brawlWorld || m.end);
     if (m.kind === 'passive') chase = false;
     else if (m.kind === 'neutral') chase = chase && m.angry > 0;
     else if (m.type === 'spider' && dayL > 0.5 && !(m.angry > 0)) chase = false;
@@ -12794,7 +12799,7 @@ function updateArrows(dt) {
     let dead = a.age > 10;
     if (!dead && deadTimer <= 0 && Math.abs(a.x - player.x) < 0.45 && Math.abs(a.z - player.z) < 0.45 && a.y > player.y - 0.1 && a.y < player.y + 1.85) {
       damagePlayer(a.dmg, false, a.cause || 'were shot by a skeleton'); dead = true;
-      if (a.poison && deadTimer <= 0 && isSurvival()) poisonPlayer();
+      if (a.poison && deadTimer <= 0 && hpOn()) poisonPlayer();
     }
     if (dead) arrows.splice(i, 1);
   }
@@ -14031,7 +14036,7 @@ function weatherTick(dt, active) {
   if (wx.shelterT <= 0) { wx.shelterT = 0.2; wx.sheltered = wxIsSheltered(); }
   wx.cover += ((wx.sheltered ? 1 : 0) - wx.cover) * Math.min(1, dt * 3);
   const expo = 1 - wx.cover;
-  const hazards = isSurvival() && active && !player.noclip && !ridingCart;
+  const hazards = hpOn() && active && !player.noclip && !ridingCart;
   const w = wx.storm * (0.25 + wx.gust) + 0.08 * wx.rain;
   wx.vx = hazards ? Math.cos(wx.dir) * 7 * w * expo : 0;
   wx.vz = hazards ? Math.sin(wx.dir) * 7 * w * expo : 0;
@@ -14145,9 +14150,10 @@ function loop(now) {
   freeLookEdge(dt);
   if (touchMode) {
     $('tExit').style.display = ridingCart ? 'flex' : 'none';
-    $('tFly').style.display = (isSurvival() || settings.mode === 'hideandseek' || settings.mode === 'parkour') ? 'none' : 'flex';
+    $('tFly').style.display = (hpOn() || settings.mode === 'hideandseek' || settings.mode === 'parkour') ? 'none' : 'flex';
     if ((isSurvival() || settings.mode === 'hideandseek' || settings.mode === 'parkour') && player.noclip) { player.noclip = false; document.body.classList.remove('noclipping'); }
   }
+  if (survLiteOn() && player.noclip) { player.noclip = false; document.body.classList.remove('noclipping'); $('mode').textContent = 'Walking'; }   // v7.12.0: no flying in /mode survival
   document.getElementById('mpLine').textContent = MP.role === 'none' ? (inGame && settings.online && (!brawlWorld || arenaWorld) ? 'Online: ' + MP.status : '') : (MP.role === 'host' ? 'Hosting' : 'Joined') + ' · ' + (MP.players.size + 1) + ' online';
 
   // Stream chunks around player: generate at most 1 new chunk per frame (nearest first) so flying doesn't hitch, mesh within a time budget
