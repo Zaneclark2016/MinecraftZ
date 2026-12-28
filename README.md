@@ -6,6 +6,10 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v7.10.0
+- **Survival health in Creative worlds.** In a Creative world, type `/mode survival` in chat (or `/mod survival` or `/gamemode survival`) to get hearts and the hunger bar. That is the only change: you keep all your Creative items, and flying, instant breaking, the full Creative inventory, no monsters and no Ender Dragon fight all stay as they were. You can now get hurt by falls, lava, fire, drowning, cactus, TNT, lightning and the void, you get hungry and can eat to fill the bar, and if you die you respawn with everything you had (no lost hearts, nothing erased, whatever the difficulty). Noclip still lets you pass through lava and water unhurt. `/mode creative` turns hearts and hunger off again. It's saved with the world, and it's only for you, not other players.
+- **Survival worlds stay Survival.** In a world that was started in Survival, `/mode creative` is refused. Hide and Seek, Parkour, Build Battle, Waves and Arena can't switch either.
+
 ### v7.9.1
 - **Fixed: on phones and tablets, tapping a minecart, furnace minecart or boat in DELETE mode now breaks it** (and drops it in Survival) instead of making you ride it. Tap in PLACE mode to ride or get in; press and hold a furnace minecart in PLACE mode to open its fuel menu. The on-screen hint now says this on touch screens.
 

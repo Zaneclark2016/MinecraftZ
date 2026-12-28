@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v7.9.1</title>
+<title>MinecraftZ v7.10.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -2091,7 +2091,7 @@ const MOD_EV_HOSTONLY = new Set(['player_join', 'player_leave', 'chat_heard']); 
 const MOD_MOB_BASES = ['pig', 'cow', 'sheep', 'chicken', 'wolf', 'zombie', 'skeleton', 'creeper', 'spider', 'golem'];
 // names a mod command may not take, because the game already has a command by that name
 const MOD_CMD_RESERVED = new Set(['help', 'say', 'broadcast', 'repeat', 'random', 'call', 'time', 'weather', 'give', 'tp', 'setblock', 'summon', 'kick', 'ban', 'unban', 'banlist', 'if', 'unless', 'else', 'end', 'stop', 'every', 'set', 'add', 'show', 'after', 'heal',
-  'fill', 'structure', 'entity', 'kill', 'sayas', 'toast', 'title', 'hud', 'xp', 'hunger', 'health', 'effect', 'clear']);
+  'fill', 'structure', 'entity', 'kill', 'sayas', 'toast', 'title', 'hud', 'xp', 'hunger', 'health', 'effect', 'clear', 'mode', 'gamemode']);
 const MOD_NO_CMDS = new Set(['kick', 'ban', 'unban', 'banlist']);   // a mod never kicks or bans anyone
 const MOD_FX = ['speed', 'jump', 'slow', 'regen'];
 const modEvEmpty = () => ({ use_item: new Map(), use_block: new Map(), step: new Map(), break: new Map(), place: new Map(), timer: [],
@@ -2731,7 +2731,7 @@ function modRun(ev, ctx) {
     modBudget--;
     switch (a.t) {
       case 'heal': hp = Math.min(maxHp, hp + a.n); renderHearts(); break;
-      case 'damage': if (isSurvival()) damagePlayer(a.n, true, 'were killed by magic'); break;
+      case 'damage': if (hpOn()) damagePlayer(a.n, true, 'were killed by magic'); break;
       case 'give': if (isSurvival()) { const left = addItem(a.id, a.n); renderHotbar(); if (left > 0) spawnDrop(player.x, player.y + 0.5, player.z, a.id, left); } break;
       case 'consume': for (let i = 0; i < a.n; i++) consumeHeld(); break;
       case 'message': mpToast(a.text); break;
@@ -3496,6 +3496,10 @@ class WSPeer {
   };
 })();
 const isSurvival = () => settings.mode === 'survival';
+// v7.10.0: /mode survival in a Creative world turns on hearts and hunger only. Everything else (items, flying, breaking, mobs, the End) stays Creative.
+let survLite = false;
+const survLiteOn = () => survLite && settings.mode === 'creative' && !brawlWorld && !bbWorld && !hsMap && !pkMap && !arenaWorld;
+const hpOn = () => isSurvival() || survLiteOn();
 const modeLabel = (mode = settings.mode, brawl = false, arenaFlag = false) => brawl ? (arenaFlag ? 'Arena' : 'Waves') : mode === 'survival' ? 'Survival' : mode === 'hideandseek' ? 'Hide & Seek' : mode === 'parkour' ? 'Parkour' : mode === 'buildbattle' ? 'Build Battle' : 'Creative';
 
 // ---------- Inventory ----------
@@ -3507,7 +3511,7 @@ let selectedSlot = 0;
 let hp = 20, maxHp = 20, deaths = 0;
 // ===== v6.4.0: hunger. 20 points = 10 drumsticks. Only in normal Survival worlds, not the minigames =====
 let hunger = 20, hungerUsed = 0, starveT = 0, hungerPX = 0, hungerPZ = 0;
-const hungerOn = () => isSurvival() && !brawlWorld && !bbWorld && !hsMap && !pkMap;
+const hungerOn = () => hpOn() && !brawlWorld && !bbWorld && !hsMap && !pkMap;
 const canEat = () => poisonT > 0 || (hungerOn() ? hunger < 20 : hp < maxHp);
 const hungerLoad = (v) => (Number.isFinite(v) ? Math.max(0, Math.min(20, Math.round(v))) : 20);
 let pFl = { w: false, l: false, head: null }, airLeft = 10, airT = 1, lavaT = 0, burnT = 1, burning = 0;
@@ -3624,8 +3628,8 @@ function heartHTML(level, lost) {   // level 0 empty, 1 half, 2 full
   return `<span class="h ${lost ? 'lost' : level === 2 ? 'full' : level === 1 ? 'half' : ''}">&#9829;&#xFE0E;</span>`;   // FE0E asks for the plain (colourable) heart, not the emoji
 }
 function renderHearts() {
-  heartsEl.style.display = isSurvival() ? 'flex' : 'none';
-  if (!isSurvival()) return;
+  heartsEl.style.display = hpOn() ? 'flex' : 'none';
+  if (!hpOn()) return;
   let html = '';
   for (let i = 0; i < Math.max(10, Math.ceil(maxHp / 2)); i++) {
     if (i * 2 >= maxHp) { html += heartHTML(0, true); continue; }
@@ -6750,7 +6754,7 @@ let psPushAt = 0;
 function pstateSnap() {
   return { at: Date.now(), inv: inv.map(s => [s.id, s.count, s.w || 0]), hp: deadTimer > 0 ? maxHp : hp, hunger: deadTimer > 0 ? 20 : hunger, maxHp, deaths, armor: { head: armor.head, chest: armor.chest, legs: armor.legs, feet: armor.feet },
     bar: creativeBar.map(s => s.id), bw: creativeBar.map(s => s.w || 0), sel: selectedSlot, bed: bedSpawn ? [bedSpawn.x, bedSpawn.y, bedSpawn.z] : null,
-    xp: xpTotal, es: enchSeed, aw: { head: armorW.head, chest: armorW.chest, legs: armorW.legs, feet: armorW.feet } };
+    xp: xpTotal, es: enchSeed, aw: { head: armorW.head, chest: armorW.chest, legs: armorW.legs, feet: armorW.feet }, sl: survLite ? 1 : 0 };
 }
 function applyPState(st) {
   maxHp = Math.max(2, Math.min(20, st.maxHp || 20)); deaths = st.deaths || 0; hp = Math.max(1, Math.min(maxHp, st.hp || maxHp)); hunger = hungerLoad(st.hunger);
@@ -6761,6 +6765,7 @@ function applyPState(st) {
   xpTotal = xpLoad(st.xp); if (Number.isInteger(st.es)) enchSeed = st.es;
   (st.bar || []).forEach((id, i) => { if (i < 9 && ITEMS_OK(id)) creativeBar[i] = { id, count: 1, w: barW(id, st.bw && st.bw[i]) }; });
   selectedSlot = Math.min(8, st.sel || 0);
+  survLite = st.sl === 1 && settings.mode === 'creative';
   bedSpawn = Array.isArray(st.bed) && st.bed.length === 3 && st.bed.every(Number.isInteger) ? { x: st.bed[0], y: st.bed[1], z: st.bed[2] } : null;
 }
 // An empty snapshot (a fresh site that never loaded your items) must never replace a snapshot that has items, unless you actually died since
@@ -6824,7 +6829,7 @@ function saveWorld() {
       carts: minecarts.map(c => [c.x, c.y, c.z, c.type === 'furnace' ? 1 : c.type === 'boat' ? 2 : 0, c.burn, c.run ? 1 : 0, c.sl.map(q => [q.id, q.count]), c.front ? minecarts.indexOf(c.front) : -1, c.cook, +(c.yaw || 0).toFixed(3)]),
       signs: isCloud() ? [] : [...signs].map(([k, s]) => [k, s.text, s.face]),
       chests: isCloud() ? [] : [...chests].map(([k, a]) => [k, chestStr(a)]),
-      selectedSlot, at: Date.now(),
+      selectedSlot, at: Date.now(), sl: survLite ? 1 : 0,
       eggMobs: netherMode ? { o: eggStash, n: eggPackHere() } : { o: eggPackHere(), n: eggStash }
     };
     localStorage.setItem(worldKey(), JSON.stringify(data));
@@ -6876,6 +6881,7 @@ function loadSaveInto(entry) {
     deaths = d.deaths || 0;
     hp = Math.max(1, Math.min(maxHp, d.hp || maxHp));
     hunger = hungerLoad(d.hunger);
+    survLite = d.sl === 1 && settings.mode === 'creative';
     worldTime = d.worldTime || 0.08;
     dayCount = d.dayCount || 1;
     bedSpawn = Array.isArray(d.bed) && d.bed.length === 3 && d.bed.every(Number.isInteger) ? { x: d.bed[0], y: d.bed[1], z: d.bed[2] } : null;
@@ -6944,7 +6950,7 @@ function startWorld(entry, pre) {
   player.noclip = false; player.yaw = 0; player.pitch = -0.2;
   pendingReset = false; deadTimer = 0;
   $('death').style.display = 'none';
-  maxHp = 20; deaths = 0; hp = 20; hunger = 20; hungerUsed = 0; worldTime = 0.08; dayCount = 1;
+  maxHp = 20; deaths = 0; hp = 20; hunger = 20; hungerUsed = 0; worldTime = 0.08; dayCount = 1; survLite = false;
   bedSpawn = null; sleeping = null; cloudSleep.clear(); xpTotal = 0; enchInv[0] = emptySlot();
   for (let i = 0; i < 36; i++) inv[i] = emptySlot();
   armor.head = 0; armor.chest = 0; armor.legs = 0; armor.feet = 0; clearArmorW(); selectedSlot = 0;
@@ -7450,6 +7456,7 @@ function openChat() {
 // ---------- Commands: typed in chat with "/", or run by a Command Block when it gets redstone power ----------
 const CMD_MOBS = ['pig', 'cow', 'sheep', 'chicken', 'wolf', 'zombie', 'skeleton', 'creeper', 'spider'];
 const CMD_DOCS = [
+  { u: '/mode survival|creative', d: 'In a Creative world, /mode survival gives you hearts and the hunger bar. You keep your Creative items and everything else stays Creative (flying, instant breaking, no monsters, no dragon fight). If you die you keep everything. /mode creative turns it off. A world started in Survival can never switch to Creative. Also works as /mod or /gamemode.', e: ['/mode survival', '/mode creative'] },
   { u: '/broadcast <text>', d: 'Sends a message to everyone in the world, shown as coming from "Server" instead of your name. (A guest in someone else\'s world sends it under their own name.)', e: ['/broadcast The arena opens in 10 seconds!'] },
   { u: '/repeat <1-50> /<command>', d: 'Runs a command several times in a row. Write #i in the command to get the loop number (1, 2, 3...). Limits still apply: 30 mobs and 300 blocks per run.', e: ['/repeat 5 /summon chicken', '/repeat 10 /setblock ~#i ~ ~ stone'] },
   { u: '/random <name> <min> <max>', d: 'Picks a whole number from min to max and stores it in a variable, ready for /if var and $name.', e: ['/random roll 1 6', '/if var roll = 6 /give diamond', '/say You rolled $roll'] },
@@ -7979,6 +7986,25 @@ function cmdExec(line, ctx) {
     const world = currentWorld, c2 = { block: ctx.block, mod: ctx.mod, ev: ctx.ev };
     setTimeout(() => { cmdPending--; if (currentWorld !== world || !inGame) return; const m = cmdExec(rest, c2); if (m) mpToast(m); }, sec * 1000);
     return '';
+  }
+  if (cmd === 'mode' || cmd === 'mod' || cmd === 'gamemode') {   // v7.10.0
+    const want = String(parts[0] || '').toLowerCase();
+    const isS = ['survival', 's', '0'].includes(want), isC = ['creative', 'c', '1'].includes(want);
+    const now = isSurvival() ? 'Survival' : settings.mode === 'creative' ? (survLiteOn() ? 'Creative with Survival health' : 'Creative') : 'this game mode';
+    if (!isS && !isC) return 'You are in ' + now + '. Usage: /mode survival or /mode creative';
+    if (ctx.block || ctx.mod) return 'Only a player can switch their own mode, by typing /mode in chat.';
+    if (isSurvival()) return isS ? 'You are already in Survival.' : 'This world was started in Survival, so it can\'t switch to Creative.';
+    if (settings.mode !== 'creative' || brawlWorld || arenaWorld) return 'You can only switch modes in a Creative world.';
+    if (isS) {
+      if (survLite) return 'Survival health is already on. Type /mode creative to turn it off.';
+      survLite = true; hp = maxHp; hunger = 20; hungerUsed = 0; starveT = 0; lastHurt = 99; airLeft = 10; burning = 0;
+      try { renderHotbar(); saveWorld(); } catch (e) {}
+      return 'Survival mode: you now have hearts and a hunger bar. You keep your Creative items and everything else stays the same. Type /mode creative to go back.';
+    }
+    if (!survLite) return 'You are already in Creative.';
+    survLite = false; hp = maxHp; hunger = 20; burning = 0; airLeft = 10; curePoison(false);
+    try { renderHotbar(); saveWorld(); } catch (e) {}
+    return 'Creative mode: hearts and hunger are off.';
   }
   if (cmd === 'heal') { hp = maxHp; hunger = 20; try { renderHearts(); } catch (e) {} return 'Healed.'; }
   // ---------------- v7.9.0 commands (chat, command blocks and mods) ----------------
@@ -9699,7 +9725,7 @@ function eatStep(dt) {
   if (handState.eat >= 1) {
     handState.eat = 0;
     const it = ITEM_DEFS[id];
-    if (it && it.food && isSurvival() && canEat()) {
+    if (it && it.food && hpOn() && canEat()) {
       if (hungerOn()) hunger = Math.min(20, hunger + it.food); else hp = Math.min(maxHp, hp + it.food);
       renderHearts(); consumeHeld(); if (poisonT > 0) curePoison(true);
     }
@@ -10623,7 +10649,7 @@ function touchBuildTap(x, y) {
   // v6.3.1: a tap with food eats it in either mode when there is something to heal
   const hid = heldId() || 0, held = ITEM_DEFS[hid];
   if (mobileBuildMode === 'place' || hid === 290 || isEgg(hid) || hid === ROD_ID) handleUseOrPlace(false, target);   // v7.5.0: the fishing rod works in DELETE mode too   // v7.3.2: spawn eggs work in DELETE mode too
-  else if (held && held.food && isSurvival() && canEat()) startEating({ id: hid });
+  else if (held && held.food && hpOn() && canEat()) startEating({ id: hid });
   else if (isSurvival()) {
     mobileMiningRay = ray; mouseHeld = true;
     setTimeout(() => { mouseHeld = false; mobileMiningRay = null; }, 180);
@@ -11025,7 +11051,7 @@ function handleUseOrPlace(viaKey, targetOverride) {
   if (item.id === PST_ITEM || item.id === PST_STICKY_ITEM) { pistonPlace(item.id === PST_STICKY_ITEM, target); return; }
   if (item.id === ENCH_TABLE_ITEM) { enchPlace(target); return; }
   if (item.food) {
-    if (isSurvival() && canEat()) startEating(item);
+    if (hpOn() && canEat()) startEating(item);
     return;
   }
   if (item.id === 85) {
@@ -11766,7 +11792,7 @@ function mobCause(m) {
   return 'were slain by a ' + String(k).replace(/_/g, ' ');
 }
 function damagePlayer(amount, ignoreArmor, cause, kind) {
-  if (!isSurvival() || deadTimer > 0 || amount <= 0) return;
+  if (!hpOn() || deadTimer > 0 || amount <= 0) return;
   if (sleeping) wakeUp('You were woken up!');
   if (cause) deathCause = { text: cause, t: performance.now() };
   let dmg = amount;
@@ -11807,6 +11833,14 @@ function die() {
     $('deathMsg').textContent = howLine + `You survived ${done} wave${done === 1 ? '' : 's'} with ${brawl.kills} kills.` + (newBest ? ' New best!' : ` Best: ${brawl.best}.`) + ' Starting over...';
     $('death').style.display = 'flex';
     saveWorld();
+    renderHearts();
+    return;
+  }
+  if (survLiteOn()) {   // v7.10.0: Survival health in a Creative world: you keep everything and nothing counts against the world
+    deathOutcome = 'respawn';
+    $('deathTitle').textContent = 'You Died';
+    $('deathMsg').textContent = howLine + 'You kept all your items. Respawning...';
+    $('death').style.display = 'flex';
     renderHearts();
     return;
   }
@@ -11881,12 +11915,13 @@ function updateSurvival(dt) {
     if (deadTimer <= 0) respawn();
     return;
   }
-  if (!isSurvival()) return;
-  if (pFl.l) { burning = 3; lavaT -= dt; if (lavaT <= 0) { damagePlayer(3, true, 'tried to swim in lava', 'fire'); lavaT = 0.5; } }
+  if (!hpOn()) return;
+  if (player.noclip) { burning = 0; airLeft = 10; player.impact = 0; }   // v7.10.0: noclip (Creative with Survival health) passes through lava and water unhurt
+  else if (pFl.l) { burning = 3; lavaT -= dt; if (lavaT <= 0) { damagePlayer(3, true, 'tried to swim in lava', 'fire'); lavaT = 0.5; } }
   else if (burning > 0) {
     if (pFl.w) burning = 0; else { burning -= dt; burnT -= dt; if (burnT <= 0) { damagePlayer(1, true, 'burned to death', 'fire'); burnT = 1; } }
   }
-  if (pFl.head === 'w') { airLeft -= dt / (1 + armorEnch('resp')); if (airLeft <= 0) { airT -= dt; if (airT <= 0) { damagePlayer(2, true, 'drowned'); airT = 1; } } }
+  if (pFl.head === 'w' && !player.noclip) { airLeft -= dt / (1 + armorEnch('resp')); if (airLeft <= 0) { airT -= dt; if (airT <= 0) { damagePlayer(2, true, 'drowned'); airT = 1; } } }
   else { airLeft = Math.min(10, airLeft + dt * 5); airT = 1; }
   if (pFl.w || pFl.l) player.impact = 0;
   if (player.impact && modSoftLanding()) player.impact = 0;
@@ -12289,7 +12324,7 @@ function explodeTnt(q) {
   tntSound('boom', Math.hypot(player.x - cx, player.y - cy, player.z - cz));
   // what the blast can reach is measured before it removes any blocks, so walls still protect
   const pcy = player.y + 0.9, pd = Math.hypot(player.x - cx, pcy - cy, player.z - cz);
-  const expo = (isSurvival() && deadTimer <= 0 && pd < R) ? blastExposure(cx, cy, cz) : 0;
+  const expo = (hpOn() && deadTimer <= 0 && pd < R) ? blastExposure(cx, cy, cz) : 0;
   const hitMobs = [];
   for (const m of mobs) {
     const d = Math.hypot(m.x - cx, m.y + 0.8 - cy, m.z - cz);
@@ -12693,7 +12728,7 @@ function poisonPlayer() {
 function curePoison(eaten) { poisonT = 0; if (poisonEl) poisonEl.style.display = 'none'; if (eaten) { try { mpToast('Poison cured.'); } catch (e) {} } }
 function poisonUpdate(dt) {
   if (poisonT <= 0) return;
-  if (deadTimer > 0 || !isSurvival()) { curePoison(false); return; }
+  if (deadTimer > 0 || !hpOn()) { curePoison(false); return; }
   poisonT -= dt; poisonTick1 -= dt;
   if (poisonTick1 <= 0) { poisonTick1 += 1; if (hp > 1) damagePlayer(1, true, 'were poisoned by a skeleton'); }   // poison hurts but never kills
   if (!poisonEl) {
@@ -12867,10 +12902,10 @@ function endTick(dt) {
   if (!here || deadTimer > 0) return;
   if (player.y < END_Y - 14) {
     player.x = END_X + 0.5; player.y = END_Y + 1.05; player.z = END_Z + 12.5; player.vx = player.vy = player.vz = 0;
-    if (isSurvival()) damagePlayer(4, true, 'fell into the void');
+    if (hpOn()) damagePlayer(4, true, 'fell into the void');
     return;
   }
-  if (!isSurvival() || settings.difficulty === 'peaceful') { endHud('THE END', isSurvival() ? 'The fight starts when difficulty is not Peaceful' : 'The fight only happens in Survival'); return; }
+  if (!isSurvival() || settings.difficulty === 'peaceful') { endHud('THE END', isSurvival() ? 'The fight starts when difficulty is not Peaceful' : survLiteOn() ? 'The fight only happens in Survival worlds' : 'The fight only happens in Survival'); return; }
   if (END.stage > 3) { endHud('THE END', 'You beat the Ender Dragon! Use the Eye of Ender to go home.'); return; }
   const top = 'THE END · Stage ' + END.stage + ' of 3';
   if (END.wait > 0) { END.wait -= dt; endHud(top, 'Get ready: ' + Math.max(1, Math.ceil(END.wait))); return; }
@@ -14254,10 +14289,10 @@ function loop(now) {
   document.getElementById('clock').textContent = clockText();
   {
     const camK = fluidKindAt(player.x, player.y + 1.62, player.z);
-    const tint = camK === 'w' ? 'rgba(30,80,200,0.42)' : camK === 'l' ? 'rgba(255,90,0,0.8)' : (burning > 0 && isSurvival() ? 'rgba(255,120,0,0.16)' : '');
+    const tint = camK === 'w' ? 'rgba(30,80,200,0.42)' : camK === 'l' ? 'rgba(255,90,0,0.8)' : (burning > 0 && hpOn() ? 'rgba(255,120,0,0.16)' : '');
     const tEl = $('fluidTint');
     if (tEl._k !== tint) { tEl._k = tint; tEl.style.background = tint || 'transparent'; tEl.style.opacity = tint ? 1 : 0; }
-    const showAir = isSurvival() && pFl.head === 'w';
+    const showAir = hpOn() && pFl.head === 'w';
     const airTxt = showAir ? '\u25CB'.repeat(Math.max(0, Math.ceil(airLeft))) : '';
     if ($('airBar')._k !== airTxt) { $('airBar')._k = airTxt; $('airBar').textContent = airTxt; }
   }
