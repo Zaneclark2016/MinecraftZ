@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v7.13.0</title>
+<title>MinecraftZ v7.14.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -676,6 +676,9 @@ const SPAWN_EGGS = [
   ['spider', 'Spider', [56, 46, 40], [180, 20, 20]], ['golem', 'Iron Golem', [208, 200, 188], [120, 150, 70]]
 ];
 const EGG_ID = 293;
+// v7.14.0: ender pearls (item-only id 312): throw one and you teleport to where it lands. 16 to a stack, 1 second between throws.
+const PEARL_ID = 312, PEARL_CD_MS = 1000;
+let pearlCd = 0;   // performance.now() when the next pearl can be thrown
 const isEgg = (id) => id >= EGG_ID && id < EGG_ID + SPAWN_EGGS.length;
 const T = 16, COLS = 8, ROWS = 47;   // rows 20-23 (tiles 160-191) are kept for mod textures; rows 24-25 hold the 10 block-breaking crack stages
 const CRACK0 = 192, CRACK_N = 10;
@@ -731,7 +734,8 @@ Object.assign(TILE, {   // v7.5.0: fishing and boats (rows 44-45)
   ROD_ICON: 359, COD: 360, COD_COOKED: 361, SALMON: 362, SALMON_COOKED: 363, STRING_ICON: 364, BOAT_ICON: 365
 });
 Object.assign(TILE, { ENCH_TOP: 366, ENCH_SIDE: 367 });   // v7.7.0: Enchanting Table (row 46)
-Object.assign(TILE, { FIRE0: 368 });   // v7.13.0: 3 animation frames of the flames on burning mobs and players (368-370; 371-375 are free)
+Object.assign(TILE, { FIRE0: 368 });   // v7.13.0: 3 animation frames of the flames on burning mobs and players (368-370)
+Object.assign(TILE, { PEARL: 371 });   // v7.14.0: Ender Pearl (372-375 are free)
 // Fluids: 90 water source, 91-97 flowing water (distance from the source), 98 falling water;
 // 100 lava source, 101-103 flowing lava, 104 falling lava
 const isWater = (id) => id >= 90 && id <= 98;
@@ -1570,6 +1574,16 @@ atlasCanvas.height = ROWS * T;
       return [196, 52 + n * 0.5, 16];
     });
   }
+  // ---- v7.14.0: Ender Pearl, a dark sea-green ball with a lighter middle and a shine at the top left ----
+  paint(TILE.PEARL, (x, y) => {
+    const dx = x - 7.5, dy = y - 7.5, r = Math.hypot(dx, dy);
+    if (r > 6) return [0, 0, 0, 0];
+    if (r > 5.1) return [10, 44, 40];
+    if (Math.hypot(x - 5.2, y - 5.2) < 1.3) return [205, 255, 235];
+    const lit = Math.max(0, Math.min(1, 0.55 - (dx + dy) / 14));
+    if (r < 2.2) return [60 + lit * 60, 170 + lit * 50, 140 + lit * 40];
+    return [18 + lit * 40, 92 + lit * 60, 80 + lit * 50];
+  });
 
   ctx.putImageData(img, 0, 0);
 })();
@@ -2101,7 +2115,7 @@ function pushPiston(verts, x, y, z, wx, wz, lightF, opaque) {
 const MOD_ID_LO = 191, MOD_ID_HI = 235, MOD_TILE_LO = 160, MOD_TILE_N = 32;
 const MOD_MAX_MODS = 6, MOD_MAX_BYTES = 30000;
 const MOD_SPAN = { cube: 1, table: 1, plate: 2, button: 11 };   // ids a block needs: the item itself plus its states
-const MOD_GAME_NAMES = { dirt: 2, glass: 3, log: 4, planks: 5, stone: 6, sand: 13, torch: 11, stick: 20, iron_ingot: 26, gold_ingot: 27, diamond: 28, obsidian: 53, copper_ingot: 62, leather: 63, charcoal: 87, apple: 88, lever: 151, lamp: 186, redstone: 188, piston: 274, sticky_piston: 275, fishing_rod: 304, raw_cod: 305, cooked_cod: 306, raw_salmon: 307, cooked_salmon: 308, string: 309, boat: 310 };
+const MOD_GAME_NAMES = { dirt: 2, glass: 3, log: 4, planks: 5, stone: 6, sand: 13, torch: 11, stick: 20, iron_ingot: 26, gold_ingot: 27, diamond: 28, obsidian: 53, copper_ingot: 62, leather: 63, charcoal: 87, apple: 88, lever: 151, lamp: 186, redstone: 188, piston: 274, sticky_piston: 275, fishing_rod: 304, raw_cod: 305, cooked_cod: 306, raw_salmon: 307, cooked_salmon: 308, string: 309, boat: 310, ender_pearl: 312 };
 let MODB = {};                                         // id -> { mod, key, kind: cube|plate|button, rs, on, ori, secs, off, onId }
 const modState = { mods: [], ids: {}, reg: [], warn: [], painted: false };
 const modActive = new Map();                           // "x,y,z" -> { x, y, z, until, occ, local }: pressed plates and buttons waiting to release
@@ -3078,7 +3092,8 @@ const ITEM_DEFS = {
   308: { id: 308, name: 'Cooked Salmon', icon: TILE.SALMON_COOKED, food: 8 },
   309: { id: 309, name: 'String', icon: TILE.STRING_ICON },
   310: { id: 310, name: 'Boat', icon: TILE.BOAT_ICON, tool: 'boat' },
-  311: { id: 311, name: 'Enchanting Table', icon: TILE.ENCH_SIDE }   // v7.7.0: item-only id; placed, it becomes a marked Crafting Table
+  311: { id: 311, name: 'Enchanting Table', icon: TILE.ENCH_SIDE },   // v7.7.0: item-only id; placed, it becomes a marked Crafting Table
+  312: { id: 312, name: 'Ender Pearl', icon: TILE.PEARL }   // v7.14.0: throw it to teleport
 };
 // v5.59.0: leggings (258-265) and boots (266-273), one of each per armor material
 const LEG_POINTS = [1, 1, 2, 3, 2, 3, 4, 4], BOOT_POINTS = [1, 1, 1, 1, 1, 2, 2, 2];
@@ -3087,12 +3102,12 @@ ARMOR_NAMES.forEach((n, i) => {
   ITEM_DEFS[266 + i] = { id: 266 + i, name: n + ' Boots', icon: ARMOR_BOOT_TILE0 + i, armor: 'feet', points: BOOT_POINTS[i] };
 });
 const ALL_ITEM_IDS = [...ITEMS.map(i => i.id), 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 105, 106, 107, 108, 109, 110, 111, 112, 115, 116, 117, 118, 280, 281, 282, 283, 284, 285, 286, 287, 288, 289];
-ALL_ITEM_IDS.push(290, 291, 292, 274, 275, 304, 305, 306, 307, 308, 309, 310, 311);
+ALL_ITEM_IDS.push(290, 291, 292, 274, 275, 304, 305, 306, 307, 308, 309, 310, 311, 312);
 SPAWN_EGGS.forEach((e, i) => { ITEM_DEFS[EGG_ID + i] = { id: EGG_ID + i, name: e[1] + ' Spawn Egg', icon: TILE.EGG0 + i }; ALL_ITEM_IDS.push(EGG_ID + i); });
 ALL_ITEM_IDS.push(120, 137, 146, 151, 186, 188, 190, 162, 163, 164, 166, 189, 254, 255, 256, 257, 252);
 for (let i = 258; i <= 273; i++) ALL_ITEM_IDS.push(i);
 function itemInfo(id) { return ITEM_DEFS[id] || BLOCK_MAP[id]; }
-function stackMax(id) { return ITEM_DEFS[id] && ITEM_DEFS[id].tool || ITEM_DEFS[id] && ITEM_DEFS[id].armor ? 1 : 64; }
+function stackMax(id) { if (id === PEARL_ID) return 16; return ITEM_DEFS[id] && ITEM_DEFS[id].tool || ITEM_DEFS[id] && ITEM_DEFS[id].armor ? 1 : 64; }
 
 // ====================== ENCHANTING AND XP (v7.7.0) ======================
 // XP: killing mobs, mining ores and fishing give XP points; levels follow Minecraft's curve. Only in normal Survival worlds.
@@ -3690,6 +3705,7 @@ function renderHotbar() {
       html += `<span${isEnchanted(s) ? ' class="ename"' : ''} style="font-size:9px;text-align:center;line-height:1.1">${it.name}</span>`;
       if (isEnchanted(s)) div.title = slotTitle(s);
       html += durBar(s);
+      if (s.id === PEARL_ID && performance.now() < pearlCd) html += '<div style="position:absolute;inset:0;background:rgba(0,0,0,0.5);pointer-events:none"></div>';   // v7.14.0: pearl cooldown
       if (isSurvival() && s.count > 1) html += `<span style="position:absolute;right:4px;top:3px;font-weight:bold;font-size:12px;text-shadow:1px 1px 0 #000">${s.count}</span>`;
     }
     div.innerHTML = html;
@@ -6211,6 +6227,7 @@ shapeless(115, 1, [26, 256]);
 shaped(286, 1, ['MM', '.S', '.S'], { M: 5, S: 20 }); shaped(287, 1, ['MM', '.S', '.S'], { M: 48, S: 20 }); shaped(288, 1, ['MM', '.S', '.S'], { M: 26, S: 20 }); shaped(289, 1, ['MM', '.S', '.S'], { M: 28, S: 20 });   // v6.0.0: hoes
 shaped(282, 1, ['WWW'], { W: 281 });   // bread: 3 wheat in a row
 shaped(290, 1, ['OGO', 'GDG', 'OGO'], { O: 53, G: 27, D: 28 });   // Eye of Ender: takes you to the End
+shaped(312, 4, ['.O.', 'ODO', '.O.'], { O: 53, D: 28 });   // v7.14.0: 4 Ender Pearls: a diamond inside 4 obsidian (the game has no Endermen)
 for (const wool of [55, 56, 57, 58]) shaped(291, 1, ['.SW', 'S.W', '.SW'], { S: 20, W: wool });   // Bow: sticks and wool
 shaped(292, 4, ['F', 'S'], { F: 256, S: 20 });   // 4 arrows: flint over a stick
 shaped(254, 1, ['CCC', 'C.C', 'CCC'], { C: 48 });   // Furnace: 8 cobblestone in a ring (needs a Crafting Table)
@@ -6530,7 +6547,7 @@ const CAT_OF = {};
  ['nat', [1, 2, 10, 12, 13, 50, 51, 52, 60, 114, 15, 16, 17, 61, 190, 90, 100, 280]],
  ['use', [11, 14, 54, 146, 189, 254, 255, 311]],
  ['red', [151, 186, 188, 274, 275, 165, 252]],
- ['move', [8, 9, 85, 86, 310, 257]],
+ ['move', [8, 9, 85, 86, 310, 257, 312]],
  ['tools', [82, 83, 84, 115, 304]],
  ['combat', [292]],
  ['mat', [290, 116, 117, 118]]].forEach(([k, ids]) => ids.forEach((id) => { CAT_OF[id] = k; }));
@@ -7038,7 +7055,7 @@ function quitToMenu() {
   mpStop();
   inGame = false; screen = null; currentWorld = null; guestSession = false; brawlWorld = false; arenaWorld = false; hsMap = 0; hsVar = 0; hsRandom = false; pkMap = 0; pkVar = 0; pkRandom = false; pkCourse = null; bbWorld = false;
   $('brawlHud').style.display = 'none'; $('brawlBanner').style.display = 'none';
-  mobs.length = 0; drops.length = 0; tnts.length = 0; minecarts.length = 0; ridingCart = null;
+  mobs.length = 0; drops.length = 0; tnts.length = 0; minecarts.length = 0; ridingCart = null; pearls.length = 0;
   deadTimer = 0;
   $('death').style.display = 'none';
   if (document.pointerLockElement) document.exitPointerLock();
@@ -8550,6 +8567,10 @@ function mpHostMsg(conn, m) {
     if (!MP.conns.has(conn.peer)) return;
     const out = m.t === 'pstp' ? mpApplyPstPush(m) : m.t === 'ddrop' ? mpApplyDeathDrops(m) : mpApplyDropPick(m);
     if (out) for (const [id, c] of MP.conns) if (id !== conn.peer) { try { c.send(out); } catch (e) {} }
+  } else if (m.t === 'pearl') {   // v7.14.0: show a player's thrown pearl, and pass it on
+    if (!MP.conns.has(conn.peer)) return;
+    const out = mpApplyPearl(m);
+    if (out) for (const [id, c] of MP.conns) if (id !== conn.peer) { try { c.send(out); } catch (e) {} }
   } else if (m.t === 'tnt') {
     if (!MP.conns.has(conn.peer)) return;
     mpApplyTnt(m);
@@ -9175,6 +9196,8 @@ function mpClientMsg(m) {
     mpApplySign(m);
   } else if (m.t === 'tnt') {
     mpApplyTnt(m);
+  } else if (m.t === 'pearl') {
+    mpApplyPearl(m);
   } else if (m.t === 'pstp') {
     mpApplyPstPush(m);
   } else if (m.t === 'ddrop') {
@@ -10706,6 +10729,7 @@ function touchBuildTap(x, y) {
   }
   // v6.3.1: a tap with food eats it in either mode when there is something to heal
   const hid = heldId() || 0, held = ITEM_DEFS[hid];
+  if (hid === PEARL_ID) { pearlAim = ray.dir; handleUseOrPlace(false, target); pearlAim = null; return; }   // v7.14.0: a tap throws a pearl toward the tapped spot, in PLACE or DELETE mode
   if (mobileBuildMode === 'place' || hid === 290 || isEgg(hid) || hid === ROD_ID) handleUseOrPlace(false, target);   // v7.5.0: the fishing rod works in DELETE mode too   // v7.3.2: spawn eggs work in DELETE mode too
   else if (held && held.food && hpOn() && canEat()) startEating({ id: hid });
   else if (isSurvival()) {
@@ -11079,6 +11103,7 @@ function handleUseOrPlace(viaKey, targetOverride) {
   if (!slot.id) return;
   const item = itemInfo(slot.id);
   if (MODEV.use_item.size && modFire('use_item', slot.id, target && target.type === 'block' ? { x: target.bx, y: target.by, z: target.bz } : modPlayerCtx())) return;
+  if (slot.id === PEARL_ID) { pearlThrow(); return; }   // v7.14.0
 
   // Flint and Steel activates a complete obsidian portal frame.
   if (item && item.tool === 'igniter') {
@@ -12597,6 +12622,7 @@ function blastExposure(cx, cy, cz) {
 }
 function updateMobs(dt) {
   updateArrows(dt);   // arrows fly (and stick into things) in every world, not just Brawl
+  updatePearls(dt);   // v7.14.0
   const dayL = daylight();
   const hard = settings.difficulty === 'hard';
   for (let i = mobs.length - 1; i >= 0; i--) {
@@ -12783,6 +12809,119 @@ function bowBarUpdate() {
   const q = bowPower();
   bowBar.style.display = 'block'; bowAim.style.display = touchMode ? 'block' : 'none'; bowBar.firstChild.style.width = Math.round(q * 100) + '%'; bowBar.firstChild.style.background = q >= 1 ? '#6f6' : '#fff';
 }
+// ===== v7.14.0: ender pearls. Throw one (right-click, E, or a tap on a phone) and you teleport to where it lands. =====
+// It flies in an arc like a snowball, hits blocks and mobs, and passes through water and lava. In Survival it costs one pearl
+// and 2.5 hearts of fall damage (Feather Falling helps). 1 second between throws. Off in Waves, Arena, Build Battle, Hide & Seek, Parkour.
+const pearls = [];   // { x, y, z, vx, vy, vz, age, w, n, ghost } (ghost = another player's pearl: only drawn, never moves you)
+let pearlAim = null, pearlMesh = null;   // pearlAim: on a phone, the direction of the tap that threw it
+const PEARL_SPEED = 26, PEARL_G = 12;
+const pearlOff = () => brawlWorld || bbWorld || arenaWorld || settings.mode === 'hideandseek' || settings.mode === 'parkour';
+function pearlThrow() {
+  const aim = pearlAim; pearlAim = null;
+  if (deadTimer > 0 || sleeping || performance.now() < pearlCd) return;
+  if (pearlOff()) { mpToast("Ender pearls don't work in this game mode"); return; }
+  if (isSurvival() && countItem(PEARL_ID) < 1) return;
+  pearlCd = performance.now() + PEARL_CD_MS;
+  const d = aim || getLookDir(), ey = eyeHeightY() - 0.1;
+  const p = { x: player.x + d.x * 0.4, y: ey + d.y * 0.4, z: player.z + d.z * 0.4, vx: d.x * PEARL_SPEED + (ridingCart ? 0 : player.vx || 0) * 0.5, vy: d.y * PEARL_SPEED + 1, vz: d.z * PEARL_SPEED + (ridingCart ? 0 : player.vz || 0) * 0.5,
+              age: 0, w: currentWorld, n: netherMode };
+  if (isSolidAt(p.x, p.y, p.z)) { p.x = player.x; p.y = ey; p.z = player.z; }   // right up against a wall: start it at your eyes
+  pearls.push(p);
+  consumeHeld();   // Survival only; Creative keeps the stack
+  mpSendPearl(p);
+  try { playRustle(0.1, 1800, 0.12, 1); } catch (e) {}
+  renderHotbar();
+  setTimeout(() => { try { renderHotbar(); } catch (e) {} }, PEARL_CD_MS + 30);   // take the cooldown shade off the slot
+}
+// true when a standing player (0.6 wide, 1.75 tall) fits with their feet at (x, y, z)
+const pearlFits = (x, y, z) => y > 0 && !checkBoxSolid(x, y, z, 0.3, 1.75);
+// where the thrower ends up: the pearl's last free spot, moved up, down or back a little until a player fits there
+function pearlSpot(px, py, pz, p) {
+  const hs = Math.hypot(p.vx, p.vz) || 1, bx = -p.vx / hs, bz = -p.vz / hs;   // back toward where it came from
+  let fy = py - 0.9;
+  if (isSolidAt(px, py - 0.6, pz)) fy = Math.floor(py - 0.6) + 1;   // landed on top of something: stand on it
+  else if (p.vy > 0 && isSolidAt(px, py + 0.4, pz)) fy = py - 1.8;   // hit a ceiling: hang under it and drop
+  const offs = [[0, 0], [bx * 0.35, bz * 0.35], [bx * 0.7, bz * 0.7], [0.35, 0], [-0.35, 0], [0, 0.35], [0, -0.35],
+                [0.35, 0.35], [-0.35, 0.35], [0.35, -0.35], [-0.35, -0.35], [bx * 1.1, bz * 1.1]];
+  for (const dy of [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2]) for (const [ox, oz] of offs) {
+    const x = px + ox, y = fy + dy, z = pz + oz;
+    if (pearlFits(x, y, z)) return { x, y, z };
+  }
+  return null;
+}
+function pearlLand(px, py, pz, p) {
+  try { playRustle(0.28, 700, 0.18, 3); } catch (e) {}
+  if (deadTimer > 0 || !inGame || pearlOff()) return false;
+  const q = pearlSpot(px, py, pz, p);
+  if (!q) { mpToast('No room to land there'); return false; }
+  if (sleeping) wakeUp('');
+  if (ridingCart) dismountCart();
+  player.x = q.x; player.y = q.y; player.z = q.z;
+  player.vx = player.vy = player.vz = 0; player.impact = 0; player.onGround = false; player.gliding = false;
+  resetMining();
+  if (hpOn() && !player.noclip) damagePlayer(5, true, 'were hurt by an ender pearl', 'fall');   // Minecraft's 2.5 hearts; Feather Falling lowers it
+  return true;
+}
+function updatePearls(dt) {
+  for (let i = pearls.length - 1; i >= 0; i--) {
+    const p = pearls[i];
+    if (!p) continue;
+    if (p.w !== currentWorld || p.n !== netherMode || (!p.ghost && deadTimer > 0)) { pearls.splice(i, 1); continue; }   // a pearl thrown before you died does nothing
+    p.age += dt;
+    const n = Math.max(1, Math.ceil(Math.hypot(p.vx, p.vy, p.vz) * dt / 0.2)), h = dt / n, drag = Math.pow(0.99, h * 20);
+    let gone = p.age > 30 || p.y < -20;   // flew out of the world
+    for (let k = 0; k < n && !gone; k++) {
+      const px = p.x, py = p.y, pz = p.z;
+      p.vy -= PEARL_G * h; p.vx *= drag; p.vy *= drag; p.vz *= drag;
+      p.x += p.vx * h; p.y += p.vy * h; p.z += p.vz * h;
+      if (isSolidAt(p.x, p.y, p.z)) { gone = true; if (!p.ghost) pearlLand(px, py, pz, p); break; }
+      if (p.ghost || p.age < 0.05) continue;
+      let hit = null;
+      for (const m of mobs) {
+        const sc = m.sc || 1, rw = m.hw ? m.hw + 0.1 : 0.4 * sc, rh = m.hh ? m.hh + 0.1 : 1.85 * sc;
+        if (Math.abs(p.x - m.x) < rw && Math.abs(p.z - m.z) < rw && p.y > m.y - 0.1 && p.y < m.y + rh) { hit = m; break; }
+      }
+      if (!hit) for (const v of villagers) if (Math.abs(p.x - v.x) < 0.4 && Math.abs(p.z - v.z) < 0.4 && p.y > v.y && p.y < v.y + 1.85) { hit = v; break; }
+      if (hit) { gone = true; hit.flash = 0.2; pearlLand(px, py, pz, p); }   // no damage, like Minecraft; you land where it struck
+    }
+    if (gone && pearls[i] === p) pearls.splice(i, 1);
+  }
+}
+function drawPearls() {
+  if (!pearls.length) return;
+  if (!pearlMesh) {
+    const v = [];
+    pushBox(v, -0.11, -0.11, -0.11, 0.11, 0.11, 0.11, TILE.PEARL, TILE.PEARL, TILE.PEARL);
+    const vao = gl.createVertexArray(), vbo = gl.createBuffer();
+    gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
+    setupAttribs();
+    pearlMesh = { vao, count: v.length / 7 };
+  }
+  gl.bindVertexArray(pearlMesh.vao);
+  for (const p of pearls) {
+    if (p.age < 0.04 && !p.ghost) continue;   // not right in your face the moment you throw it
+    gl.uniform3f(uOffsetLoc, p.x, p.y, p.z);
+    gl.uniform1f(uYawLoc, p.age * 9);
+    gl.drawArrays(gl.TRIANGLES, 0, pearlMesh.count);
+  }
+}
+// multiplayer: other players see your pearl fly (your landing spot reaches them with your position, like any move)
+function mpSendPearl(p) {
+  if (isCloud() || MP.role === 'none') return;
+  const r = (v) => Math.round(v * 100) / 100;
+  const m = { t: 'pearl', x: r(p.x), y: r(p.y), z: r(p.z), vx: r(p.vx), vy: r(p.vy), vz: r(p.vz), d: netherMode ? 1 : 0 };
+  if (MP.role === 'host') { for (const c of MP.conns.values()) { try { c.send(m); } catch (e) {} } }
+  else if (MP.role === 'client' && MP.hostConn && MP.hostConn.open) { try { MP.hostConn.send(m); } catch (e) {} }
+}
+function mpApplyPearl(m) {
+  const v = [m.x, m.y, m.z, m.vx, m.vy, m.vz].map(num);
+  if (Math.abs(v[0]) > 3e7 || Math.abs(v[2]) > 3e7 || Math.abs(v[1]) > 1000 || v.slice(3).some((q) => Math.abs(q) > 60)) return null;
+  const out = { t: 'pearl', x: v[0], y: v[1], z: v[2], vx: v[3], vy: v[4], vz: v[5], d: m.d ? 1 : 0 };
+  if ((out.d === 1) === !!netherMode && !pearlOff() && pearls.length < 40)
+    pearls.push({ x: v[0], y: v[1], z: v[2], vx: v[3], vy: v[4], vz: v[5], age: 0, w: currentWorld, n: netherMode, ghost: true });
+  return out;
+}
 // use a spawn egg on a block (or on another mob) to make one appear there
 let eggAt = 0;
 function useSpawnEgg(target) {
@@ -12903,7 +13042,7 @@ function brawlReset() {
   maxHp = 20; hp = 20; deaths = 0; deadTimer = 0; lastHurt = 99;
   player.x = 10.5; player.z = 10.5; player.y = 21; player.vx = player.vy = player.vz = 0; player.yaw = 0; player.pitch = -0.2;
   Object.assign(brawl, { wave: 0, phase: 'break', timer: 10, queue: [], spawnT: 0, points: 0, kills: 0, hudKey: '', perk: { dmg: 0, hp: 0, spd: 0 } });
-  arrows.length = 0;
+  arrows.length = 0; pearls.length = 0;
   renderHotbar(); renderHearts();
   brawlBanner('Get ready!');
 }
@@ -12957,7 +13096,7 @@ function endGo(x, y, z) {
   pregenAround(x, z);
   player.x = x; player.y = y; player.z = z; player.vx = player.vy = player.vz = 0; player.gliding = false;
   for (let i = mobs.length - 1; i >= 0; i--) if (!mobs[i].egg) mobs.splice(i, 1);   // v7.3.1: mobs from spawn eggs stay where they were
-  arrows.length = 0; resetMining();
+  arrows.length = 0; pearls.length = 0; resetMining();
 }
 function useEnderEye() {
   if (performance.now() < END.cool) return;
@@ -12988,7 +13127,7 @@ function endFill() {
 const endBanner = () => brawlBanner(END.stage === 1 ? 'STAGE 1: THE HORDE' : END.stage === 2 ? 'STAGE 2: IRON GOLEMS' : 'STAGE 3: THE ENDER DRAGON');
 function endStop() {
   for (let i = mobs.length - 1; i >= 0; i--) if (mobs[i].end) mobs.splice(i, 1);
-  arrows.length = 0; END.hudKey = '';
+  arrows.length = 0; pearls.length = 0; END.hudKey = '';
   if (!brawlWorld) $('brawlHud').style.display = 'none';
 }
 function endStart() {
@@ -13034,7 +13173,7 @@ function endTick(dt) {
   if (END.queue.length && END.spawnT <= 0 && alive < (END.stage === 2 ? 3 : 8)) { endSpawn(END.queue.pop()); END.spawnT = END.stage === 2 ? 2.5 : 1; }
   else if (!END.queue.length && !alive) {
     if (END.stage === 3) { END.queue = ['dragon']; return; }   // the dragon only counts as beaten through endWin
-    END.stage++; endStore({ stage: END.stage }); endFill(); END.wait = 7; arrows.length = 0;
+    END.stage++; endStore({ stage: END.stage }); endFill(); END.wait = 7; arrows.length = 0; pearls.length = 0;
     hp = maxHp; hunger = 20; renderHearts();
     mpToast('Stage cleared! Health and hunger restored.');
     endBanner();
@@ -13046,7 +13185,7 @@ function endTick(dt) {
   } else endHud(top, (END.stage === 2 ? 'Iron golems left: ' : 'Mobs left: ') + (END.queue.length + alive));
 }
 function endWin() {
-  END.stage = 4; END.queue = []; arrows.length = 0;
+  END.stage = 4; END.queue = []; arrows.length = 0; pearls.length = 0;
   endStore({ stage: 4 });
   for (let i = mobs.length - 1; i >= 0; i--) if (mobs[i].end) mobs.splice(i, 1);
   spawnDrop(player.x, player.y + 0.5, player.z, 28, 16);
@@ -13105,7 +13244,7 @@ function brawlTick(dt) {
         const bonus = 10 + 5 * brawl.wave;
         brawl.points += bonus;
         hp = Math.min(maxHp, hp + 6); renderHearts();
-        brawl.phase = 'break'; brawl.timer = 20; arrows.length = 0;
+        brawl.phase = 'break'; brawl.timer = 20; arrows.length = 0; pearls.length = 0;
         if (brawl.wave > brawl.best) { brawl.best = brawl.wave; saveWorld(); }
         brawlBanner('Wave ' + brawl.wave + ' cleared! +' + bonus);
       }
@@ -13587,7 +13726,7 @@ function arenaPlace() {
   player.vx = player.vy = player.vz = 0; player.yaw = Math.atan2(10 - player.x, 10 - player.z) + Math.PI; player.pitch = -0.1;
 }
 function arenaReset() {
-  mobs.length = 0; drops.length = 0; tnts.length = 0; arrows.length = 0;
+  mobs.length = 0; drops.length = 0; tnts.length = 0; arrows.length = 0; pearls.length = 0;
   maxHp = 20; hp = 20; deaths = 0; deadTimer = 0; lastHurt = 99; lastPvp = { name: '', t: 0, id: '' };
   arenaLoadout(); arenaPlace(); arena.botT = 2; arena.hudKey = '';
   renderHearts();
@@ -14593,6 +14732,7 @@ function loop(now) {
     gl.uniform1f(uYawLoc, d.age * 1.5);
     gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
   }
+  drawPearls();   // v7.14.0
   gl.uniform1f(uYawLoc, 0);
 
   // Water: translucent pass over everything solid

@@ -2,9 +2,17 @@
 
 A Minecraft-style voxel game that runs in one HTML file (WebGL2). Open `index.html` in a browser to play or visit the Github Pages website in the about section.
 
-Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates, buttons, power blocks), pistons, minecarts and rails, boats and fishing, XP and enchanting, an inventory sorted into categories, nether portals, multiplayer and cloud worlds with accounts, a mod system (paste JSON mods on the Mods page; see [MODS.md](MODS.md) for the full mod API), and a built-in Tic-Tac-Toe table.
+Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates, buttons, power blocks), pistons, minecarts and rails, boats and fishing, ender pearls, XP and enchanting, an inventory sorted into categories, nether portals, multiplayer and cloud worlds with accounts, a mod system (paste JSON mods on the Mods page; see [MODS.md](MODS.md) for the full mod API), and a built-in Tic-Tac-Toe table.
 
 ## Changelog
+
+### v7.14.0
+- **Ender pearls.** Throw one (right-click or E, or tap on a phone) and it flies in an arc; wherever it lands, you teleport there. It hits blocks and mobs, flies through water and lava, and if it lands somewhere you don't fit, you stay put.
+- Stacks of 16, and one second between throws (the hotbar slot darkens while you wait). Doors, chests, beds and other blocks you click still open first.
+- **Survival:** each throw uses a pearl and landing costs 2.5 hearts (Feather Falling lowers it). Craft 4 pearls from a diamond with obsidian above, below, left and right of it. In Creative they're in the Transport tab and are never used up.
+- On phones a tap throws toward the spot you tapped, in PLACE or DELETE mode.
+- In multiplayer other players see your pearl fly (players joined to your game; cloud worlds don't send it).
+- They don't work in Waves, Arena, Build Battle, Hide & Seek or Parkour. Mods can use them as `ender_pearl`.
 
 ### v7.13.0
 - **Burning things now show flames.** Anything on fire gets animated flames around it: monsters burning in the sun, mobs in lava, and mobs set on fire by Fire Aspect, Flame or `/entity ... burn`. The flames glow at night and go out when the fire stops (water puts them out too).

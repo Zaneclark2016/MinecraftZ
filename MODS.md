@@ -47,7 +47,7 @@ This page covers the mod API as of **v7.9.0**. Older mods keep working unchanged
 | `structures` | buildings placed with `/structure` (new in v7.9.0) | 6 |
 | `events` | trigger + conditions + actions | 24 |
 
-Blocks, items and recipes work as before. In recipes and events, a game item is written as one of these short names: `dirt glass log planks stone sand torch stick iron_ingot gold_ingot diamond obsidian copper_ingot leather charcoal apple lever lamp redstone piston sticky_piston fishing_rod raw_cod cooked_cod raw_salmon cooked_salmon string boat`. Your mod's own blocks and items are written by their `key`, and another mod's as `modid:key`. Inside `run` commands any item or block name the game knows works (like `iron sword` or `oak leaves`).
+Blocks, items and recipes work as before. In recipes and events, a game item is written as one of these short names: `dirt glass log planks stone sand torch stick iron_ingot gold_ingot diamond obsidian copper_ingot leather charcoal apple lever lamp redstone piston sticky_piston fishing_rod raw_cod cooked_cod raw_salmon cooked_salmon string boat ender_pearl`. Your mod's own blocks and items are written by their `key`, and another mod's as `modid:key`. Inside `run` commands any item or block name the game knows works (like `iron sword` or `oak leaves`).
 
 ## Events
 
