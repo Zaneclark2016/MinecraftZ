@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v7.12.0</title>
+<title>MinecraftZ v7.13.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -114,6 +114,7 @@
   .row .val { width: 44px; text-align: right; color: #ffd166; }
   .row.off { opacity: 0.4; }
   #fluidTint { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.15s; }
+  #fireOv { position: fixed; left: 0; bottom: 0; width: 100vw; height: min(40vh, 32vw); pointer-events: none; display: none; opacity: 0.88; image-rendering: pixelated; image-rendering: crisp-edges; }
   #sleepOv { position: fixed; inset: 0; pointer-events: none; display: none; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 22vh; gap: 12px; background: rgba(4, 6, 18, 0); z-index: 5; }
   #sleepTxt { color: #fff; font: bold 18px system-ui, sans-serif; text-shadow: 0 2px 6px #000; text-align: center; }
   #sleepLeave { pointer-events: auto; }
@@ -614,7 +615,7 @@ if ("serviceWorker" in navigator) {
   </div>
 </div>
 <img id="cursorItem" alt="">
-<div id="hearts"></div><div id="fluidTint"></div><div id="sleepOv"><div id="sleepTxt"></div><button id="sleepLeave" class="btn" type="button">Leave Bed</button></div><div id="airBar"></div>
+<div id="hearts"></div><div id="fluidTint"></div><canvas id="fireOv" width="64" height="16"></canvas><div id="sleepOv"><div id="sleepTxt"></div><button id="sleepLeave" class="btn" type="button">Leave Bed</button></div><div id="airBar"></div>
 <div id="tags"></div><div id="signLayer"></div>
 <div id="toasts"></div><div id="cloudDot"></div>
 <div id="mineBar"><div></div></div>
@@ -729,7 +730,8 @@ Object.assign(TILE, {   // v7.4.0: pistons (row 43-44)
 Object.assign(TILE, {   // v7.5.0: fishing and boats (rows 44-45)
   ROD_ICON: 359, COD: 360, COD_COOKED: 361, SALMON: 362, SALMON_COOKED: 363, STRING_ICON: 364, BOAT_ICON: 365
 });
-Object.assign(TILE, { ENCH_TOP: 366, ENCH_SIDE: 367 });   // v7.7.0: Enchanting Table (row 46; 368-375 are free)
+Object.assign(TILE, { ENCH_TOP: 366, ENCH_SIDE: 367 });   // v7.7.0: Enchanting Table (row 46)
+Object.assign(TILE, { FIRE0: 368 });   // v7.13.0: 3 animation frames of the flames on burning mobs and players (368-370; 371-375 are free)
 // Fluids: 90 water source, 91-97 flowing water (distance from the source), 98 falling water;
 // 100 lava source, 101-103 flowing lava, 104 falling lava
 const isWater = (id) => id >= 90 && id <= 98;
@@ -1548,6 +1550,26 @@ atlasCanvas.height = ROWS * T;
     const g = ((x * 7 + y * 13) % 11 === 0) ? 30 : 0;
     return [30 + n + g, 18 + n + g / 2, 48 + n + g];
   });
+
+  // ---- v7.13.0: fire on burning entities, 3 frames of flame tongues (transparent above each tongue) ----
+  for (let f = 0; f < 3; f++) {
+    const hgt = [];
+    for (let x = 0; x < 16; x++) {
+      const a = 0.5 + 0.5 * Math.sin(x * 1.35 + f * 2.2), b = 0.5 + 0.5 * Math.sin(x * 2.9 - f * 1.6 + 1);
+      hgt.push(4 + a * 6 + b * 4 + rnd() * 2.5);
+    }
+    paint(TILE.FIRE0 + f, (x, y) => {
+      const up = 15 - y, h = hgt[x];
+      if (up >= h) return [0, 0, 0, 0];
+      const t = up / h;
+      if (up > 2 && t < 0.75 && rnd() < 0.1) return [0, 0, 0, 0];   // a few gaps so the mob still shows through
+      const n = jit(14);
+      if (t < 0.3) return [255, 236 + n * 0.5, 120 + n];
+      if (t < 0.62) return [252, 160 + n, 34 + n * 0.5];
+      if (t < 0.85) return [232, 96 + n, 22];
+      return [196, 52 + n * 0.5, 16];
+    });
+  }
 
   ctx.putImageData(img, 0, 0);
 })();
@@ -8491,7 +8513,7 @@ function mpHostMsg(conn, m) {
     setTimeout(() => modEmit('player_join', modPlayerCtx({ player: name })), 1500);   // v7.9.0: after their world has arrived
   } else if (m.t === 'pos') {
     const p = MP.players.get(conn.peer);
-    if (p) { p.x = num(m.x); p.y = num(m.y); p.z = num(m.z); p.yaw = num(m.yaw); p.pitch = num(m.pitch); p.dim = m.d === 1 ? 1 : 0; p.held = num(m.h) | 0; p.cart = m.c === 3 ? 3 : m.c === 2 ? 2 : m.c === 1 ? 1 : 0; p.sleep = m.s === 1; p.armor = armorClean(m.a); p.look = lookClean(m.lk); }
+    if (p) { p.x = num(m.x); p.y = num(m.y); p.z = num(m.z); p.yaw = num(m.yaw); p.pitch = num(m.pitch); p.dim = m.d === 1 ? 1 : 0; p.held = num(m.h) | 0; p.cart = m.c === 3 ? 3 : m.c === 2 ? 2 : m.c === 1 ? 1 : 0; p.sleep = m.s === 1; p.armor = armorClean(m.a); p.look = lookClean(m.lk); p.fire = m.f === 1; }
   } else if (m.t === 'carts') {
     if (MP.conns.has(conn.peer)) mpCartsFromClient(conn.peer, m);
   } else if (m.t === 'cartdel') {
@@ -9111,8 +9133,8 @@ $('hsBtn').addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPro
 
 function mpHostTick() {
   if (MP.role !== 'host' || !MP.conns.size) return;
-  const list = [{ id: MP.myId, name: myName(), x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch, dim: netherMode ? 1 : 0, h: heldId() || 0, c: ridePose(), s: sleeping ? 1 : 0 , a: armorList(), lk: ownLookKey() || '' }];
-  for (const p of MP.players.values()) list.push({ id: p.id, name: p.name, x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, dim: p.dim === 1 ? 1 : 0, h: p.held | 0, c: p.cart | 0, a: p.armor || [0, 0, 0, 0], s: p.sleep ? 1 : 0, lk: p.look || '' });
+  const list = [{ id: MP.myId, name: myName(), x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch, dim: netherMode ? 1 : 0, h: heldId() || 0, c: ridePose(), s: sleeping ? 1 : 0 , a: armorList(), lk: ownLookKey() || '', f: playerOnFire() ? 1 : 0 }];
+  for (const p of MP.players.values()) list.push({ id: p.id, name: p.name, x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, dim: p.dim === 1 ? 1 : 0, h: p.held | 0, c: p.cart | 0, a: p.armor || [0, 0, 0, 0], s: p.sleep ? 1 : 0, lk: p.look || '', f: p.fire ? 1 : 0 });
   const msg = { t: 'players', list, wt: worldTime, day: dayCount, dl: settings.dayLen, wr: hpOn() && !brawlWorld ? 1 : 0 };
   for (const c of MP.conns.values()) { try { c.send(msg); } catch (e) {} }
   mpCartsHostTick();
@@ -9121,7 +9143,7 @@ function mpHostTick() {
 // ----- client side -----
 function mpClientTick() {
   if (MP.role !== 'client' || !MP.hostConn || !MP.hostConn.open) return;
-  MP.hostConn.send({ t: 'pos', x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch, d: netherMode ? 1 : 0, h: heldId() || 0, c: ridePose(), s: sleeping ? 1 : 0, a: armorList(), lk: ownLookKey() || '' });
+  MP.hostConn.send({ t: 'pos', x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch, d: netherMode ? 1 : 0, h: heldId() || 0, c: ridePose(), s: sleeping ? 1 : 0, a: armorList(), lk: ownLookKey() || '', f: playerOnFire() ? 1 : 0 });
   mpCartsClientTick();
 }
 
@@ -9196,7 +9218,7 @@ function mpClientMsg(m) {
       let p = MP.players.get(q.id);
       if (!p) { p = { id: q.id }; MP.players.set(q.id, p); if (MP.role === 'client') mpToast(String(q.name || 'Player').slice(0, 16) + ' is here'); }
       p.name = String(q.name || 'Player').slice(0, 16);
-      p.x = num(q.x); p.y = num(q.y); p.z = num(q.z); p.yaw = num(q.yaw); p.pitch = num(q.pitch); p.dim = q.dim === 1 ? 1 : 0; p.held = num(q.h) | 0; p.cart = q.c === 3 ? 3 : q.c === 2 ? 2 : q.c === 1 ? 1 : 0; p.sleep = q.s === 1; p.armor = armorClean(q.a); p.look = lookClean(q.lk);
+      p.x = num(q.x); p.y = num(q.y); p.z = num(q.z); p.yaw = num(q.yaw); p.pitch = num(q.pitch); p.dim = q.dim === 1 ? 1 : 0; p.held = num(q.h) | 0; p.cart = q.c === 3 ? 3 : q.c === 2 ? 2 : q.c === 1 ? 1 : 0; p.sleep = q.s === 1; p.armor = armorClean(q.a); p.look = lookClean(q.lk); p.fire = q.f === 1;
     }
     for (const [id, p] of [...MP.players]) if (!seen.has(id)) { MP.players.delete(id); mpToast(p.name + ' left'); }
     if (Number.isFinite(m.dl) && m.dl > 0 && !isCloud()) netDayLen = m.dl;
@@ -9868,6 +9890,7 @@ function mpDrawPlayers(dt) {
       continue;
     }
     drawPlayerModel(p.sx + ox, p.cart ? p.sy - 0.1 : p.sy, p.sz + oz, p.syaw + Math.PI, p.anim, lookModelFor(p.look));
+    if (p.fire) fireQ.push(p.sx + ox, p.cart ? p.sy - 0.1 : p.sy, p.sz + oz, 0.3, 1.8, fireQ.length);   // v7.13.0
     if (p.armor) drawArmorOverlay(p.sx + ox, p.cart ? p.sy - 0.1 : p.sy, p.sz + oz, p.syaw + Math.PI, p.anim, p.armor);
     drawHeldWorld(p.sx + ox, p.sy, p.sz + oz, p.syaw + Math.PI, p.held | 0, p.anim);
     gl.uniform1f(uFlashLoc, 0);
@@ -12056,6 +12079,64 @@ const mobModels = {
   boss: buildMobModel(TILE.Z_SKIN, TILE.OBSIDIAN, TILE.WOOL_R, 2.0),
   skeleton: buildSkeletonModel()
 };
+// ---- v7.13.0: fire on burning entities ----
+// Flames are 4 walls of flame quads around the entity (double-sided, alpha cut out, full bright), one mesh per size and frame
+const fireMeshes = new Map(), fireQ = [];
+function fireMesh(r, h, f) {
+  const key = r + ',' + h + ',' + f;
+  let fm = fireMeshes.get(key);
+  if (fm) return fm;
+  const v = [], n = Math.max(1, Math.round(2 * r / 0.45));
+  const walls = [[-r, -r, r, -r], [r, -r, r, r], [r, r, -r, r], [-r, r, -r, -r]];
+  walls.forEach((W, wi) => {
+    for (let c = 0; c < n; c++) {
+      const t0 = c / n, t1 = (c + 1) / n;
+      const x0 = W[0] + (W[2] - W[0]) * t0, z0 = W[1] + (W[3] - W[1]) * t0, x1 = W[0] + (W[2] - W[0]) * t1, z1 = W[1] + (W[3] - W[1]) * t1;
+      const k = (c * 2 + wi + f) % 3, hc = h * (0.86 + 0.07 * k);
+      pushQuad2(v, [[x0, hc, z0], [x1, hc, z1], [x1, -0.02, z1], [x0, -0.02, z0]], TILE.FIRE0 + k, 1);
+    }
+  });
+  fm = uploadModel(v);
+  if (fireMeshes.size < 200) fireMeshes.set(key, fm);
+  return fm;
+}
+function playerOnFire() { return deadTimer <= 0 && !player.noclip && (pFl.l || (burning > 0 && hpOn())); }
+function drawFireQueue() {
+  if (!fireQ.length) return;
+  gl.useProgram(prog); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, atlasTex);
+  gl.uniform1f(uYawLoc, 0); gl.uniform1f(uSwingLoc, 0); gl.uniform1f(uPivotYLoc, 0);
+  gl.uniform1f(uFlashLoc, 0); gl.uniform1f(uPoisonLoc, 0); gl.uniform1f(uWhiteLoc, 0); gl.uniform1f(uAlphaLoc, 1);
+  const tick = Math.floor(performance.now() / 85);
+  for (let i = 0; i < fireQ.length; i += 6) {
+    const r = Math.round((fireQ[i + 3] + 0.1) * 20) / 20, h = Math.round(fireQ[i + 4] * 1.12 * 20) / 20;
+    const fm = fireMesh(r, h, (tick + fireQ[i + 5]) % 3);
+    gl.bindVertexArray(fm.vao);
+    gl.uniform3f(uOffsetLoc, fireQ[i], fireQ[i + 1], fireQ[i + 2]);
+    gl.drawArrays(gl.TRIANGLES, 0, fm.count);
+  }
+  fireQ.length = 0;
+}
+// first person: flames over the lower corners of the screen while you burn
+const fireOv = { on: false, f: -1, el: null };
+function fireOvSet(on) {
+  if (!fireOv.el) { fireOv.el = document.getElementById('fireOv'); if (!fireOv.el) return; }
+  const el = fireOv.el;
+  if (!on) { if (fireOv.on) { fireOv.on = false; el.style.display = 'none'; } return; }
+  if (!fireOv.on) { fireOv.on = true; fireOv.f = -1; el.style.display = 'block'; }
+  const f = Math.floor(performance.now() / 85) % 3;
+  if (f === fireOv.f) return;
+  fireOv.f = f;
+  const hc = el.clientHeight || 1, w = Math.max(32, Math.round(16 * (el.clientWidth || 1) / hc));
+  if (el.width !== w) el.width = w;
+  if (el.height !== 16) el.height = 16;
+  const c = el.getContext('2d');
+  c.imageSmoothingEnabled = false;
+  c.clearRect(0, 0, w, 16);
+  const tile = (k) => [((TILE.FIRE0 + k) % COLS) * T, Math.floor((TILE.FIRE0 + k) / COLS) * T];
+  const a = tile(f), b = tile((f + 1) % 3);
+  c.drawImage(atlasCanvas, a[0], a[1], T, T, -2, 0, 16, 16);
+  c.save(); c.translate(w, 0); c.scale(-1, 1); c.drawImage(atlasCanvas, b[0], b[1], T, T, -2, 0, 16, 16); c.restore();
+}
 function uploadModel(v) {
   const vao = gl.createVertexArray(), vbo = gl.createBuffer();
   gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
@@ -12530,7 +12611,9 @@ function updateMobs(dt) {
     m.kb -= dt;
 
     // Every hostile mob (zombies, skeletons, creepers, spiders) dies at dawn, in the shade or not
+    let onF = false;   // v7.13.0: burning right now (sun, lava or Fire Aspect / Flame), for the flames drawn on it
     if (!netherMode && !brawlWorld && !m.end && !m.egg && !m.noBurn && (!m.kind || m.kind === 'hostile') && dayL > 0.5) {
+      onF = true;
       m.burn += dt;
       if (m.burn >= 1) {
         m.burn = 0; m.hp -= 4; m.flash = 0.25;
@@ -12539,12 +12622,13 @@ function updateMobs(dt) {
     }
 
     const mfl = fluidKindAt(m.x, m.y + 0.5, m.z);
-    if (mfl === 'l') { m.hp -= 6 * dt; m.flash = 0.2; if (m.hp <= 0) { killMob(m); continue; } }
+    if (mfl === 'l') { onF = true; m.hp -= 6 * dt; m.flash = 0.2; if (m.hp <= 0) { killMob(m); continue; } }
     if (m.fireT > 0) {   // v7.7.0: set on fire by Fire Aspect or Flame; water puts it out
-      m.fireT -= dt; m.fireAcc = (m.fireAcc || 0) + dt;
-      if (mfl === 'w') m.fireT = 0;
+      m.fireT -= dt; m.fireAcc = (m.fireAcc || 0) + dt; onF = true;
+      if (mfl === 'w') { m.fireT = 0; onF = false; }
       else if (m.fireAcc >= 1) { m.fireAcc -= 1; m.hp -= 1; m.flash = 0.2; m.pHit = performance.now(); if (m.hp <= 0) { killMob(m); continue; } }
     }
+    m.fireVis = onF && mfl !== 'w' ? 0.4 : Math.max(0, (m.fireVis || 0) - dt);   // flames linger a moment after the fire stops
     m.angry = Math.max(0, (m.angry || 0) - dt); m.panic = Math.max(0, (m.panic || 0) - dt); m.climbing = false;
     let chase = mobsFight() && deadTimer <= 0 && !player.noclip && (pd < 24 || brawlWorld || m.end);
     if (m.kind === 'passive') chase = false;
@@ -14144,6 +14228,7 @@ function loop(now) {
     }
     gl.clearColor(0.35, 0.55, 0.85, 1.0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    fireOvSet(false);
     requestAnimationFrame(loop);
     return;
   }
@@ -14459,8 +14544,10 @@ function loop(now) {
   }
 
   // Draw Zombies
+  fireQ.length = 0;
   for (const m of mobs) {
     if (!entNear(m)) continue;
+    if (m.fireVis > 0) fireQ.push(m.x, m.y, m.z, m.hw || 0.3, m.hh || 1.8, fireQ.length);
     const mm = m.type === 'dragon' && Math.floor(performance.now() / (m.state === 'perch' ? 700 : 280)) % 2 ? dragonDown : mobModels[m.skin || m.type] || mobModels.zombie;
     gl.bindVertexArray(mm.vao);
     gl.uniform3f(uOffsetLoc, m.x, m.y, m.z);
@@ -14562,19 +14649,23 @@ function loop(now) {
   } else if (camMode !== 'first' && deadTimer <= 0 && player.gliding) {
     gl.bindVertexArray(pVao);
     selfAnim.lie = true; drawPlayerModel(player.x, player.y + 0.4, player.z, player.yaw + Math.PI, selfAnim, selfLookModel()); drawArmorOverlay(player.x, player.y + 0.4, player.z, player.yaw + Math.PI, selfAnim); selfAnim.lie = false;
+    if (playerOnFire()) fireQ.push(player.x, player.y + 0.1, player.z, 0.5, 1.0, 7);
     gl.uniform1f(uYawLoc, 0);
   } else if (camMode !== 'first' && deadTimer <= 0) {
     gl.bindVertexArray(pVao);
     const by = ridingCart ? ridingCart.y + 0.05 : player.y;
     drawPlayerModel(player.x, by, player.z, player.yaw + Math.PI, selfAnim, selfLookModel());
     drawArmorOverlay(player.x, by, player.z, player.yaw + Math.PI, selfAnim);
+    if (playerOnFire()) fireQ.push(player.x, by, player.z, 0.3, 1.8, 7);
     drawHeldWorld(player.x, by, player.z, player.yaw + Math.PI, heldId() || 0, selfAnim);
     gl.uniform1f(uYawLoc, 0);
   }
+  drawFireQueue();   // v7.13.0: flames on everything that is burning
   if (bowDraw && (heldId() !== BOW_ID || selectedSlot !== bowSlot || screen !== null || deadTimer > 0)) bowCancel();
   bowBarUpdate();
   mpUpdateTags(proj, view);
   drawWeather(proj, view, dt);
+  fireOvSet(camMode === 'first' && !specT && playerOnFire());
   if (camMode === 'first' && !specT && deadTimer <= 0 && !ridingCart && !sleeping) drawHand(dt, view);
   else eatStep(dt);   // v6.3.1: a meal also finishes when your hand isn't on screen (other camera views, riding)
 

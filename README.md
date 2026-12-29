@@ -6,6 +6,11 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v7.13.0
+- **Burning things now show flames.** Anything on fire gets animated flames around it: monsters burning in the sun, mobs in lava, and mobs set on fire by Fire Aspect, Flame or `/entity ... burn`. The flames glow at night and go out when the fire stops (water puts them out too).
+- **You burn too:** standing in lava, or still on fire after leaving it, shows flames on you in third person, and in first person flames flicker in the bottom corners of your screen.
+- In multiplayer you see other players burning as well (players joined to your game; cloud-only players don't send it yet).
+
 ### v7.12.0
 - **`/mode survival` is now real Survival, without the big things.** In a Creative world, after `/mode survival`: night comes again, monsters spawn in the dark and chase, hit and shoot you (zombies, skeletons, creepers, spiders, and angry wolves), wind can push you, beds work, and you can't fly. Lava, fire and drowning hurt you now that you can't fly through them.
 - **Still off, like before:** the Ender Dragon fight (End monsters leave you alone too), losing hearts or your world when you die, XP, mob and block drops, trades and PvP. You keep all your Creative items and instant breaking, and dying never costs you anything.
