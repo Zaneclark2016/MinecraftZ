@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v7.14.0</title>
+<title>MinecraftZ v7.14.1</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -12852,6 +12852,7 @@ function pearlSpot(px, py, pz, p) {
 function pearlLand(px, py, pz, p) {
   try { playRustle(0.28, 700, 0.18, 3); } catch (e) {}
   if (deadTimer > 0 || !inGame || pearlOff()) return false;
+  for (const ox of [-1.5, 1.5]) for (const oz of [-1.5, 1.5]) pearlChunk(px + ox, pz + oz);   // v7.14.1: the ground all round the landing spot is there before we look for room
   const q = pearlSpot(px, py, pz, p);
   if (!q) { mpToast('No room to land there'); return false; }
   if (sleeping) wakeUp('');
@@ -12860,6 +12861,13 @@ function pearlLand(px, py, pz, p) {
   player.vx = player.vy = player.vz = 0; player.impact = 0; player.onGround = false; player.gliding = false;
   resetMining();
   if (hpOn() && !player.noclip) damagePlayer(5, true, 'were hurt by an ender pearl', 'fall');   // Minecraft's 2.5 hearts; Feather Falling lowers it
+  return true;
+}
+// v7.14.1: a pearl that flies into ground that hasn't loaded yet makes that chunk now (and queues it to be drawn),
+// so it hits the real terrain there instead of falling through empty air. Returns false only far beyond any loaded area.
+function pearlChunk(x, z) {
+  if (Math.abs(x - player.x) > 256 || Math.abs(z - player.z) > 256) return false;
+  getChunk(Math.floor(x / CHUNK_SIZE), Math.floor(z / CHUNK_SIZE), true);
   return true;
 }
 function updatePearls(dt) {
@@ -12874,6 +12882,7 @@ function updatePearls(dt) {
       const px = p.x, py = p.y, pz = p.z;
       p.vy -= PEARL_G * h; p.vx *= drag; p.vy *= drag; p.vz *= drag;
       p.x += p.vx * h; p.y += p.vy * h; p.z += p.vz * h;
+      if (!pearlChunk(p.x, p.z)) { gone = true; break; }   // v7.14.1: way out past anything that could load
       if (isSolidAt(p.x, p.y, p.z)) { gone = true; if (!p.ghost) pearlLand(px, py, pz, p); break; }
       if (p.ghost || p.age < 0.05) continue;
       let hit = null;

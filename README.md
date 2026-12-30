@@ -6,6 +6,9 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v7.14.1
+- **Fix: ender pearls no longer fall through ground that hasn't loaded yet.** A pearl thrown toward an area that wasn't loaded or drawn yet used to fly through it and get lost. Now the game loads that ground as the pearl reaches it, so the pearl lands on it and you teleport there, and that area gets drawn too.
+
 ### v7.14.0
 - **Ender pearls.** Throw one (right-click or E, or tap on a phone) and it flies in an arc; wherever it lands, you teleport there. It hits blocks and mobs, flies through water and lava, and if it lands somewhere you don't fit, you stay put.
 - Stacks of 16, and one second between throws (the hotbar slot darkens while you wait). Doors, chests, beds and other blocks you click still open first.
