@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v7.14.1</title>
+<title>MinecraftZ v7.15.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -4563,6 +4563,8 @@ function setBlock(wx, wy, wz, id) {
   dimensionChunk.set(cidx, id);
   worldDirty = true;
   fluidNotify(wx, wy, wz, oldId, id);
+  if (!mpApplying && !cloudApplying && (id === LEAF_ID || id === 90)) leafSoakNote(wx, wy, wz, oldId, id);   // v7.15.0
+  if (oldId === LEAF_ID && id !== LEAF_ID) leafGone(wx, wy, wz);
   markChunkDirty(cx, cz);
   if (lx === 0) markChunkDirty(cx - 1, cz);
   if (lx === CHUNK_SIZE - 1) markChunkDirty(cx + 1, cz);
@@ -4628,6 +4630,46 @@ function fluidNotify(x, y, z, oldId, id) {
     for (const [dx, dz] of H4) if (isOpenDoor(getBlock(x + dx, y, z + dz))) q.add((x + 2 * dx) + ',' + y + ',' + (z + 2 * dz));
   }
 }
+// v7.15.0: leaves soak up water. A leaf block that is placed, or that water is poured next to, drinks the water
+// joined to it up to LEAF_REACH blocks away (LEAF_MAX blocks at most), like a sponge that never fills up.
+// Flowing water also never spreads into a cell that touches leaves, so leaves stay dry and nothing flickers.
+const LEAF_ID = 10, LEAF_REACH = 4, LEAF_MAX = 40;
+const leafSoakQ = [];
+function touchesLeaf(x, y, z) {
+  for (const d of DIRS6) if (getBlock(x + d[0], y + d[1], z + d[2]) === LEAF_ID) return true;
+  return false;
+}
+function leafSoak(x, y, z) {
+  if (getBlock(x, y, z) !== LEAF_ID) return 0;
+  const seen = new Set([x + ',' + y + ',' + z]), q = [[x, y, z, 0]], drink = [];
+  for (let i = 0; i < q.length && drink.length < LEAF_MAX; i++) {
+    const [cx, cy, cz, cd] = q[i];
+    if (cd >= LEAF_REACH) continue;
+    for (const d of DIRS6) {
+      const nx = cx + d[0], ny = cy + d[1], nz = cz + d[2], k = nx + ',' + ny + ',' + nz;
+      if (seen.has(k) || ny < 1 || ny >= CHUNK_HEIGHT || !fluidLoaded(nx, nz)) continue;
+      seen.add(k);
+      if (!isWater(getBlock(nx, ny, nz))) continue;
+      drink.push([nx, ny, nz]); q.push([nx, ny, nz, cd + 1]);
+      if (drink.length >= LEAF_MAX) break;
+    }
+  }
+  for (const [wx, wy, wz] of drink) if (isWater(getBlock(wx, wy, wz))) setBlock(wx, wy, wz, 0);
+  return drink.length;
+}
+function leafSoakNote(x, y, z, oldId, id) {   // called by setBlock for this game's own changes (not ones from other players)
+  if (leafSoakQ.length > 4096) return;
+  if (id === LEAF_ID && oldId !== LEAF_ID) leafSoakQ.push([x, y, z]);
+  else if (id === 90 && oldId !== 90) for (const d of DIRS6) if (getBlock(x + d[0], y + d[1], z + d[2]) === LEAF_ID) leafSoakQ.push([x + d[0], y + d[1], z + d[2]]);
+}
+function leafGone(x, y, z) {   // a leaf went away: the cells next to it may hold water again, so wake them
+  for (const d of DIRS6) fluidQ.w.add((x + d[0]) + ',' + (y + d[1]) + ',' + (z + d[2]));
+}
+function runLeafSoak() {
+  if (!leafSoakQ.length) return;
+  const jobs = leafSoakQ.splice(0, 64);
+  for (const [x, y, z] of jobs) leafSoak(x, y, z);
+}
 function fluidLoaded(x, z) { return chunks.has(chunkKey(Math.floor(x / CHUNK_SIZE), Math.floor(z / CHUNK_SIZE))); }
 function fluidSupports(b, lava) {   // water only spreads sideways while it rests on something solid, never on top of other water
   return b !== 0 && !!BLOCK_MAP[b] && !!BLOCK_MAP[b].solid;
@@ -4657,6 +4699,7 @@ function fluidEval(x, y, z, lava) {
     if (!lava && srcN >= 2 && below !== 0 && (BLOCK_MAP[below].solid || below === 90)) desired = src;
     else if (best <= maxD) desired = src + best;
   }
+  if (desired !== 0 && !lava && touchesLeaf(x, y, z)) desired = 0;   // v7.15.0: water won't spread next to leaves
   if (desired !== 0 && lava) {
     for (const d of DIRS6) if (isWater(getBlock(x + d[0], y + d[1], z + d[2]))) { desired = desired === 100 ? 53 : 48; break; }
   }
@@ -4677,6 +4720,7 @@ function runFluidQueue(set, lava) {
   }
 }
 function updateFluids(dt) {
+  runLeafSoak();
   fluidTW += dt; fluidTL += dt;
   if (fluidTW >= 0.2) { fluidTW = 0; runFluidQueue(fluidQ.w, false); }
   if (fluidTL >= 1.0) { fluidTL = 0; runFluidQueue(fluidQ.l, true); }

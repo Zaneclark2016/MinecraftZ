@@ -6,6 +6,11 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v7.15.0
+- **Leaves soak up water.** Place a leaf block in or next to water, or pour water next to leaves, and the leaves drink it: all the water joined to them up to 4 blocks away, 40 blocks at most each time, like a sponge that never fills up.
+- Water also never flows into a spot right next to leaves, so leaves stay dry. Break the leaves and the water flows back in.
+- Lava isn't affected. Leaves that were already touching water in older worlds keep it until something nearby changes.
+
 ### v7.14.1
 - **Fix: ender pearls no longer fall through ground that hasn't loaded yet.** A pearl thrown toward an area that wasn't loaded or drawn yet used to fly through it and get lost. Now the game loads that ground as the pearl reaches it, so the pearl lands on it and you teleport there, and that area gets drawn too.
 
