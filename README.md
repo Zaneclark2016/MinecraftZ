@@ -6,6 +6,10 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v7.15.1
+- **Fix: /time set works in Creative and in cloud worlds.** In Creative it used to say the time is always noon, and in a cloud world the clock jumped straight back. Now Creative keeps the time you set (the clock still doesn't run there), and a cloud world's clock moves forward to it.
+- Also new: `/time add <ticks>`, `/time query`, and short forms like `/time night`.
+
 ### v7.15.0
 - **Leaves soak up water.** Place a leaf block in or next to water, or pour water next to leaves, and the leaves drink it: all the water joined to them up to 4 blocks away, 40 blocks at most each time, like a sponge that never fills up.
 - Water also never flows into a spot right next to leaves, so leaves stay dry. Break the leaves and the water flows back in.

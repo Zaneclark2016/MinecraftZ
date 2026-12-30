@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v7.15.0</title>
+<title>MinecraftZ v7.15.1</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -3540,6 +3540,7 @@ const isSurvival = () => settings.mode === 'survival';
 // v7.12.0: it is now Survival without the big things: night comes, monsters spawn, chase, hit and shoot you, wind and beds work, no flying.
 // You keep your Creative items, death costs nothing, and the End fight, XP, drops, trades and PvP stay off.
 let survLite = false;
+let fixedTime = null;   // v7.15.1: Creative's clock stays at noon unless /time set picks another time (fraction of a day, or null)
 const survLiteOn = () => survLite && settings.mode === 'creative' && !brawlWorld && !bbWorld && !hsMap && !pkMap && !arenaWorld;
 const hpOn = () => isSurvival() || survLiteOn();
 const mobsFight = () => isSurvival() || (survLiteOn() && !endHere);   // v7.12.0: monsters attack in /mode survival too, but never in the End
@@ -6912,7 +6913,7 @@ function saveWorld() {
       bed: bedSpawn ? [bedSpawn.x, bedSpawn.y, bedSpawn.z] : null,
       player: deadTimer > 0 ? (bedSpawn && !netherMode ? { x: bedSpawn.x + 0.5, y: bedSpawn.y + BED_TOP + 0.01, z: bedSpawn.z + 0.5, yaw: player.yaw, pitch: player.pitch } : { x: 8.5, y: terrainHeight(8, 8) + 3, z: 8.5, yaw: player.yaw, pitch: player.pitch })
                             : { x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch },
-      hp: deadTimer > 0 ? maxHp : hp, hunger: deadTimer > 0 ? 20 : hunger, maxHp, deaths, worldTime, dayCount,
+      hp: deadTimer > 0 ? maxHp : hp, hunger: deadTimer > 0 ? 20 : hunger, maxHp, deaths, worldTime, dayCount, ft: fixedTime,
       inv: inv.map(s => [s.id, s.count, s.w || 0]),
       known: [...known],
       armor: { head: armor.head, chest: armor.chest, legs: armor.legs, feet: armor.feet },
@@ -6976,6 +6977,7 @@ function loadSaveInto(entry) {
     hunger = hungerLoad(d.hunger);
     survLite = d.sl === 1 && settings.mode === 'creative';
     worldTime = d.worldTime || 0.08;
+    fixedTime = Number.isFinite(d.ft) && d.ft >= 0 && d.ft < 1 ? d.ft : null;
     dayCount = d.dayCount || 1;
     bedSpawn = Array.isArray(d.bed) && d.bed.length === 3 && d.bed.every(Number.isInteger) ? { x: d.bed[0], y: d.bed[1], z: d.bed[2] } : null;
     (d.inv || []).forEach((p, i) => { if (i < 36 && p[0] && ITEMS_OK(p[0])) inv[i] = { id: p[0], count: p[1], w: Math.max(0, p[2] | 0) }; });
@@ -7011,6 +7013,7 @@ function startWorld(entry, pre) {
   if (inGame) return;
   eggLoaded = null; eggStash = [];
   if (entry.cloud && !pre) { startCloudWorld(entry); return; }
+  fixedTime = null;
   currentWorld = entry; player.gliding = false;
   guestSession = false;
   netherMode = false; netherEdits.clear(); overworldEdits.clear(); portalReturn = null; portalCooldown = 0;
@@ -7321,7 +7324,7 @@ function cloudSendPresence(dt) {
     }
   }).catch(() => {});
 }
-function cloudSetSign(k,v){if(String(k)==='~z'){if(v&&typeof v==='object'&&Number.isFinite(v.o)&&v.o>=0&&currentWorld)currentWorld.skipMs=Math.max(currentWorld.skipMs||0,v.o);return;}if(String(k).startsWith('~s_')){const sp=String(k).slice(3);if(v&&typeof v==='object'&&Number.isFinite(v.d))cloudSleep.set(sp,v.d);else cloudSleep.delete(sp);return;}if(String(k).startsWith('~t_')){const q=/^(-?\d+)_(\d+)_(-?\d+)$/.exec(String(k).slice(3));if(q&&v&&typeof v==='object')tttApplyRemote(q[1]+','+q[2]+','+q[3],v);return;}if(String(k).startsWith('~k_')){const q=/^(-?\d+)_(\d+)_(-?\d+)$/.exec(String(k).slice(3));if(q){const key=q[1]+','+q[2]+','+q[3];if(v&&typeof v==='object')chests.set(key,chestParse(v.k));else chests.delete(key);if(guiChest===key&&screen==='inv')renderInv();}return;}if(String(k).startsWith('~p_')){cloudPresence(String(k).slice(3),v);return;}if(String(k).startsWith('~c_')){cloudChat(String(k).slice(3),v);return;}const m=/^(-?\d+)_(\d+)_(-?\d+)$/.exec(k);if(!m)return;const key=m[1]+','+m[2]+','+m[3];if(v===null||typeof v!=='object')signs.delete(key);else signs.set(key,{text:cleanSign(v.t),face:v.f===1?1:0});markChunkDirty(Math.floor(+m[1]/CHUNK_SIZE),Math.floor(+m[3]/CHUNK_SIZE));}
+function cloudSetSign(k,v){if(String(k)==='~f'){if(v&&typeof v==='object'&&Number.isFinite(v.o))fixedTime=v.o>=0&&v.o<1?v.o:null;return;}if(String(k)==='~z'){if(v&&typeof v==='object'&&Number.isFinite(v.o)&&v.o>=0&&currentWorld)currentWorld.skipMs=Math.max(currentWorld.skipMs||0,v.o);return;}if(String(k).startsWith('~s_')){const sp=String(k).slice(3);if(v&&typeof v==='object'&&Number.isFinite(v.d))cloudSleep.set(sp,v.d);else cloudSleep.delete(sp);return;}if(String(k).startsWith('~t_')){const q=/^(-?\d+)_(\d+)_(-?\d+)$/.exec(String(k).slice(3));if(q&&v&&typeof v==='object')tttApplyRemote(q[1]+','+q[2]+','+q[3],v);return;}if(String(k).startsWith('~k_')){const q=/^(-?\d+)_(\d+)_(-?\d+)$/.exec(String(k).slice(3));if(q){const key=q[1]+','+q[2]+','+q[3];if(v&&typeof v==='object')chests.set(key,chestParse(v.k));else chests.delete(key);if(guiChest===key&&screen==='inv')renderInv();}return;}if(String(k).startsWith('~p_')){cloudPresence(String(k).slice(3),v);return;}if(String(k).startsWith('~c_')){cloudChat(String(k).slice(3),v);return;}const m=/^(-?\d+)_(\d+)_(-?\d+)$/.exec(k);if(!m)return;const key=m[1]+','+m[2]+','+m[3];if(v===null||typeof v!=='object')signs.delete(key);else signs.set(key,{text:cleanSign(v.t),face:v.f===1?1:0});markChunkDirty(Math.floor(+m[1]/CHUNK_SIZE),Math.floor(+m[3]/CHUNK_SIZE));}
 function cloudApply(path,data){const p=String(path).split('/').filter(Boolean);if(!p.length){if(data&&typeof data==='object'){if(data.edits)cloudApply('/edits',data.edits);if(data.signs)cloudApply('/signs',data.signs);}}else if(p[0]==='edits'){if(p.length===1&&Array.isArray(data))for(const e of data)cloudSetCell(e.chunk,e.blockIndex,e.value);else if(p.length===1&&data&&typeof data==='object')for(const k in data)cloudApply('/edits/'+k,data[k]);else if(p.length===2&&data&&typeof data==='object')for(const i in data)cloudSetCell(p[1],i,data[i]);else if(p.length===3&&data!==null)cloudSetCell(p[1],p[2],data);}else if(p[0]==='signs'){if(p.length===1&&Array.isArray(data))for(const e of data){let v=null;try{v=JSON.parse(e.value);}catch(x){}cloudSetSign(e.coords,v);}else if(p.length===1&&data&&typeof data==='object')for(const k in data)cloudSetSign(k,data[k]);else if(p.length===2){let v=data;if(typeof v==='string'){try{v=JSON.parse(v);}catch(e){v=null;}}cloudSetSign(p[1],v);}}}
 function cloudApplySnapshot(d){if(!d)return;if(d.meta&&currentWorld&&currentWorld.cloud&&currentWorld.cloudRole!=='owner'){const c=d.meta.settings||{},w=currentWorld;const df=['peaceful','normal','hard'].includes(c.difficulty)?c.difficulty:'normal',mb=c.mobs!==false,pv=c.pvp===true;if(df!==settings.difficulty||mb!==settings.mobs||(settings.mode==='survival'&&pv!==!!settings.pvp)){settings.difficulty=df;settings.mobs=mb;if(settings.mode==='survival')settings.pvp=pv;w.difficulty=df;w.mobs=mb;w.pvp=settings.pvp;if(!mb)mobs.length=0;applySettings();}settings.keepInv=c.keepInv===true;w.keepInv=settings.keepInv;if(d.meta.name&&d.meta.name!==w.name){w.name=String(d.meta.name).slice(0,32);if(inGame)$('pauseTitle').textContent=w.name;}}if(Array.isArray(d.edits))cloudApply('/edits',d.edits);if(Array.isArray(d.signs))cloudApply('/signs',d.signs);}
 async function cloudPoll(){if(!isCloud()||cloudPollBusy)return;const w=currentWorld;cloudPollBusy=true;try{const d=await cloudReq(CLOUD_API,'/api/worlds/'+w.cid+(w.cloudVer?'?v='+w.cloudVer:''),'GET',undefined,w.cloudToken);if(d&&d.ver)w.cloudVer=d.ver;if(currentWorld===w&&!(d&&d.unchanged))cloudApplySnapshot(d);}catch(e){if(currentWorld===w)$('cloudDot').textContent='Cloud: '+e.message;}finally{cloudPollBusy=false;}}
@@ -7559,7 +7562,7 @@ const CMD_DOCS = [
   { u: '/tp <x> <y> <z>', d: 'Teleports you. A ~ means "relative to the command block" (or to you when typed in chat).', e: ['/tp 0 40 0', '/tp ~ ~10 ~'] },
   { u: '/setblock <x> <y> <z> <block>', d: 'Places a block (or air to remove one). Use a block name or id.', e: ['/setblock ~ ~1 ~ glass', '/setblock 10 20 10 air'] },
   { u: '/summon <mob> [count]', d: 'Spawns up to 10 mobs next to the command block (or you). Mobs: ' + CMD_MOBS.join(', ') + '. Host only in multiplayer.', e: ['/summon pig 3', '/summon creeper'] },
-  { u: '/time set <value>', d: 'Sets the time of day in Survival. Values: sunrise, day, noon, sunset, night, midnight or a number 0-24000. Host only in multiplayer.', e: ['/time set night', '/time set 6000'] },
+  { u: '/time set <value>', d: 'Sets the time of day. Values: sunrise, day, noon, sunset, night, midnight or a number 0-24000. In Creative the time then stays put. /time add <ticks> moves it on, /time query shows it. Host only in multiplayer.', e: ['/time set night', '/time set 6000', '/time add 1000'] },
   { u: '/weather <type>', d: 'Changes the weather for you: clear, rain or storm.', e: ['/weather storm'] },
   { u: '/say <text>', d: 'Sends a chat message to everyone in the world.', e: ['/say Welcome to my world!'] },
   { u: '/kick <player> [reason]', d: 'World owner only. Removes a player from your world; they can join again. Works in cloud worlds too.', e: ['/kick Player1234 stop griefing'] },
@@ -7724,7 +7727,7 @@ function cmdCond(t, ctx) {
   if (k === 'time') {
     const w = (t[1] || '').toLowerCase();
     if (w !== 'day' && w !== 'night') return { err: 'Usage: time day|night' };
-    const night = hpOn() && !brawlWorld && worldTime >= 0.54 && worldTime < 0.96;
+    const night = !brawlWorld && worldTime >= 0.54 && worldTime < 0.96;
     return { ok: w === 'night' ? night : !night };
   }
   if (k === 'weather') {
@@ -7912,15 +7915,41 @@ function cmdExec(line, ctx) {
     if (!lines.length) return 'The command block at ' + t.join(' ') + ' is empty.';
     return cmdRunScript(lines, { block: t, run, depth, mod: ctx.mod, ev: ctx.ev }).join('\n');
   }
-  if (cmd === 'time') {
-    if (parts[0] !== 'set' || !parts[1]) return 'Usage: /time set <day|noon|night|midnight|0-24000>';
+  if (cmd === 'time') {   // v7.15.1: works in Creative and cloud worlds, plus /time add, /time query and /time <name>
     const named = { sunrise: 0, day: 1000, noon: 6000, sunset: 12000, night: 13000, midnight: 18000 };
-    const v = parts[1].toLowerCase() in named ? named[parts[1].toLowerCase()] : Number(parts[1]);
-    if (!Number.isFinite(v) || v < 0 || v > 24000) return 'Time must be day, noon, night, midnight or a number from 0 to 24000';
-    if (!hpOn() || brawlWorld) return 'The time is always noon in this world.';
+    const usage = 'Usage: /time set <sunrise|day|noon|sunset|night|midnight|0-24000>, /time add <ticks> or /time query';
+    let sub = (parts[0] || '').toLowerCase();
+    if (sub in named) { parts.unshift('set'); sub = 'set'; }
+    const cur = Math.round(worldTime * 24000) % 24000;
+    if (!sub || sub === 'query' || sub === 'get') return 'The time is ' + cur + ' (' + clockText().replace(/^.*\| Day /, 'day ').split(' |')[0] + ').';
+    if (sub !== 'set' && sub !== 'add') return usage;
+    const a = String(parts[1] || '').toLowerCase();
+    if (!a) return usage;
+    const v = sub === 'set' && a in named ? named[a] : Number(a);
+    if (!Number.isFinite(v)) return 'Time must be sunrise, day, noon, sunset, night, midnight or a number from 0 to 24000.';
+    if (sub === 'set' && (v < 0 || v > 24000)) return 'Time must be a number from 0 to 24000.';
+    if (brawlWorld) return 'The time is always noon in this world.';
     if (MP.role === 'client' || isCloud() && currentWorld.cloudRole === 'visitor') return 'Only the host can change the time.';
-    worldTime = v / 24000;
-    return 'Time set.';
+    const target = ((((sub === 'add' ? cur + v : v) % 24000) + 24000) % 24000) / 24000;
+    const done = () => { if (MP.role === 'host') mpHostTick(); return 'Time set to ' + Math.round(worldTime * 24000) % 24000 + '.'; };
+    if (!hpOn()) {   // Creative: the clock doesn't run, so the time stays where you put it
+      fixedTime = target; worldTime = target;
+      if (isCloud()) { cloudPending.set('signs/~f', { o: target }); cloudDirty = true; cloudFlush(); }
+      return done();
+    }
+    if (isCloud()) {   // a cloud world's clock comes from its start time, so move the clock offset forward (it can't go back)
+      const D = DAY_MIN * 60000, tt = (Date.now() - currentWorld.epoch + (currentWorld.skipMs || 0)) / D + 0.08;
+      let d = sub === 'add' ? v / 24000 : target - (tt - Math.floor(tt));
+      if (sub === 'add' && d < 0) return 'In a cloud world the clock can only move forward.';
+      if (d < 0) d += 1;
+      currentWorld.skipMs = (currentWorld.skipMs || 0) + d * D;
+      cloudPending.set('signs/~z', { o: Math.round(currentWorld.skipMs) }); cloudDirty = true; cloudFlush();
+      tickClock();
+      return done();
+    }
+    if (sub === 'add') { const tot = worldTime + v / 24000, f = Math.floor(tot); dayCount = Math.max(1, dayCount + f); worldTime = tot - f; }
+    else worldTime = target;
+    return done();
   }
   if (cmd === 'weather') {
     const w = (parts[0] || '').toLowerCase(), st = { clear: 0, sun: 0, rain: 1, storm: 2, thunder: 2 }[w];
@@ -8552,7 +8581,7 @@ function mpHostMsg(conn, m) {
     MP.conns.set(conn.peer, conn);
     MP.players.set(conn.peer, { id: conn.peer, name, pid: String(m.pid || '').slice(0, 12), x: player.x, y: player.y, z: player.z, yaw: 0, pitch: 0, dim: netherMode ? 1 : 0 });
     conn.send({ t: 'welcome', seed: worldSeed, seedText: currentWorld ? currentWorld.seedText : String(worldSeed),
-               mode: settings.mode, difficulty: settings.difficulty, mobs: settings.mobs, pvp: !!settings.pvp, ki: !!settings.keepInv, caves: cavesOn, hs: hsMap, hv: hsVar, pk: pkMap, pv: pkVar, wt: worldTime, day: dayCount, dl: settings.dayLen, mods: modState.mods, modIds: modState.ids,
+               mode: settings.mode, difficulty: settings.difficulty, mobs: settings.mobs, pvp: !!settings.pvp, ki: !!settings.keepInv, caves: cavesOn, hs: hsMap, hv: hsVar, pk: pkMap, pv: pkVar, wt: worldTime, ft: fixedTime === null ? -1 : fixedTime, day: dayCount, dl: settings.dayLen, mods: modState.mods, modIds: modState.ids,
                host: { name: myName(), x: player.x, y: player.y, z: player.z, dim: netherMode ? 1 : 0 }, netherMode: !!netherMode });
     if (!isCloud()) {
       for (const [k, mm] of overworldEdits) {
@@ -9200,7 +9229,7 @@ function mpHostTick() {
   if (MP.role !== 'host' || !MP.conns.size) return;
   const list = [{ id: MP.myId, name: myName(), x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch, dim: netherMode ? 1 : 0, h: heldId() || 0, c: ridePose(), s: sleeping ? 1 : 0 , a: armorList(), lk: ownLookKey() || '', f: playerOnFire() ? 1 : 0 }];
   for (const p of MP.players.values()) list.push({ id: p.id, name: p.name, x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, dim: p.dim === 1 ? 1 : 0, h: p.held | 0, c: p.cart | 0, a: p.armor || [0, 0, 0, 0], s: p.sleep ? 1 : 0, lk: p.look || '', f: p.fire ? 1 : 0 });
-  const msg = { t: 'players', list, wt: worldTime, day: dayCount, dl: settings.dayLen, wr: hpOn() && !brawlWorld ? 1 : 0 };
+  const msg = { t: 'players', list, wt: worldTime, ft: fixedTime === null ? -1 : fixedTime, day: dayCount, dl: settings.dayLen, wr: hpOn() && !brawlWorld ? 1 : 0 };
   for (const c of MP.conns.values()) { try { c.send(msg); } catch (e) {} }
   mpCartsHostTick();
 }
@@ -9289,6 +9318,7 @@ function mpClientMsg(m) {
     }
     for (const [id, p] of [...MP.players]) if (!seen.has(id)) { MP.players.delete(id); mpToast(p.name + ' left'); }
     if (Number.isFinite(m.dl) && m.dl > 0 && !isCloud()) netDayLen = m.dl;
+    if (!isCloud() && Number.isFinite(m.ft)) fixedTime = m.ft >= 0 && m.ft < 1 ? m.ft : null;   // v7.15.1: the host's Creative /time set
     if (Number.isFinite(m.wt) && !isCloud() && !(survLiteOn() && m.wr !== 1)) {   // v7.12.0: a host whose clock is stuck at noon doesn't stop your nights
       let d = m.wt - worldTime;
       d -= Math.round(d);               // shortest way around the clock
@@ -9354,7 +9384,7 @@ function mpFinishJoin() {
   pregenAround(player.x, player.z);
   player.y = Math.max(hy, surfaceY(Math.floor(player.x), Math.floor(player.z))) + 0.2;
   player.vx = player.vy = player.vz = 0;
-  if (!isCloud()) { worldTime = num(wl.wt); dayCount = wl.day || 1; netDayLen = num(wl.dl) > 0 ? num(wl.dl) : null; }
+  if (!isCloud()) { worldTime = num(wl.wt); fixedTime = Number.isFinite(wl.ft) && wl.ft >= 0 && wl.ft < 1 ? wl.ft : null; dayCount = wl.day || 1; netDayLen = num(wl.dl) > 0 ? num(wl.dl) : null; }
   MP.status = 'connected';
   clearInterval(MP.timer);
   MP.timer = setInterval(mpClientTick, 100);
@@ -11878,7 +11908,8 @@ function tickClock() {
   if (!inGame) return;
   if (!Number.isFinite(worldTime)) worldTime = 0.08;
   if (!Number.isFinite(dayCount)) dayCount = 1;
-  if (!hpOn() || brawlWorld) { worldTime = 0.25; return; }   // v7.12.0: /mode survival runs the day and night too
+  if (brawlWorld) { worldTime = 0.25; return; }
+  if (!hpOn()) { worldTime = fixedTime === null ? 0.25 : fixedTime; return; }   // v7.12.0: /mode survival runs the day and night too; v7.15.1: Creative keeps the time /time set chose
   if (isCloud()) {
     if (!Number.isFinite(currentWorld.epoch)) currentWorld.epoch = Date.now();   // a joined cloud world with no start time used to make the clock NaN and the screen black
     const t = (now - currentWorld.epoch + (currentWorld.skipMs || 0)) / (DAY_MIN * 60000) + 0.08;   // skipMs: nights everyone slept through (v5.40)
