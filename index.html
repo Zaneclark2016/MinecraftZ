@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v7.16.0</title>
+<title>MinecraftZ v7.17.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -460,6 +460,14 @@ if ("serviceWorker" in navigator) {
     <div class="hint">Up to 4 lines of 15 characters. Enter moves to the next line. Right-click a sign later to edit it.</div>
     <div style="text-align:center;margin-top:8px"><button class="btn primary" id="signOk">Done</button></div>
   </div>
+  <div class="panel" id="bookPanel" style="width:min(94vw,420px);display:none;background:#efe2c2;color:#2a1a08;border-color:#6b4a24">
+    <h2 style="color:#5a3416;margin-top:0">Book</h2>
+    <input type="text" id="bkTitle" maxlength="24" placeholder="Title" spellcheck="false">
+    <textarea id="bkText" maxlength="250" spellcheck="false" placeholder="Write here..." style="width:100%;box-sizing:border-box;height:190px;resize:none;margin:4px 0;background:#f8f0dc;color:#2a1a08;border:2px solid #6b4a24;border-radius:3px;padding:8px;font:15px/1.45 Georgia,serif"></textarea>
+    <div style="display:flex;align-items:center;justify-content:center;gap:10px"><button class="btn" id="bkPrev" style="margin:0;padding:4px 12px">&lt;</button><span id="bkPage" style="min-width:110px;text-align:center;font-weight:bold">Page 1 of 1</span><button class="btn" id="bkNext" style="margin:0;padding:4px 12px">&gt;</button></div>
+    <div class="hint" style="color:#5a4a30">Up to 20 pages of 250 characters. The writing stays with the book on shelves, in chests, when dropped and in multiplayer.</div>
+    <div style="text-align:center;margin-top:8px"><button class="btn" id="bkCancel">Cancel</button><button class="btn primary" id="bkOk">Done</button></div>
+  </div>
 </div>
 <div id="acctPanel">
   <div class="panel" style="width:min(94vw,400px)">
@@ -736,7 +744,8 @@ Object.assign(TILE, {   // v7.5.0: fishing and boats (rows 44-45)
 Object.assign(TILE, { ENCH_TOP: 366, ENCH_SIDE: 367 });   // v7.7.0: Enchanting Table (row 46)
 Object.assign(TILE, { FIRE0: 368 });   // v7.13.0: 3 animation frames of the flames on burning mobs and players (368-370)
 Object.assign(TILE, { PEARL: 371 });   // v7.14.0: Ender Pearl
-Object.assign(TILE, { SHELF_EMPTY: 372, BOOK: 373, SPINE0: 374, PAGES: 378 });   // v7.16.0: empty bookshelf, Book icon, 4 book spine colors (374-377), page edges (row 47; 379-383 are free)
+Object.assign(TILE, { SHELF_EMPTY: 372, BOOK: 373, SPINE0: 374, PAGES: 378 });   // v7.16.0: empty bookshelf, Book icon, 4 book spine colors (374-377), page edges (row 47)
+Object.assign(TILE, { WBOOK: 379, SPINE_W: 380 });   // v7.17.0: Written Book icon and its spine on a shelf (381-383 are free)
 // Fluids: 90 water source, 91-97 flowing water (distance from the source), 98 falling water;
 // 100 lava source, 101-103 flowing lava, 104 falling lava
 const isWater = (id) => id >= 90 && id <= 98;
@@ -1617,6 +1626,23 @@ atlasCanvas.height = ROWS * T;
     if (x < 2 || x > 13 || y < 2 || y > 13) return [110, 64, 34];
     const n = jit(5) - (y % 2) * 10;
     return [236 + n, 228 + n, 200 + n];
+  });
+  // ---- v7.17.0: Written Book: a deep purple cover with a gold label and a quill ----
+  paint(TILE.WBOOK, (x, y) => {
+    if (x + y >= 12 && x + y <= 13 && x >= 7 && y <= 5) return [245, 245, 245];   // quill feather
+    if (x === 12 && y === 0) return [245, 245, 245];
+    if (x < 3 || x > 12 || y < 2 || y > 13) return [0, 0, 0, 0];
+    if (x >= 11) return y === 2 || y === 13 ? [60, 30, 70] : [236 - (y % 2) * 14, 226 - (y % 2) * 14, 196 - (y % 2) * 14];
+    if (x === 3 || y === 2 || y === 13) return [50, 24, 60];
+    if (x >= 5 && x <= 9 && y >= 6 && y <= 9) return (y === 7 || y === 8) && x >= 6 && x <= 8 ? [60, 40, 30] : [232, 196, 80];   // label with writing
+    const n = jit(8);
+    return [98 + n, 48 + n * 0.6, 120 + n];
+  });
+  paint(TILE.SPINE_W, (x, y) => {
+    if (x < 2 || x > 13) return [58, 28, 72];
+    if (y === 3 || y === 12 || ((y >= 6 && y <= 9) && x >= 4 && x <= 11)) return (y === 7 || y === 8) && x >= 5 && x <= 10 ? [70, 40, 20] : [232, 196, 80];
+    const n = jit(8);
+    return [98 + n, 48 + n * 0.6, 120 + n];
   });
 
   ctx.putImageData(img, 0, 0);
@@ -3129,7 +3155,8 @@ const ITEM_DEFS = {
   310: { id: 310, name: 'Boat', icon: TILE.BOAT_ICON, tool: 'boat' },
   311: { id: 311, name: 'Enchanting Table', icon: TILE.ENCH_SIDE },   // v7.7.0: item-only id; placed, it becomes a marked Crafting Table
   312: { id: 312, name: 'Ender Pearl', icon: TILE.PEARL },   // v7.14.0: throw it to teleport
-  313: { id: 313, name: 'Book', icon: TILE.BOOK }   // v7.16.0: put it on a Bookshelf
+  313: { id: 313, name: 'Book', icon: TILE.BOOK },   // v7.16.0: put it on a Bookshelf
+  314: { id: 314, name: 'Written Book', icon: TILE.WBOOK }   // v7.17.0: a Book you wrote in (its w is the book's number in bookTexts)
 };
 // v5.59.0: leggings (258-265) and boots (266-273), one of each per armor material
 const LEG_POINTS = [1, 1, 2, 3, 2, 3, 4, 4], BOOT_POINTS = [1, 1, 1, 1, 1, 2, 2, 2];
@@ -3143,7 +3170,7 @@ SPAWN_EGGS.forEach((e, i) => { ITEM_DEFS[EGG_ID + i] = { id: EGG_ID + i, name: e
 ALL_ITEM_IDS.push(120, 137, 146, 151, 186, 188, 190, 162, 163, 164, 166, 189, 254, 255, 256, 257, 252);
 for (let i = 258; i <= 273; i++) ALL_ITEM_IDS.push(i);
 function itemInfo(id) { return ITEM_DEFS[id] || BLOCK_MAP[id]; }
-function stackMax(id) { if (id === PEARL_ID) return 16; return ITEM_DEFS[id] && ITEM_DEFS[id].tool || ITEM_DEFS[id] && ITEM_DEFS[id].armor ? 1 : 64; }
+function stackMax(id) { if (id === PEARL_ID) return 16; if (id === 314) return 1; return ITEM_DEFS[id] && ITEM_DEFS[id].tool || ITEM_DEFS[id] && ITEM_DEFS[id].armor ? 1 : 64; }
 
 // ====================== ENCHANTING AND XP (v7.7.0) ======================
 // XP: killing mobs, mining ores and fishing give XP points; levels follow Minecraft's curve. Only in normal Survival worlds.
@@ -3211,7 +3238,7 @@ const armorW = { head: 0, chest: 0, legs: 0, feet: 0 };
 function armorEnch(key) { let n = 0; for (const k of ARMOR_KEYS) if (armor[k]) n += enchOf(armor[k], armorW[k], key); return n; }
 function clearArmorW() { for (const k of ARMOR_KEYS) armorW[k] = 0; }
 // an item's name, with its enchantments, for tooltips
-function slotTitle(s) { const n = itemInfo(s.id).name, e = isEnchanted(s) ? enchText(s) : ''; return e ? n + '\n' + e : n; }
+function slotTitle(s) { if (s.id === 314) { const t = bookTitleOf(s.w); return t ? 'Written Book\n"' + t + '"' : 'Written Book'; } const n = itemInfo(s.id).name, e = isEnchanted(s) ? enchText(s) : ''; return e ? n + '\n' + e : n; }
 function glintHTML(s, icon) {
   if (!isEnchanted(s)) return '';
   const u = tileIconURL(icon);
@@ -3286,16 +3313,128 @@ function shelfGet(x, y, z) {
   const out = [0, 0, 0, 0, 0, 0];
   const s = signs.get(x + ',' + y + ',' + z);
   if (!s || typeof s.text !== 'string' || !s.text.startsWith('#shf ')) return out;
-  for (let i = 0; i < SHELF_SLOTS; i++) out[i] = s.text.charAt(5 + i) === '1' ? 1 : 0;
+  const body = s.text.slice(5);
+  if (body.includes(',')) body.split(',').slice(0, SHELF_SLOTS).forEach((t, i) => { const v = parseInt(t, 10); out[i] = v === 1 || bookIdOk(v) ? v : 0; });   // v7.17.0: written books keep their number
+  else for (let i = 0; i < SHELF_SLOTS; i++) out[i] = body.charAt(i) === '1' ? 1 : 0;
   return out;
 }
-function shelfCount(x, y, z) { let n = 0; for (const v of shelfGet(x, y, z)) n += v; return n; }
+function shelfCount(x, y, z) { let n = 0; for (const v of shelfGet(x, y, z)) if (v) n++; return n; }
 function shelfSet(x, y, z, a) {
-  signs.set(x + ',' + y + ',' + z, { text: '#shf ' + a.map((v) => (v ? '1' : '0')).join(''), face: 0 });
+  signs.set(x + ',' + y + ',' + z, { text: '#shf ' + (a.some((v) => v > 1) ? a.map((v) => v || 0).join(',') : a.map((v) => (v ? '1' : '0')).join('')), face: 0 });
   mpSendSign(x, y, z);
   markChunkDirty(Math.floor(x / CHUNK_SIZE), Math.floor(z / CHUNK_SIZE));
   worldDirty = true;
 }
+
+// ====================== WRITTEN BOOKS (v7.17.0) ======================
+// Hold a Book (or a Written Book) and right-click anywhere but a shelf spot to write in it. Saving turns a Book into a
+// Written Book (item 314, one to a stack). The writing lives in bookTexts, keyed by a number kept in the item's w, so it
+// stays with the book in your inventory, in chests, on shelves, when dropped, and when the world is saved. In multiplayer
+// the host shares every book with everyone ('book' / 'books' messages), and cloud worlds keep each book in the signs
+// store under "~b_<id>_<part>" (split into small parts, since the server takes short values).
+const WBOOK_ID = 314, BOOK_PAGES = 20, BOOK_PAGE_LEN = 250, BOOK_TITLE_LEN = 24;
+const bookTexts = new Map();   // id -> { ti: title, pg: [page text, ...] }
+const bookParts = new Map();   // cloud: id -> Map(part index -> { s, n, r })
+const bookIdOk = (v) => Number.isInteger(v) && v >= 2 && v < 2 ** 30;
+function cleanBookTitle(t) { return String(t || '').replace(/[\u0000-\u001f<>&"\\]/g, '').slice(0, BOOK_TITLE_LEN).trim(); }
+function cleanBook(b) {
+  if (!b || typeof b !== 'object') return null;
+  const pg = (Array.isArray(b.pg) ? b.pg : []).slice(0, BOOK_PAGES).map((p) => String(p || '').replace(/\r/g, '').replace(/[\u0000-\u0009\u000b-\u001f]/g, '').slice(0, BOOK_PAGE_LEN));
+  while (pg.length > 1 && !pg[pg.length - 1].trim()) pg.pop();
+  if (!pg.length) pg.push('');
+  return { ti: cleanBookTitle(b.ti), pg };
+}
+function bookPut(id, b) { id = Number(id); const c = cleanBook(b); if (!bookIdOk(id) || !c) return; bookTexts.set(id, c); if (editingBook && editingBook.bid === id && !editingBook.dirty) bookShowPage(); }
+const bookList = () => [...bookTexts].map(([id, b]) => [id, b.ti, b.pg]);
+function bookLoadList(a) { for (const q of (Array.isArray(a) ? a : [])) if (Array.isArray(q)) bookPut(q[0], { ti: q[1], pg: q[2] }); }
+function bookNewId() { let id; do { id = 2 + Math.floor(Math.random() * (2 ** 30 - 3)); } while (bookTexts.has(id)); return id; }
+function bookShare(id) {
+  const b = bookTexts.get(id);
+  if (!b) return;
+  worldDirty = true;
+  if (isCloud()) {
+    if (currentWorld.cloudRole === 'visitor') return;
+    const s = JSON.stringify(b), r = Math.floor(Math.random() * 1e9), n = Math.max(1, Math.ceil(s.length / 700));
+    for (let i = 0; i < n; i++) cloudPending.set('signs/~b_' + id + '_' + i, { s: s.slice(i * 700, (i + 1) * 700), n, r });
+    cloudDirty = true;
+    return;
+  }
+  const m = { t: 'book', id, ti: b.ti, pg: b.pg };
+  if (MP.role === 'host') { for (const c of MP.conns.values()) { try { c.send(m); } catch (e) {} } }
+  else if (MP.role === 'client' && MP.hostConn && MP.hostConn.open) { try { MP.hostConn.send(m); } catch (e) {} }
+}
+// a cloud world's book arrives in parts; put it together once every part of one save is here
+function bookCloudPart(key, v) {
+  const q = /^(\d+)_(\d+)$/.exec(key);
+  if (!q || !v || typeof v !== 'object' || typeof v.s !== 'string') return;
+  const id = +q[1], i = +q[2], n = v.n | 0;
+  if (!bookIdOk(id) || !(n >= 1 && n <= 40) || i >= n) return;
+  let m = bookParts.get(id);
+  if (!m) { m = new Map(); bookParts.set(id, m); }
+  m.set(i, { s: v.s, n, r: v.r });
+  let s = '';
+  for (let k = 0; k < n; k++) { const p = m.get(k); if (!p || p.n !== n || p.r !== v.r) return; s += p.s; }
+  try { bookPut(id, JSON.parse(s)); } catch (e) {}
+}
+// ---- the book editor (shares the sign editor's screen) ----
+let editingBook = null;   // { slot, id, bid, pages, ti, page, dirty }
+function openBookEditor() {
+  const slot = heldSlot();
+  if (!slot || (slot.id !== BOOK_ID && slot.id !== WBOOK_ID)) return;
+  const bid = slot.id === WBOOK_ID && bookIdOk(slot.w) ? slot.w : 0;
+  const b = bid && bookTexts.get(bid);
+  editingBook = { slot, id: slot.id, bid, pages: b ? b.pg.slice() : [''], ti: b ? b.ti : '', page: 0, dirty: false };
+  $('bkTitle').value = editingBook.ti;
+  bookShowPage();
+  $('cmdPanel').style.display = 'none'; $('signPanel').style.display = 'none'; $('bookPanel').style.display = '';
+  openScreen('sign');
+  setTimeout(() => (editingBook.ti ? $('bkText') : $('bkTitle')).focus(), 50);
+}
+function bookShowPage() {
+  const e = editingBook;
+  if (!e) return;
+  if (!e.dirty && e.bid && bookTexts.has(e.bid)) { const b = bookTexts.get(e.bid); e.pages = b.pg.slice(); e.ti = b.ti; $('bkTitle').value = e.ti; }
+  e.page = Math.max(0, Math.min(e.page, e.pages.length - 1));
+  $('bkText').value = e.pages[e.page] || '';
+  $('bkPage').textContent = 'Page ' + (e.page + 1) + ' of ' + e.pages.length;
+  $('bkPrev').disabled = e.page === 0;
+  $('bkNext').textContent = e.page === e.pages.length - 1 ? (e.pages.length < BOOK_PAGES ? '+ Page' : '>') : '>';
+  $('bkNext').disabled = e.page === e.pages.length - 1 && e.pages.length >= BOOK_PAGES;
+}
+function bookKeepPage() { const e = editingBook; if (!e) return; e.pages[e.page] = $('bkText').value.slice(0, BOOK_PAGE_LEN); e.ti = $('bkTitle').value; }
+function bookTurn(d) {
+  const e = editingBook;
+  if (!e) return;
+  bookKeepPage();
+  if (d > 0 && e.page === e.pages.length - 1) { if (e.pages.length >= BOOK_PAGES) return; e.pages.push(''); e.dirty = true; }
+  e.page += d;
+  bookShowPage();
+  $('bkText').focus();
+}
+function saveBookEditor() {
+  const e = editingBook;
+  if (!e || !e.dirty) return;
+  bookKeepPage();
+  const data = cleanBook({ ti: e.ti, pg: e.pages });
+  const s = e.slot;
+  if (heldSlot() !== s || s.id !== e.id || (e.id === WBOOK_ID && s.w !== e.bid)) { mpToast('The book left your hand, so nothing was written'); return; }
+  if (isCloud() && currentWorld.cloudRole === 'visitor') { mpToast('You have visitor permission in this world.'); return; }
+  if (e.id === BOOK_ID && !data.ti && !data.pg.some((p) => p.trim())) return;   // nothing written: it stays a plain Book
+  const bid = e.bid || bookNewId();
+  bookTexts.set(bid, data);
+  bookShare(bid);
+  if (e.id === BOOK_ID) {
+    if (isSurvival() && s.count > 1) {
+      s.count--;
+      if (addItem(WBOOK_ID, 1, bid) > 0) spawnDrop(player.x, player.y + 1.2, player.z, WBOOK_ID, 1, false, bid);
+    } else { s.id = WBOOK_ID; s.count = 1; s.w = bid; }
+    known.add(WBOOK_ID);
+    mpToast(data.ti ? 'You wrote "' + data.ti + '"' : 'You wrote in the book');
+  }
+  renderHotbar();
+  saveWorld();
+}
+function bookTitleOf(w) { const b = bookIdOk(w) && bookTexts.get(w); return b && b.ti ? b.ti : ''; }
 // which spot a click on a bookshelf points at (-1 for its top or bottom)
 function shelfSpot(target) {
   const r = target.ray;
@@ -3315,14 +3454,21 @@ function shelfUse(target) {
   const spot = shelfSpot(target);
   if (spot < 0) return false;
   const held = heldId();
-  if (held && held !== BOOK_ID) return false;   // holding something else: place it against the shelf as usual
+  if (held && held !== BOOK_ID && held !== WBOOK_ID) return false;   // holding something else: place it against the shelf as usual
   const { bx, by, bz } = target;
   if (isCloud() && currentWorld.cloudRole === 'visitor') { mpToast('You have visitor permission in this world.'); return true; }
   if (!pstCanEdit(bx, by, bz)) { mpToast('You can only build inside your own plot.'); return true; }
   const a = shelfGet(bx, by, bz);
   if (a[spot]) {   // take the book off
-    if (isSurvival()) {
-      const s = heldSlot();
+    if (held === WBOOK_ID) { mpToast('That spot already has a book'); return true; }
+    const s = heldSlot();
+    if (a[spot] > 1) {   // v7.17.0: a written book comes off with its writing (in Creative too, so the writing is never lost)
+      if (!s.id) { s.id = WBOOK_ID; s.count = 1; s.w = a[spot]; }
+      else if (!isSurvival()) { mpToast('Empty your hand to take the written book'); return true; }
+      else if (addItem(WBOOK_ID, 1, a[spot]) > 0) { mpToast('No room for the book'); return true; }
+      known.add(WBOOK_ID);
+      renderHotbar();
+    } else if (isSurvival()) {
       if (s.id === BOOK_ID && s.count < stackMax(BOOK_ID)) { s.count++; known.add(BOOK_ID); }
       else if (!s.id) { s.id = BOOK_ID; s.count = 1; s.w = 0; known.add(BOOK_ID); }
       else if (addItem(BOOK_ID, 1) > 0) { mpToast('No room for the book'); return true; }
@@ -3330,9 +3476,14 @@ function shelfUse(target) {
     }
     a[spot] = 0;
   } else {
-    if (held !== BOOK_ID) return false;   // empty hand on an empty spot: nothing to do
-    a[spot] = 1;
-    consumeHeld();
+    if (held !== BOOK_ID && held !== WBOOK_ID) return false;   // empty hand on an empty spot: nothing to do
+    if (held === WBOOK_ID) {   // v7.17.0: the written book goes on the shelf, writing and all
+      const s = heldSlot();
+      if (!bookIdOk(s.w)) return false;
+      a[spot] = s.w;
+      s.id = 0; s.count = 0; s.w = 0;
+      renderHotbar();
+    } else { a[spot] = 1; consumeHeld(); }
   }
   shelfSet(bx, by, bz, a);
   try { playRustle(0.08, 1200, 0.1, 2); } catch (e) {}   // a soft paper rustle
@@ -3347,7 +3498,7 @@ function pushShelfBooks(verts, x, y, z, wx, wz, show, lightF) {
   for (let s = 0; s < SHELF_SLOTS; s++) {
     if (!a[s]) continue;
     const h = Math.imul(wx, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(wz, 83492791) ^ Math.imul(s + 1, 374761393);
-    const tile = TILE.SPINE0 + ((h >>> 3) & 3);
+    const tile = a[s] > 1 ? TILE.SPINE_W : TILE.SPINE0 + ((h >>> 3) & 3);   // v7.17.0: written books are purple
     const c = s % 3, y0 = s < 3 ? 0.5625 : 0.125, y1 = y0 + 0.25 + ((h >>> 7) & 3) * 0.02;
     const u0 = c / 3 + 0.06, u1 = (c + 1) / 3 - 0.06;
     for (let f = 0; f < 4; f++) {
@@ -3688,7 +3839,7 @@ let pFl = { w: false, l: false, head: null }, airLeft = 10, airT = 1, lavaT = 0,
 
 function getBar() { return isSurvival() ? inv.slice(0, 9) : creativeBar; }
 // v7.8.1: a saved Creative hotbar slot keeps only its enchantments (no wear in Creative)
-function barW(id, w) { w = Math.max(0, Math.min(2 ** 30, Number(w) || 0)) | 0; return enchSet(id) && w > WEAR_MASK ? enchPack(id, enchList(id, w), 0) : 0; }
+function barW(id, w) { w = Math.max(0, Math.min(2 ** 30, Number(w) || 0)) | 0; if (id === 314) return w; return enchSet(id) && w > WEAR_MASK ? enchPack(id, enchList(id, w), 0) : 0; }
 function heldSlot() { return isSurvival() ? inv[selectedSlot] : creativeBar[selectedSlot]; }
 function heldId() { return heldSlot().id; }
 // ===== v6.2.0: tool durability. A tool slot carries w = how many uses it has worn =====
@@ -3829,7 +3980,7 @@ function renderHotbar() {
     if (it) {
       html += `<div class="slot-icon" style="background-image:url(${tileIconURL(it.icon)});${s.id === 3 ? 'background-color:rgba(178,235,242,0.45);' : ''}">${glintHTML(s, it.icon)}</div>`;
       html += `<span${isEnchanted(s) ? ' class="ename"' : ''} style="font-size:9px;text-align:center;line-height:1.1">${it.name}</span>`;
-      if (isEnchanted(s)) div.title = slotTitle(s);
+      if (isEnchanted(s) || s.id === 314) div.title = slotTitle(s);
       html += durBar(s);
       if (s.id === PEARL_ID && performance.now() < pearlCd) html += '<div style="position:absolute;inset:0;background:rgba(0,0,0,0.5);pointer-events:none"></div>';   // v7.14.0: pearl cooldown
       if (isSurvival() && s.count > 1) html += `<span style="position:absolute;right:4px;top:3px;font-weight:bold;font-size:12px;text-shadow:1px 1px 0 #000">${s.count}</span>`;
@@ -6722,7 +6873,7 @@ const CAT_OF = {};
  ['move', [8, 9, 85, 86, 310, 257, 312]],
  ['tools', [82, 83, 84, 115, 304]],
  ['combat', [292]],
- ['mat', [290, 116, 117, 118, 313]]].forEach(([k, ids]) => ids.forEach((id) => { CAT_OF[id] = k; }));
+ ['mat', [290, 116, 117, 118, 313, 314]]].forEach(([k, ids]) => ids.forEach((id) => { CAT_OF[id] = k; }));
 // Anything not listed above (new items, mod items) is sorted by what it is, so a later item never goes missing from the tabs.
 function catOf(id) {
   const info = itemInfo(id) || {};
@@ -7049,6 +7200,7 @@ function saveWorld() {
       creativeBar: creativeBar.map(s => s.id), creativeBarW: creativeBar.map(s => s.w || 0),
       carts: minecarts.map(c => [c.x, c.y, c.z, c.type === 'furnace' ? 1 : c.type === 'boat' ? 2 : 0, c.burn, c.run ? 1 : 0, c.sl.map(q => [q.id, q.count]), c.front ? minecarts.indexOf(c.front) : -1, c.cook, +(c.yaw || 0).toFixed(3)]),
       signs: isCloud() ? [] : [...signs].map(([k, s]) => [k, s.text, s.face]),
+      books: bookList(),   // v7.17.0: what's written in each Written Book (cloud worlds also keep it on the server)
       chests: isCloud() ? [] : [...chests].map(([k, a]) => [k, chestStr(a)]),
       selectedSlot, at: Date.now(), sl: survLite ? 1 : 0,
       eggMobs: netherMode ? { o: eggStash, n: eggPackHere() } : { o: eggPackHere(), n: eggStash }
@@ -7115,7 +7267,8 @@ function loadSaveInto(entry) {
     (d.creativeBar || []).forEach((id, i) => { if (i < 9 && ITEMS_OK(id)) creativeBar[i] = { id, count: 1, w: barW(id, d.creativeBarW && d.creativeBarW[i]) }; });
     drops.length = 0;
     (d.deathDrops || []).forEach(q => { if (Array.isArray(q) && (q.length === 5 || q.length === 6) && q.slice(0, 3).every(Number.isFinite) && ITEMS_OK(q[3]) && q[4] > 0) drops.push({ x: q[0], y: q[1], z: q[2], id: q[3], count: Math.min(64, q[4] | 0), w: q[5] | 0, vx: 0, vy: 0, vz: 0, age: 0, keep: true }); });
-    signs.clear(); chests.clear();
+    signs.clear(); chests.clear(); bookTexts.clear(); bookParts.clear();
+    bookLoadList(d.books);   // v7.17.0
     (d.chests || []).forEach(c => { if (Array.isArray(c) && chestKeyOk(c[0])) chests.set(c[0], chestParse(c[1])); });
     (d.signs || []).forEach(s => { if (Array.isArray(s) && typeof s[0] === 'string' && getSignKeyOk(s[0])) signs.set(s[0], { text: cleanSign(s[1]), face: s[2] === 1 ? 1 : 0 }); });
     (d.carts || []).forEach(c => {
@@ -7451,7 +7604,7 @@ function cloudSendPresence(dt) {
     }
   }).catch(() => {});
 }
-function cloudSetSign(k,v){if(String(k)==='~f'){if(v&&typeof v==='object'&&Number.isFinite(v.o))fixedTime=v.o>=0&&v.o<1?v.o:null;return;}if(String(k)==='~z'){if(v&&typeof v==='object'&&Number.isFinite(v.o)&&v.o>=0&&currentWorld)currentWorld.skipMs=Math.max(currentWorld.skipMs||0,v.o);return;}if(String(k).startsWith('~s_')){const sp=String(k).slice(3);if(v&&typeof v==='object'&&Number.isFinite(v.d))cloudSleep.set(sp,v.d);else cloudSleep.delete(sp);return;}if(String(k).startsWith('~t_')){const q=/^(-?\d+)_(\d+)_(-?\d+)$/.exec(String(k).slice(3));if(q&&v&&typeof v==='object')tttApplyRemote(q[1]+','+q[2]+','+q[3],v);return;}if(String(k).startsWith('~k_')){const q=/^(-?\d+)_(\d+)_(-?\d+)$/.exec(String(k).slice(3));if(q){const key=q[1]+','+q[2]+','+q[3];if(v&&typeof v==='object')chests.set(key,chestParse(v.k));else chests.delete(key);if(guiChest===key&&screen==='inv')renderInv();}return;}if(String(k).startsWith('~p_')){cloudPresence(String(k).slice(3),v);return;}if(String(k).startsWith('~c_')){cloudChat(String(k).slice(3),v);return;}const m=/^(-?\d+)_(\d+)_(-?\d+)$/.exec(k);if(!m)return;const key=m[1]+','+m[2]+','+m[3];if(v===null||typeof v!=='object')signs.delete(key);else signs.set(key,{text:cleanSign(v.t),face:v.f===1?1:0});markChunkDirty(Math.floor(+m[1]/CHUNK_SIZE),Math.floor(+m[3]/CHUNK_SIZE));}
+function cloudSetSign(k,v){if(String(k)==='~f'){if(v&&typeof v==='object'&&Number.isFinite(v.o))fixedTime=v.o>=0&&v.o<1?v.o:null;return;}if(String(k)==='~z'){if(v&&typeof v==='object'&&Number.isFinite(v.o)&&v.o>=0&&currentWorld)currentWorld.skipMs=Math.max(currentWorld.skipMs||0,v.o);return;}if(String(k).startsWith('~s_')){const sp=String(k).slice(3);if(v&&typeof v==='object'&&Number.isFinite(v.d))cloudSleep.set(sp,v.d);else cloudSleep.delete(sp);return;}if(String(k).startsWith('~t_')){const q=/^(-?\d+)_(\d+)_(-?\d+)$/.exec(String(k).slice(3));if(q&&v&&typeof v==='object')tttApplyRemote(q[1]+','+q[2]+','+q[3],v);return;}if(String(k).startsWith('~k_')){const q=/^(-?\d+)_(\d+)_(-?\d+)$/.exec(String(k).slice(3));if(q){const key=q[1]+','+q[2]+','+q[3];if(v&&typeof v==='object')chests.set(key,chestParse(v.k));else chests.delete(key);if(guiChest===key&&screen==='inv')renderInv();}return;}if(String(k).startsWith('~b_')){bookCloudPart(String(k).slice(3),v);return;}if(String(k).startsWith('~p_')){cloudPresence(String(k).slice(3),v);return;}if(String(k).startsWith('~c_')){cloudChat(String(k).slice(3),v);return;}const m=/^(-?\d+)_(\d+)_(-?\d+)$/.exec(k);if(!m)return;const key=m[1]+','+m[2]+','+m[3];if(v===null||typeof v!=='object')signs.delete(key);else signs.set(key,{text:cleanSign(v.t),face:v.f===1?1:0});markChunkDirty(Math.floor(+m[1]/CHUNK_SIZE),Math.floor(+m[3]/CHUNK_SIZE));}
 function cloudApply(path,data){const p=String(path).split('/').filter(Boolean);if(!p.length){if(data&&typeof data==='object'){if(data.edits)cloudApply('/edits',data.edits);if(data.signs)cloudApply('/signs',data.signs);}}else if(p[0]==='edits'){if(p.length===1&&Array.isArray(data))for(const e of data)cloudSetCell(e.chunk,e.blockIndex,e.value);else if(p.length===1&&data&&typeof data==='object')for(const k in data)cloudApply('/edits/'+k,data[k]);else if(p.length===2&&data&&typeof data==='object')for(const i in data)cloudSetCell(p[1],i,data[i]);else if(p.length===3&&data!==null)cloudSetCell(p[1],p[2],data);}else if(p[0]==='signs'){if(p.length===1&&Array.isArray(data))for(const e of data){let v=null;try{v=JSON.parse(e.value);}catch(x){}cloudSetSign(e.coords,v);}else if(p.length===1&&data&&typeof data==='object')for(const k in data)cloudSetSign(k,data[k]);else if(p.length===2){let v=data;if(typeof v==='string'){try{v=JSON.parse(v);}catch(e){v=null;}}cloudSetSign(p[1],v);}}}
 function cloudApplySnapshot(d){if(!d)return;if(d.meta&&currentWorld&&currentWorld.cloud&&currentWorld.cloudRole!=='owner'){const c=d.meta.settings||{},w=currentWorld;const df=['peaceful','normal','hard'].includes(c.difficulty)?c.difficulty:'normal',mb=c.mobs!==false,pv=c.pvp===true;if(df!==settings.difficulty||mb!==settings.mobs||(settings.mode==='survival'&&pv!==!!settings.pvp)){settings.difficulty=df;settings.mobs=mb;if(settings.mode==='survival')settings.pvp=pv;w.difficulty=df;w.mobs=mb;w.pvp=settings.pvp;if(!mb)mobs.length=0;applySettings();}settings.keepInv=c.keepInv===true;w.keepInv=settings.keepInv;if(d.meta.name&&d.meta.name!==w.name){w.name=String(d.meta.name).slice(0,32);if(inGame)$('pauseTitle').textContent=w.name;}}if(Array.isArray(d.edits))cloudApply('/edits',d.edits);if(Array.isArray(d.signs))cloudApply('/signs',d.signs);}
 async function cloudPoll(){if(!isCloud()||cloudPollBusy)return;const w=currentWorld;cloudPollBusy=true;try{const d=await cloudReq(CLOUD_API,'/api/worlds/'+w.cid+(w.cloudVer?'?v='+w.cloudVer:''),'GET',undefined,w.cloudToken);if(d&&d.ver)w.cloudVer=d.ver;if(currentWorld===w&&!(d&&d.unchanged))cloudApplySnapshot(d);}catch(e){if(currentWorld===w)$('cloudDot').textContent='Cloud: '+e.message;}finally{cloudPollBusy=false;}}
@@ -8721,6 +8874,7 @@ function mpHostMsg(conn, m) {
       }
     }
     conn.send({ t: 'signs', a: [...signs].map(([k, s]) => [k, s.text, s.face]) });
+    conn.send({ t: 'books', a: bookList() });   // v7.17.0
     conn.send({ t: 'chests', a: [...chests].map(([k, a]) => [k, chestStr(a)]) });
     conn.send({ t: 'ready' });
     try { conn.send(hsMsg()); } catch (e) {}
@@ -8735,6 +8889,11 @@ function mpHostMsg(conn, m) {
     if (MP.conns.has(conn.peer)) mpCartsFromClient(conn.peer, m);
   } else if (m.t === 'cartdel') {
     if (MP.conns.has(conn.peer)) mpCartDel(conn, m);
+  } else if (m.t === 'book') {   // v7.17.0: a guest wrote in a book: keep it and pass it on
+    if (!MP.conns.has(conn.peer)) return;
+    bookPut(m.id, m);
+    const b = bookTexts.get(Number(m.id));
+    if (b) { const out = { t: 'book', id: Number(m.id), ti: b.ti, pg: b.pg }; for (const [id, c] of MP.conns) if (id !== conn.peer) { try { c.send(out); } catch (e) {} } worldDirty = true; }
   } else if (m.t === 'sign') {
     if (!MP.conns.has(conn.peer)) return;
     mpApplySign(m);
@@ -9382,6 +9541,10 @@ function mpClientMsg(m) {
     if (MP.pending) MP.pending.edits.push(m);
   } else if (m.t === 'signs') {
     if (MP.pending) MP.pending.signs = Array.isArray(m.a) ? m.a : [];
+  } else if (m.t === 'books') {   // v7.17.0
+    if (MP.pending) MP.pending.books = Array.isArray(m.a) ? m.a : []; else bookLoadList(m.a);
+  } else if (m.t === 'book') {
+    bookPut(m.id, m);
   } else if (m.t === 'chests') {
     if (MP.pending) MP.pending.chests = Array.isArray(m.a) ? m.a : [];
   } else if (m.t === 'flit') {
@@ -9504,6 +9667,7 @@ function mpFinishJoin() {
   if (!isCloud()) { signs.clear(); chests.clear(); }
   if (!isCloud()) for (const c of (w.chests || [])) if (Array.isArray(c) && chestKeyOk(c[0])) chests.set(c[0], chestParse(c[1]));
   if (!isCloud()) for (const s of (w.signs || [])) if (Array.isArray(s) && typeof s[0] === 'string' && getSignKeyOk(s[0])) signs.set(s[0], { text: cleanSign(s[1]), face: s[2] === 1 ? 1 : 0 });
+  if (!isCloud()) { bookTexts.clear(); bookParts.clear(); bookLoadList(w.books); }   // v7.17.0: the host's books
   minecarts.length = 0; mobs.length = 0; drops.length = 0; tnts.length = 0;
   clearChunks();
   const hx = num(wl.host.x), hy = num(wl.host.y), hz = num(wl.host.z);
@@ -10454,6 +10618,7 @@ $('frCopy').onclick = () => { try { navigator.clipboard.writeText(myFid()); mpTo
 const SIGN_LINES = 4, SIGN_W = 15;
 const getSignKeyOk = (k) => /^-?\d+,\d+,-?\d+$/.test(k);
 function cleanSign(t) {
+  if (typeof t === 'string' && t.startsWith('#shf ')) return '#shf ' + t.slice(5).replace(/[^0-9,]/g, '').slice(0, 90);   // v7.17.0: a shelf's books, written ones included
   if (typeof t === 'string' && t.startsWith('#cmd ')) return '#cmd ' + t.slice(5).replace(/\r/g, '').split('\n').slice(0, 100).map((l) => l.replace(/[\u0000-\u001f]/g, ' ').slice(0, 100)).join('\n').slice(0, 5000);   // a command block's command
   return String(t || '').replace(/[\u0000-\u0009\u000b-\u001f]/g, '').split('\n').slice(0, SIGN_LINES).map(l => l.slice(0, SIGN_W)).join('\n').replace(/\n+$/, '');
 }
@@ -10513,6 +10678,7 @@ $('cmdHelp').onclick = () => cmdShowManual($('cmdManual').style.display === 'non
 $('cmdOk').onclick = () => finishSign(true);
 $('cmdTest').onclick = () => { if (!editingCmd) return; saveCmdEditor(); const [x, y, z] = editingCmd; $('cmdOut').textContent = cmdBlockRun(x, y, z, true, false, cleanSign('#cmd ' + $('cmdIn').value)) || 'Ran (nothing to report).'; };
 function finishSign(save) {
+  if (editingBook) { if (save) saveBookEditor(); editingBook = null; $('bookPanel').style.display = 'none'; $('signPanel').style.display = ''; closeScreen(); return; }   // v7.17.0
   if (editingCmd) { if (save) saveCmdEditor(); editingCmd = null; $('cmdPanel').style.display = 'none'; $('signPanel').style.display = ''; closeScreen(); return; }
   if (editingSign && save) {
     const [x, y, z] = editingSign;
@@ -10532,6 +10698,15 @@ signEls.forEach((el, i) => el.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') finishSign(true);
 }));
 $('signOk').onclick = () => finishSign(true);
+// v7.17.0: the book editor
+for (const el of [$('bkTitle'), $('bkText')]) {
+  el.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); finishSign(true); } if (e.key === 'Enter' && el.id === 'bkTitle') { e.preventDefault(); $('bkText').focus(); } });
+  el.addEventListener('input', () => { if (editingBook) editingBook.dirty = true; });
+}
+$('bkPrev').onclick = () => bookTurn(-1);
+$('bkNext').onclick = () => bookTurn(1);
+$('bkOk').onclick = () => finishSign(true);
+$('bkCancel').onclick = () => finishSign(false);
 
 function mpSendChest(key) {
   const a = chests.get(key);
@@ -11306,6 +11481,7 @@ function handleUseOrPlace(viaKey, targetOverride) {
   const item = itemInfo(slot.id);
   if (MODEV.use_item.size && modFire('use_item', slot.id, target && target.type === 'block' ? { x: target.bx, y: target.by, z: target.bz } : modPlayerCtx())) return;
   if (slot.id === PEARL_ID) { pearlThrow(); return; }   // v7.14.0
+  if (slot.id === BOOK_ID || slot.id === WBOOK_ID) { openBookEditor(); return; }   // v7.17.0: write in it (a click on a shelf spot shelves it instead)
 
   // Flint and Steel activates a complete obsidian portal frame.
   if (item && item.tool === 'igniter') {
@@ -11625,7 +11801,7 @@ function breakBlock(bx, by, bz) {
   if (isBed(id)) { const o = bedOther(bx, by, bz, id); if (isBed(getBlock(o[0], o[1], o[2]))) setBlock(o[0], o[1], o[2], 0); }
   if (id === PST) { pistonBroken(bx, by, bz); return; }
   if (id === CRAFT_TABLE && enchAt(bx, by, bz)) { setBlock(bx, by, bz, 0); if (isSurvival()) spawnDrop(bx + 0.5, by + 0.35, bz + 0.5, ENCH_TABLE_ITEM, 1); return; }   // v7.7.0
-  if (id === SHELF_ID && isSurvival()) { const nb = shelfCount(bx, by, bz); if (nb) spawnDrop(bx + 0.5, by + 0.35, bz + 0.5, BOOK_ID, nb); }   // v7.16.0: its books come out
+  if (id === SHELF_ID) { const sa = shelfGet(bx, by, bz), nb = sa.filter((v) => v === 1).length; if (nb && isSurvival()) spawnDrop(bx + 0.5, by + 0.35, bz + 0.5, BOOK_ID, nb); for (const v of sa) if (v > 1) spawnDrop(bx + 0.5, by + 0.35, bz + 0.5, WBOOK_ID, 1, false, v); }   // v7.16.0: its books come out; v7.17.0: written books always do, with their writing
   const silk = isSurvival() ? heldEnch('silk') : 0, fort = isSurvival() ? heldEnch('fort') : 0;   // v7.7.0: Silk Touch / Fortune (pickaxes)
   if (isChestLike(id)) { chestEnsure(bx + ',' + by + ',' + bz); const ct = chests.get(bx + ',' + by + ',' + bz); if (ct) for (const sl of ct) if (sl.id) spawnDrop(bx + 0.5, by + 0.35, bz + 0.5, sl.id, sl.count, false, sl.w); }
   setBlock(bx, by, bz, 0);

@@ -6,6 +6,12 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v7.17.0
+- **Write in books.** Hold a Book and right-click anywhere that isn't a bookshelf spot (or press E) to open it. Give it a title and write up to 20 pages of 250 characters, turning pages with the arrows (the right arrow adds a page at the end). Press Done and it becomes a **Written Book**, with a purple cover and its title shown when you hover over it. Right-click a Written Book to read it or keep writing. Cancel closes it without saving.
+- The writing stays with the book wherever it goes: in your inventory, in chests, when you drop it, on a bookshelf, and when the world is saved. Written books sit on shelves with purple spines. Taking one off, or breaking the shelf, gives it back with its writing (in Creative too).
+- Multiplayer and cloud worlds: everyone sees what's written, and edits are shared.
+- Written Books stack one to a slot. A blank Book you write in while holding a stack splits one off.
+
 ### v7.16.0
 - **Bookshelves hold books now.** Each Bookshelf has 6 spots, 3 on the top shelf and 3 on the bottom one. Hold a Book and right-click a spot to put the book there. Right-click a book with an empty hand (or while holding a Book) to take it back. The books show on every side of the shelf, in a few colors and heights.
 - **New item: Book.** Craft it from 3 Wheat and 1 Leather (any grid). It's under Materials in the inventory, and mods can use it as `book`.
