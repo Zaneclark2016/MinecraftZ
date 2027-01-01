@@ -6,6 +6,13 @@ Features: terrain, caves, beds, water and lava, redstone (dust, pressure plates,
 
 ## Changelog
 
+### v7.16.0
+- **Bookshelves hold books now.** Each Bookshelf has 6 spots, 3 on the top shelf and 3 on the bottom one. Hold a Book and right-click a spot to put the book there. Right-click a book with an empty hand (or while holding a Book) to take it back. The books show on every side of the shelf, in a few colors and heights.
+- **New item: Book.** Craft it from 3 Wheat and 1 Leather (any grid). It's under Materials in the inventory, and mods can use it as `book`.
+- Breaking a Bookshelf in Survival drops its books along with the shelf. In Creative, putting a book on doesn't use it up and taking one off doesn't give you one.
+- Bookshelves now look empty until you fill them, including the ones already in your worlds. Every shelf still counts for an Enchanting Table, with books or without.
+- Books on shelves are saved with the world and shared in multiplayer and cloud worlds. A piston won't push a shelf that has books on it.
+
 ### v7.15.1
 - **Fix: /time set works in Creative and in cloud worlds.** In Creative it used to say the time is always noon, and in a cloud world the clock jumped straight back. Now Creative keeps the time you set (the clock still doesn't run there), and a cloud world's clock moves forward to it.
 - Also new: `/time add <ticks>`, `/time query`, and short forms like `/time night`.

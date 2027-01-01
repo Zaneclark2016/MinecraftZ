@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MinecraftZ v7.15.1</title>
+<title>MinecraftZ v7.16.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
 <link rel="apple-touch-icon" href="https://zaneclark2016.github.io/MinecraftZ/minecraft.png">
@@ -680,7 +680,7 @@ const EGG_ID = 293;
 const PEARL_ID = 312, PEARL_CD_MS = 1000;
 let pearlCd = 0;   // performance.now() when the next pearl can be thrown
 const isEgg = (id) => id >= EGG_ID && id < EGG_ID + SPAWN_EGGS.length;
-const T = 16, COLS = 8, ROWS = 47;   // rows 20-23 (tiles 160-191) are kept for mod textures; rows 24-25 hold the 10 block-breaking crack stages
+const T = 16, COLS = 8, ROWS = 48;   // rows 20-23 (tiles 160-191) are kept for mod textures; rows 24-25 hold the 10 block-breaking crack stages
 const CRACK0 = 192, CRACK_N = 10;
 const TILE = {
   GRASS_TOP: 0, GRASS_SIDE: 1, DIRT: 2, GLASS: 3, LOG_SIDE: 4, LOG_TOP: 5, PLANKS: 6, STONE: 7,
@@ -735,7 +735,8 @@ Object.assign(TILE, {   // v7.5.0: fishing and boats (rows 44-45)
 });
 Object.assign(TILE, { ENCH_TOP: 366, ENCH_SIDE: 367 });   // v7.7.0: Enchanting Table (row 46)
 Object.assign(TILE, { FIRE0: 368 });   // v7.13.0: 3 animation frames of the flames on burning mobs and players (368-370)
-Object.assign(TILE, { PEARL: 371 });   // v7.14.0: Ender Pearl (372-375 are free)
+Object.assign(TILE, { PEARL: 371 });   // v7.14.0: Ender Pearl
+Object.assign(TILE, { SHELF_EMPTY: 372, BOOK: 373, SPINE0: 374, PAGES: 378 });   // v7.16.0: empty bookshelf, Book icon, 4 book spine colors (374-377), page edges (row 47; 379-383 are free)
 // Fluids: 90 water source, 91-97 flowing water (distance from the source), 98 falling water;
 // 100 lava source, 101-103 flowing lava, 104 falling lava
 const isWater = (id) => id >= 90 && id <= 98;
@@ -1584,6 +1585,39 @@ atlasCanvas.height = ROWS * T;
     if (r < 2.2) return [60 + lit * 60, 170 + lit * 50, 140 + lit * 40];
     return [18 + lit * 40, 92 + lit * 60, 80 + lit * 50];
   });
+  // ---- v7.16.0: bookshelves that hold books ----
+  // An empty bookshelf side: a plank frame, a middle shelf board and two dark spaces where books go
+  paint(TILE.SHELF_EMPTY, (x, y) => {
+    const n = jit(7);
+    if (y < 2 || y > 13 || y === 7 || y === 8 || x < 2 || x > 13) {
+      const rim = (y === 1 || y === 14 || y === 8 || x === 1 || x === 14) ? -18 : 0;
+      return [166 + n + rim, 134 + n + rim, 82 + n * 0.8 + rim];
+    }
+    const sh = y === 2 || y === 9 ? -10 : 0;   // the board above casts a little shadow
+    return [58 + n * 0.6 + sh, 40 + n * 0.5 + sh, 22 + n * 0.4 + sh];
+  });
+  // Book item: a brown leather cover with pages showing on the right and a gold band
+  paint(TILE.BOOK, (x, y) => {
+    if (x < 3 || x > 12 || y < 2 || y > 13) return [0, 0, 0, 0];
+    if (x >= 11) return y === 2 || y === 13 ? [120, 70, 40] : [236 - (y % 2) * 14, 226 - (y % 2) * 14, 196 - (y % 2) * 14];   // page edges
+    if (x === 3 || y === 2 || y === 13) return [86, 46, 24];
+    if (y === 5 || y === 10) return [222, 180, 60];   // gold bands
+    const n = jit(8);
+    return [140 + n, 78 + n * 0.7, 40 + n * 0.5];
+  });
+  // Book spines on a shelf, in 4 colors
+  const spineCols = [[150, 80, 40], [160, 44, 44], [52, 80, 160], [54, 124, 66]];
+  spineCols.forEach((c, k) => paint(TILE.SPINE0 + k, (x, y) => {
+    if (x < 2 || x > 13) return [c[0] * 0.6, c[1] * 0.6, c[2] * 0.6];
+    if (y === 3 || y === 12) return [222, 180, 60];
+    const n = jit(8);
+    return [c[0] + n, c[1] + n, c[2] + n];
+  }));
+  paint(TILE.PAGES, (x, y) => {
+    if (x < 2 || x > 13 || y < 2 || y > 13) return [110, 64, 34];
+    const n = jit(5) - (y % 2) * 10;
+    return [236 + n, 228 + n, 200 + n];
+  });
 
   ctx.putImageData(img, 0, 0);
 })();
@@ -1632,7 +1666,7 @@ const ITEMS = [
   { id: 51, name: 'Clay',        top: TILE.CLAY,   side: TILE.CLAY,   bot: TILE.CLAY,   icon: TILE.CLAY,   solid: true, transparent: false },
   { id: 52, name: 'Snow',        top: TILE.SNOW,   side: TILE.SNOW,   bot: TILE.SNOW,   icon: TILE.SNOW,   solid: true, transparent: false },
   { id: 53, name: 'Obsidian',    top: TILE.OBSIDIAN, side: TILE.OBSIDIAN, bot: TILE.OBSIDIAN, icon: TILE.OBSIDIAN, solid: true, transparent: false },
-  { id: 54, name: 'Bookshelf',   top: TILE.PLANKS, side: TILE.SHELF,  bot: TILE.PLANKS, icon: TILE.SHELF,  solid: true, transparent: false },
+  { id: 54, name: 'Bookshelf',   top: TILE.PLANKS, side: TILE.SHELF_EMPTY, bot: TILE.PLANKS, icon: TILE.SHELF, solid: true, transparent: false },   // v7.16.0: holds up to 6 books (see BOOKSHELVES)
   { id: 55, name: 'Red Wool',    top: TILE.WOOL_R, side: TILE.WOOL_R, bot: TILE.WOOL_R, icon: TILE.WOOL_R, solid: true, transparent: false },
   { id: 56, name: 'Blue Wool',   top: TILE.WOOL_B, side: TILE.WOOL_B, bot: TILE.WOOL_B, icon: TILE.WOOL_B, solid: true, transparent: false },
   { id: 57, name: 'Green Wool',  top: TILE.WOOL_G, side: TILE.WOOL_G, bot: TILE.WOOL_G, icon: TILE.WOOL_G, solid: true, transparent: false },
@@ -1837,6 +1871,7 @@ function pstKind(x, y, z) {
   if (isFluid(id)) return 'break';
   if (id === PST) { const m = pstGet(x, y, z); return !m || m.head || pstIsExt(x, y, z, m.f) ? 'stop' : 'move'; }
   if (id === 53 || id === 113 || isChestLike(id) || isCmdBlk(id) || isBed(id) || id === CRAFT_TABLE) return 'stop';
+  if (id === SHELF_ID && shelfCount(x, y, z)) return 'stop';   // v7.16.0: a bookshelf with books stays put
   if (id >= MOD_ID_LO && MODB[id]) { const k = MODB[id].kind; if (k === 'table') return 'stop'; if (k === 'plate' || k === 'button') return 'break'; }
   const b = BLOCK_MAP[id];
   if (!b) return 'stop';
@@ -2115,7 +2150,7 @@ function pushPiston(verts, x, y, z, wx, wz, lightF, opaque) {
 const MOD_ID_LO = 191, MOD_ID_HI = 235, MOD_TILE_LO = 160, MOD_TILE_N = 32;
 const MOD_MAX_MODS = 6, MOD_MAX_BYTES = 30000;
 const MOD_SPAN = { cube: 1, table: 1, plate: 2, button: 11 };   // ids a block needs: the item itself plus its states
-const MOD_GAME_NAMES = { dirt: 2, glass: 3, log: 4, planks: 5, stone: 6, sand: 13, torch: 11, stick: 20, iron_ingot: 26, gold_ingot: 27, diamond: 28, obsidian: 53, copper_ingot: 62, leather: 63, charcoal: 87, apple: 88, lever: 151, lamp: 186, redstone: 188, piston: 274, sticky_piston: 275, fishing_rod: 304, raw_cod: 305, cooked_cod: 306, raw_salmon: 307, cooked_salmon: 308, string: 309, boat: 310, ender_pearl: 312 };
+const MOD_GAME_NAMES = { dirt: 2, glass: 3, log: 4, planks: 5, stone: 6, sand: 13, torch: 11, stick: 20, iron_ingot: 26, gold_ingot: 27, diamond: 28, obsidian: 53, copper_ingot: 62, leather: 63, charcoal: 87, apple: 88, lever: 151, lamp: 186, redstone: 188, piston: 274, sticky_piston: 275, fishing_rod: 304, raw_cod: 305, cooked_cod: 306, raw_salmon: 307, cooked_salmon: 308, string: 309, boat: 310, ender_pearl: 312, book: 313 };
 let MODB = {};                                         // id -> { mod, key, kind: cube|plate|button, rs, on, ori, secs, off, onId }
 const modState = { mods: [], ids: {}, reg: [], warn: [], painted: false };
 const modActive = new Map();                           // "x,y,z" -> { x, y, z, until, occ, local }: pressed plates and buttons waiting to release
@@ -3093,7 +3128,8 @@ const ITEM_DEFS = {
   309: { id: 309, name: 'String', icon: TILE.STRING_ICON },
   310: { id: 310, name: 'Boat', icon: TILE.BOAT_ICON, tool: 'boat' },
   311: { id: 311, name: 'Enchanting Table', icon: TILE.ENCH_SIDE },   // v7.7.0: item-only id; placed, it becomes a marked Crafting Table
-  312: { id: 312, name: 'Ender Pearl', icon: TILE.PEARL }   // v7.14.0: throw it to teleport
+  312: { id: 312, name: 'Ender Pearl', icon: TILE.PEARL },   // v7.14.0: throw it to teleport
+  313: { id: 313, name: 'Book', icon: TILE.BOOK }   // v7.16.0: put it on a Bookshelf
 };
 // v5.59.0: leggings (258-265) and boots (266-273), one of each per armor material
 const LEG_POINTS = [1, 1, 2, 3, 2, 3, 4, 4], BOOT_POINTS = [1, 1, 1, 1, 1, 2, 2, 2];
@@ -3102,7 +3138,7 @@ ARMOR_NAMES.forEach((n, i) => {
   ITEM_DEFS[266 + i] = { id: 266 + i, name: n + ' Boots', icon: ARMOR_BOOT_TILE0 + i, armor: 'feet', points: BOOT_POINTS[i] };
 });
 const ALL_ITEM_IDS = [...ITEMS.map(i => i.id), 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 105, 106, 107, 108, 109, 110, 111, 112, 115, 116, 117, 118, 280, 281, 282, 283, 284, 285, 286, 287, 288, 289];
-ALL_ITEM_IDS.push(290, 291, 292, 274, 275, 304, 305, 306, 307, 308, 309, 310, 311, 312);
+ALL_ITEM_IDS.push(290, 291, 292, 274, 275, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313);
 SPAWN_EGGS.forEach((e, i) => { ITEM_DEFS[EGG_ID + i] = { id: EGG_ID + i, name: e[1] + ' Spawn Egg', icon: TILE.EGG0 + i }; ALL_ITEM_IDS.push(EGG_ID + i); });
 ALL_ITEM_IDS.push(120, 137, 146, 151, 186, 188, 190, 162, 163, 164, 166, 189, 254, 255, 256, 257, 252);
 for (let i = 258; i <= 273; i++) ALL_ITEM_IDS.push(i);
@@ -3237,6 +3273,95 @@ function enchAt(x, y, z) {
   return !!s && s.text === '#ench';
 }
 const ENCH_LOOK = { top: TILE.ENCH_TOP, side: TILE.ENCH_SIDE, bot: TILE.OBSIDIAN };
+
+// ====================== BOOKSHELVES (v7.16.0) ======================
+// A Bookshelf holds up to 6 books: 3 on the top shelf (spots 0-2) and 3 on the bottom one (spots 3-5), counted from the
+// left as you face any side, and every side shows the same books. Which spots hold a book is kept in the same per-block
+// store that signs, pistons and Enchanting Tables use ("#shf " + 6 digits, 1 = a book), so it saves, loads, syncs in
+// multiplayer and goes to cloud worlds like a sign. Right-click a spot with a Book to put it there; right-click a book
+// with an empty hand (or holding a Book) to take it back. Breaking the shelf drops its books. Every shelf still counts
+// for an Enchanting Table, with books or without.
+const BOOK_ID = 313, SHELF_ID = 54, SHELF_SLOTS = 6;
+function shelfGet(x, y, z) {
+  const out = [0, 0, 0, 0, 0, 0];
+  const s = signs.get(x + ',' + y + ',' + z);
+  if (!s || typeof s.text !== 'string' || !s.text.startsWith('#shf ')) return out;
+  for (let i = 0; i < SHELF_SLOTS; i++) out[i] = s.text.charAt(5 + i) === '1' ? 1 : 0;
+  return out;
+}
+function shelfCount(x, y, z) { let n = 0; for (const v of shelfGet(x, y, z)) n += v; return n; }
+function shelfSet(x, y, z, a) {
+  signs.set(x + ',' + y + ',' + z, { text: '#shf ' + a.map((v) => (v ? '1' : '0')).join(''), face: 0 });
+  mpSendSign(x, y, z);
+  markChunkDirty(Math.floor(x / CHUNK_SIZE), Math.floor(z / CHUNK_SIZE));
+  worldDirty = true;
+}
+// which spot a click on a bookshelf points at (-1 for its top or bottom)
+function shelfSpot(target) {
+  const r = target.ray;
+  if (!r) return -1;
+  const bx = target.bx, by = target.by, bz = target.bz;
+  const t = rayAABB(r.ox, r.oy, r.oz, r.dir, bx, by, bz, bx + 1, by + 1, bz + 1, 8);
+  if (t < 0) return -1;
+  const hx = r.ox + r.dir.x * t - bx, hy = r.oy + r.dir.y * t - by, hz = r.oz + r.dir.z * t - bz;
+  const ex = Math.min(hx, 1 - hx), ey = Math.min(hy, 1 - hy), ez = Math.min(hz, 1 - hz);
+  if (ey <= ex && ey <= ez) return -1;
+  // u runs 0..1 from the viewer's left to right on the face that was hit (the same way pushShelfBooks lays the books out)
+  const u = ex <= ez ? (hx > 0.5 ? 1 - hz : hz) : (hz > 0.5 ? hx : 1 - hx);
+  const col = Math.max(0, Math.min(2, Math.floor(u * 3)));
+  return (hy >= 0.5 ? 0 : 3) + col;
+}
+function shelfUse(target) {
+  const spot = shelfSpot(target);
+  if (spot < 0) return false;
+  const held = heldId();
+  if (held && held !== BOOK_ID) return false;   // holding something else: place it against the shelf as usual
+  const { bx, by, bz } = target;
+  if (isCloud() && currentWorld.cloudRole === 'visitor') { mpToast('You have visitor permission in this world.'); return true; }
+  if (!pstCanEdit(bx, by, bz)) { mpToast('You can only build inside your own plot.'); return true; }
+  const a = shelfGet(bx, by, bz);
+  if (a[spot]) {   // take the book off
+    if (isSurvival()) {
+      const s = heldSlot();
+      if (s.id === BOOK_ID && s.count < stackMax(BOOK_ID)) { s.count++; known.add(BOOK_ID); }
+      else if (!s.id) { s.id = BOOK_ID; s.count = 1; s.w = 0; known.add(BOOK_ID); }
+      else if (addItem(BOOK_ID, 1) > 0) { mpToast('No room for the book'); return true; }
+      renderHotbar();
+    }
+    a[spot] = 0;
+  } else {
+    if (held !== BOOK_ID) return false;   // empty hand on an empty spot: nothing to do
+    a[spot] = 1;
+    consumeHeld();
+  }
+  shelfSet(bx, by, bz, a);
+  try { playRustle(0.08, 1200, 0.1, 2); } catch (e) {}   // a soft paper rustle
+  return true;
+}
+// draw the books standing in a shelf's spots on each side that shows (sides in the order +z, -z, +x, -x)
+function pushShelfBooks(verts, x, y, z, wx, wz, show, lightF) {
+  const a = shelfGet(wx, y, wz);
+  if (!a.some((v) => v)) return;
+  const D = 0.035;   // how far the spines stand out from the shelf
+  const lights = [lightF(wx, y, wz + 1), lightF(wx, y, wz - 1), lightF(wx + 1, y, wz), lightF(wx - 1, y, wz)];
+  for (let s = 0; s < SHELF_SLOTS; s++) {
+    if (!a[s]) continue;
+    const h = Math.imul(wx, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(wz, 83492791) ^ Math.imul(s + 1, 374761393);
+    const tile = TILE.SPINE0 + ((h >>> 3) & 3);
+    const c = s % 3, y0 = s < 3 ? 0.5625 : 0.125, y1 = y0 + 0.25 + ((h >>> 7) & 3) * 0.02;
+    const u0 = c / 3 + 0.06, u1 = (c + 1) / 3 - 0.06;
+    for (let f = 0; f < 4; f++) {
+      if (!show[f]) continue;
+      let X0, X1, Z0, Z1;
+      if (f === 0) { X0 = u0; X1 = u1; Z0 = 1; Z1 = 1 + D; }
+      else if (f === 1) { X0 = 1 - u1; X1 = 1 - u0; Z0 = -D; Z1 = 0; }
+      else if (f === 2) { Z0 = 1 - u1; Z1 = 1 - u0; X0 = 1; X1 = 1 + D; }
+      else { Z0 = u0; Z1 = u1; X0 = -D; X1 = 0; }
+      pushBox(verts, x + X0, y + y0, z + Z0, x + X1, y + y1, z + Z1, TILE.PAGES, tile, TILE.PAGES, lights[f]);
+    }
+  }
+}
+
 function enchPlace(target) {
   if (!target || target.type !== 'block' || brawlWorld) return;
   const { px, py, pz } = target;
@@ -4544,7 +4669,7 @@ function setBlock(wx, wy, wz, id) {
   ch.em = undefined;
   const tkey = wx + ',' + wy + ',' + wz;
   if (oldId === PST && id !== PST && !pstMoving && !mpApplying && !cloudApplying) { const pm = pstGet(wx, wy, wz); if (pm) pstOrphans.push([wx, wy, wz, pm.f, pm.head]); }
-  if ((oldId === 14 && id !== 14) || (isCmdBlk(oldId) && !isCmdBlk(id)) || (oldId === PST && id !== PST) || (oldId === CRAFT_TABLE && id !== CRAFT_TABLE)) signs.delete(tkey);   // v7.7.0: an Enchanting Table's mark goes with it
+  if ((oldId === 14 && id !== 14) || (isCmdBlk(oldId) && !isCmdBlk(id)) || (oldId === PST && id !== PST) || (oldId === CRAFT_TABLE && id !== CRAFT_TABLE) || (oldId === SHELF_ID && id !== SHELF_ID)) signs.delete(tkey);   // v7.7.0: an Enchanting Table's mark goes with it; v7.16.0: so do a shelf's books
   if (isChestLike(oldId) && !isChestLike(id) && chests.has(tkey)) { chests.delete(tkey); if (!cloudApplying && isCloud()) cloudQueueChest(tkey, null); }
   if (oldId === 11 || oldId === 187) torches.delete(tkey);
   if (id === 11 || id === 187) torches.set(tkey, [wx, wy, wz]);
@@ -4573,7 +4698,7 @@ function setBlock(wx, wy, wz, id) {
   if (lz === CHUNK_SIZE - 1) markChunkDirty(cx, cz + 1);
   const fluidDerived = (isFluid(id) && !isFluidSource(id)) || (id === 0 && isFluid(oldId) && !isFluidSource(oldId));
   if (!mpApplying && MP.role !== 'none' && !fluidDerived) mpSendBlock(wx, wy, wz, id);
-  if (!cloudApplying && isCloud() && !fluidDerived) { cloudQueueBlock(wx, wy, wz, id); if ((oldId === 14 && id !== 14) || (isCmdBlk(oldId) && !isCmdBlk(id)) || (oldId === PST && id !== PST) || (oldId === CRAFT_TABLE && id !== CRAFT_TABLE && signs.has(tkey))) cloudQueueSign(tkey, null); }
+  if (!cloudApplying && isCloud() && !fluidDerived) { cloudQueueBlock(wx, wy, wz, id); if ((oldId === 14 && id !== 14) || (isCmdBlk(oldId) && !isCmdBlk(id)) || (oldId === PST && id !== PST) || (oldId === CRAFT_TABLE && id !== CRAFT_TABLE && signs.has(tkey)) || (oldId === SHELF_ID && id !== SHELF_ID && signs.has(tkey))) cloudQueueSign(tkey, null); }
   if (modHasEv || oldId >= MOD_ID_LO || id >= MOD_ID_LO) modOnSet(wx, wy, wz, oldId, id);
   if (!rsBusy && !mpApplying && !cloudApplying && rsRelevant(oldId, id)) rsUpdate(wx, wy, wz);
 }
@@ -5135,6 +5260,7 @@ function buildChunkMesh(ch) {
         if (showFace(bNz))           pushFace(verts, 3, x, y, z, x+1, y+1, z+1, fi.side, lightAtU(wx, y, wz - 1));
         if (showFace(bPx))           pushFace(verts, 4, x, y, z, x+1, y+1, z+1, fi.side, lightAtU(wx + 1, y, wz));
         if (showFace(bNx))           pushFace(verts, 5, x, y, z, x+1, y+1, z+1, fi.side, lightAtU(wx - 1, y, wz));
+        if (id === SHELF_ID) pushShelfBooks(verts, x, y, z, wx, wz, [showFace(bPz), showFace(bNz), showFace(bPx), showFace(bNx)], lightAtU);   // v7.16.0
       }
     }
   }
@@ -6240,6 +6366,7 @@ shapeless(51, 4, [2, 2, 13, 83]);   // Clay: wet dirt and sand (the water bucket
 shapeless(52, 2, [60]);   // Snow: crushed ice
 shapeless(53, 1, [83, 84]);   // Obsidian: water meets lava (both buckets come back empty)
 shaped(54, 1, ['PPP', 'SSS', 'PPP'], { P: 5, S: 20 });
+shapeless(313, 1, [281, 281, 281, 63]);   // v7.16.0: Book: 3 wheat (for the pages) and a leather cover
 // Wool comes from sheep now. Dye any wool another color:
 for (const w of [55, 56, 57, 58]) {
   if (w !== 55) shapeless(55, 1, [w, 188]);   // red: redstone dust
@@ -6595,7 +6722,7 @@ const CAT_OF = {};
  ['move', [8, 9, 85, 86, 310, 257, 312]],
  ['tools', [82, 83, 84, 115, 304]],
  ['combat', [292]],
- ['mat', [290, 116, 117, 118]]].forEach(([k, ids]) => ids.forEach((id) => { CAT_OF[id] = k; }));
+ ['mat', [290, 116, 117, 118, 313]]].forEach(([k, ids]) => ids.forEach((id) => { CAT_OF[id] = k; }));
 // Anything not listed above (new items, mod items) is sorted by what it is, so a later item never goes missing from the tabs.
 function catOf(id) {
   const info = itemInfo(id) || {};
@@ -10435,7 +10562,7 @@ function mpSendSign(x, y, z) {
 }
 function mpApplySign(m) {
   const x = m.x | 0, y = m.y | 0, z = m.z | 0;
-  if (getBlock(x, y, z) !== 14 && !isCmdBlk(getBlock(x, y, z)) && getBlock(x, y, z) !== PST && getBlock(x, y, z) !== CRAFT_TABLE) return;   // v7.7.0: Enchanting Table mark
+  if (getBlock(x, y, z) !== 14 && !isCmdBlk(getBlock(x, y, z)) && getBlock(x, y, z) !== PST && getBlock(x, y, z) !== CRAFT_TABLE && getBlock(x, y, z) !== SHELF_ID) return;   // v7.7.0: Enchanting Table mark; v7.16.0: a shelf's books
   signs.set(x + ',' + y + ',' + z, { text: cleanSign(m.text), face: m.face === 1 ? 1 : 0 });
   markChunkDirty(Math.floor(x / CHUNK_SIZE), Math.floor(z / CHUNK_SIZE));
 }
@@ -10496,7 +10623,7 @@ function updateSignMesh(px, pz) {
   signBuiltAt = now;
   const near = [];
   for (const [k, s] of signs) {
-    if (!s.text.trim() || s.text.startsWith('#pst ') || s.text === '#ench') continue;   // a piston's facing or an Enchanting Table's mark, not text
+    if (!s.text.trim() || s.text.startsWith('#pst ') || s.text === '#ench' || s.text.startsWith('#shf ')) continue;   // a piston's facing, an Enchanting Table's mark or a shelf's books, not text
     const q = k.split(',').map(Number);
     const d = Math.hypot(q[0] + 0.5 - px, q[2] + 0.5 - pz);
     if (d < 48) near.push([d, k, s, q]);
@@ -10998,7 +11125,7 @@ function raycastTarget(rayOverride = null) {
     if (id !== 0 && isFluid(id) && !wantFluid) { prevX = bx; prevY = by; prevZ = bz; continue; }
     if (id !== 0 && (isDoor(id) || isTrap(id)) && !thinHit(id, px - bx, py - by, pz - bz)) { prevX = bx; prevY = by; prevZ = bz; continue; }
     if (id !== 0) {
-      hitBlock = { bx, by, bz, px: prevX, py: prevY, pz: prevZ, id, dist: d };
+      hitBlock = { bx, by, bz, px: prevX, py: prevY, pz: prevZ, id, dist: d, ray: { ox: eyeX, oy: eyeY, oz: eyeZ, dir } };   // v7.16.0: the ray, for bookshelf spots
       break;
     }
     prevX = bx; prevY = by; prevZ = bz;
@@ -11169,6 +11296,7 @@ function handleUseOrPlace(viaKey, targetOverride) {
     if (isChest(tid)) { openChest(target.bx, target.by, target.bz); return; }
     if (isBed(tid)) { useBed(target.bx, target.by, target.bz, tid); return; }
     if (isLever(tid)) { setBlock(target.bx, target.by, target.bz, 152 + ((tid - 152) ^ 1)); return; }
+    if (tid === SHELF_ID && shelfUse(target)) return;   // v7.16.0
     if (tid >= MOD_ID_LO && MODB[tid] && MODB[tid].kind === 'button') { if (!MODB[tid].on) setBlock(target.bx, target.by, target.bz, tid + 1); return; }
     if (MODEV.use_block.size && modFire('use_block', tid, { x: target.bx, y: target.by, z: target.bz })) return;
   }
@@ -11497,6 +11625,7 @@ function breakBlock(bx, by, bz) {
   if (isBed(id)) { const o = bedOther(bx, by, bz, id); if (isBed(getBlock(o[0], o[1], o[2]))) setBlock(o[0], o[1], o[2], 0); }
   if (id === PST) { pistonBroken(bx, by, bz); return; }
   if (id === CRAFT_TABLE && enchAt(bx, by, bz)) { setBlock(bx, by, bz, 0); if (isSurvival()) spawnDrop(bx + 0.5, by + 0.35, bz + 0.5, ENCH_TABLE_ITEM, 1); return; }   // v7.7.0
+  if (id === SHELF_ID && isSurvival()) { const nb = shelfCount(bx, by, bz); if (nb) spawnDrop(bx + 0.5, by + 0.35, bz + 0.5, BOOK_ID, nb); }   // v7.16.0: its books come out
   const silk = isSurvival() ? heldEnch('silk') : 0, fort = isSurvival() ? heldEnch('fort') : 0;   // v7.7.0: Silk Touch / Fortune (pickaxes)
   if (isChestLike(id)) { chestEnsure(bx + ',' + by + ',' + bz); const ct = chests.get(bx + ',' + by + ',' + bz); if (ct) for (const sl of ct) if (sl.id) spawnDrop(bx + 0.5, by + 0.35, bz + 0.5, sl.id, sl.count, false, sl.w); }
   setBlock(bx, by, bz, 0);
